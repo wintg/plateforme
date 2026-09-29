@@ -8,7 +8,7 @@ import { handle, HttpError, readJson, requireApiUser } from "@/lib/http";
 import { getOwnedProject } from "@/lib/projects";
 
 const schema = z.object({
-  prompt: z.string().trim().min(2, "Écris ta demande").max(4000, "Demande trop longue (4000 caractères max)"),
+  prompt: z.string().trim().min(2, "Écris ta demande").max(10000, "Demande trop longue (10 000 caractères max)"),
   modelId: z.string(),
   images: referenceImagesSchema,
 });

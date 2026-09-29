@@ -52,7 +52,9 @@ export function buildPrompt(opts: {
   if (opts.previousRequests.length > 0) {
     parts.push(
       "Historique des demandes précédentes sur ce projet (pour le contexte) :\n" +
-        opts.previousRequests.map((r, i) => `${i + 1}. ${r}`).join("\n"),
+        opts.previousRequests
+          .map((r, i) => `${i + 1}. ${r.length > 600 ? `${r.slice(0, 600)}…` : r}`)
+          .join("\n"),
     );
   }
 

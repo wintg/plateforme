@@ -23,9 +23,8 @@ export default async function ProjectPage(props: PageProps<"/projets/[id]">) {
   });
   if (!project) notFound();
 
-  const rawPrompt = typeof searchParams.prompt === "string" ? searchParams.prompt : null;
-  // On ne relance la génération automatique que pour un projet vide
-  const initialPrompt = rawPrompt && project.versions.length === 0 && project.messages.length === 0 ? rawPrompt : null;
+  // On ne lance la génération automatique que pour un projet vide
+  const autoStart = searchParams.demarrer === "1" && project.versions.length === 0 && project.messages.length === 0;
 
   // Reprend le dernier modèle utilisé sur ce projet s'il est toujours disponible
   const models = availableModels();
@@ -46,7 +45,7 @@ export default async function ProjectPage(props: PageProps<"/projets/[id]">) {
       defaultModelId={initialModelId}
       initialCredits={user.credits}
       publicUrl={`${env.sitesUrl}/p/${project.slug}`}
-      initialPrompt={initialPrompt}
+      autoStart={autoStart}
     />
   );
 }

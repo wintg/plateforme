@@ -51,23 +51,31 @@ export function imageFilesFrom(list: DataTransfer | null): File[] {
   return Array.from(list.files).filter((f) => f.type.startsWith("image/"));
 }
 
-// Transmission des images du tableau de bord vers l'éditeur (première génération)
-const storageKey = (projectId: string) => `letou:images:${projectId}`;
+// Transmission de la première demande (texte + images) du tableau de bord vers l'éditeur.
+// On évite l'URL : un long texte dépasserait la taille maximale des en-têtes HTTP.
+const storageKey = (projectId: string) => `letou:start:${projectId}`;
 
-export function stashImages(projectId: string, images: AttachedImage[]) {
+export type StartRequest = { prompt: string; images: AttachedImage[] };
+
+export function stashStart(projectId: string, start: StartRequest) {
   try {
-    if (images.length > 0) sessionStorage.setItem(storageKey(projectId), JSON.stringify(images));
+    sessionStorage.setItem(storageKey(projectId), JSON.stringify(start));
   } catch {
-    /* stockage plein ou indisponible : on continue sans les images */
+    // Stockage plein (images trop lourdes) : on garde au moins le texte
+    try {
+      sessionStorage.setItem(storageKey(projectId), JSON.stringify({ prompt: start.prompt, images: [] }));
+    } catch {
+      /* stockage indisponible */
+    }
   }
 }
 
-export function takeStashedImages(projectId: string): AttachedImage[] {
+export function takeStart(projectId: string): StartRequest | null {
   try {
     const raw = sessionStorage.getItem(storageKey(projectId));
     sessionStorage.removeItem(storageKey(projectId));
-    return raw ? (JSON.parse(raw) as AttachedImage[]) : [];
+    return raw ? (JSON.parse(raw) as StartRequest) : null;
   } catch {
-    return [];
+    return null;
   }
 }

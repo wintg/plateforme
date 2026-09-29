@@ -7,7 +7,7 @@ import type { PublicModel } from "@/lib/ai/models";
 import { postJson } from "@/lib/client";
 import { formatCredits } from "@/lib/format";
 import { extractHtml } from "@/lib/html";
-import { imageFilesFrom, takeStashedImages, type AttachedImage } from "@/lib/image-client";
+import { imageFilesFrom, takeStart, type AttachedImage } from "@/lib/image-client";
 import { ImageAttachments, useImageAttachments } from "@/components/ImageAttachments";
 import { CodeView } from "./CodeView";
 
@@ -29,7 +29,8 @@ type Props = {
   defaultModelId: string | null;
   initialCredits: number;
   publicUrl: string;
-  initialPrompt: string | null;
+  /** Lancer automatiquement la première génération préparée dans le tableau de bord */
+  autoStart: boolean;
 };
 
 type GenerationEvent =
@@ -153,11 +154,18 @@ export function Editor(props: Props) {
 
   // Première génération automatique depuis le tableau de bord
   useEffect(() => {
-    if (autoStarted.current || !props.initialPrompt || !props.defaultModelId) return;
-    autoStarted.current = true;
-    router.replace(`/projets/${props.project.id}`, { scroll: false });
-    void generate(props.initialPrompt, props.defaultModelId, takeStashedImages(props.project.id));
-  }, [generate, props.initialPrompt, props.defaultModelId, props.project.id, router]);
+    if (autoStarted.current || !props.autoStart || !props.defaultModelId) return;
+    const model = props.defaultModelId;
+    // Lancé hors du rendu de l'effet ; le drapeau évite un double départ (mode strict de React)
+    const timer = setTimeout(() => {
+      if (autoStarted.current) return;
+      autoStarted.current = true;
+      router.replace(`/projets/${props.project.id}`, { scroll: false });
+      const start = takeStart(props.project.id);
+      if (start?.prompt) void generate(start.prompt, model, start.images);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [generate, props.autoStart, props.defaultModelId, props.project.id, router]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -412,7 +420,7 @@ export function Editor(props: Props) {
                   e.currentTarget.form?.requestSubmit();
                 }
               }}
-              maxLength={4000}
+              maxLength={10000}
               disabled={generating}
             />
             <div className="mt-2 flex items-center gap-2">

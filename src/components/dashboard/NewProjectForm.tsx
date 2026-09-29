@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ImageAttachments, useImageAttachments } from "@/components/ImageAttachments";
 import { postJson } from "@/lib/client";
-import { imageFilesFrom, stashImages } from "@/lib/image-client";
+import { imageFilesFrom, stashStart } from "@/lib/image-client";
 
 const IDEAS = [
   "Restaurant / maquis",
@@ -35,9 +35,9 @@ export function NewProjectForm() {
       text.length >= 10 ? text : `${text ? `${text}. ` : ""}Crée le site en suivant fidèlement les images jointes.`;
     try {
       const { id } = await postJson<{ id: string }>("/api/projects", { prompt: finalPrompt });
-      // Les images passent par le stockage de session ; l'éditeur lance la première génération
-      stashImages(id, attachments.images);
-      router.push(`/projets/${id}?prompt=${encodeURIComponent(finalPrompt)}`);
+      // Texte + images passent par le stockage de session ; l'éditeur lance la première génération
+      stashStart(id, { prompt: finalPrompt, images: attachments.images });
+      router.push(`/projets/${id}?demarrer=1`);
     } catch (err) {
       setError((err as Error).message);
       setLoading(false);
@@ -76,7 +76,7 @@ export function NewProjectForm() {
         placeholder="Ex : Un site pour mon restaurant « Chez Mama Afi » à Lomé, quartier Bè. Cuisine togolaise, menu avec les prix, livraison, bouton WhatsApp +228 90 12 34 56..."
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        maxLength={4000}
+        maxLength={10000}
         onPaste={(e) => {
           const files = imageFilesFrom(e.clipboardData);
           if (files.length) {
