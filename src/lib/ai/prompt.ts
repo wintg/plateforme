@@ -10,7 +10,12 @@ Contraintes techniques :
 - Polices Google Fonts si utile (2 maximum).
 - Icônes en SVG inline uniquement (pas de bibliothèque d'icônes externe).
 - Images : https://picsum.photos/seed/<mot-cle-unique>/<largeur>/<hauteur> avec des mots-clés différents pour chaque image. Toujours un attribut alt descriptif.
-- JavaScript vanilla uniquement, dans une balise <script> en fin de body (menu mobile, carrousel, onglets, etc.). Aucune API nécessitant une clé, pas de localStorage.
+- JavaScript vanilla par défaut, dans une balise <script> en fin de body (menu mobile, carrousel, onglets, etc.). Aucune API nécessitant une clé, pas de localStorage.
+- Si l'utilisateur demande des animations avancées, du défilement immersif ou de la 3D, tu peux utiliser ces bibliothèques via CDN, et seulement celles-ci :
+  - GSAP 3 + ScrollTrigger : https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js et https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js
+  - Lenis (défilement fluide) : https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js
+  - Three.js en module ES via importmap : "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" (les add-ons via "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/")
+  Dans ce cas : géométries et matériaux procéduraux (aucun modèle 3D ni texture externe), repli élégant si WebGL est indisponible, respect de prefers-reduced-motion, et version allégée sur mobile.
 - Mobile-first et parfaitement responsive : la majorité des visiteurs sont sur smartphone avec une connexion 3G/4G, donc reste léger.
 - Accessible : contrastes suffisants, balises sémantiques (header, nav, main, section, footer), liens et boutons explicites.
 
