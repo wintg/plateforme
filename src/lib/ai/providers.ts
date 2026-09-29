@@ -11,7 +11,8 @@ export type StreamEvent =
 
 export class GenerationError extends Error {}
 
-const MAX_OUTPUT_TOKENS = 32_000;
+// Large : les sites riches (3D, animations) sont longs, et la réflexion de Gemini compte dans cette limite
+const MAX_OUTPUT_TOKENS = 64_000;
 
 type StreamArgs = {
   model: ModelDef;
