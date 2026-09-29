@@ -60,7 +60,7 @@ export function RegisterForm({ bonus }: { bonus: number }) {
           </option>
           {COUNTRY_CODES.map((code) => (
             <option key={code} value={code}>
-              {COUNTRIES[code].flag} {COUNTRIES[code].name}
+              {COUNTRIES[code].name}
             </option>
           ))}
         </select>

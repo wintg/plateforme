@@ -1,16 +1,33 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-200: #fed7aa;
-  --color-brand-300: #fdba74;
-  --color-brand-400: #fb923c;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
+  /* Orange Lètou, tiré du logo : #E07920 */
+  --color-brand-50: #fdf5ec;
+  --color-brand-100: #fbe6d0;
+  --color-brand-200: #f6cb9f;
+  --color-brand-300: #efa865;
+  --color-brand-400: #e98f3d;
+  --color-brand-500: #e07920;
+  --color-brand-600: #c46416;
+  --color-brand-700: #a24f15;
+  --color-brand-800: #834017;
+  --color-brand-900: #6b3616;
   --color-ink: #1c1917;
+  --color-night: #07060a;
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-serif), ui-serif, Georgia, serif;
+
+  --animate-twinkle: twinkle 4s ease-in-out infinite;
+  --animate-rise: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
 body {
@@ -41,5 +58,12 @@ body {
   }
   .card {
     @apply rounded-2xl border border-stone-200 bg-white shadow-sm;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
