@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { creditsForUsage } from "../credits";
 import { extractHtml, extractSummary } from "../html";
@@ -91,45 +92,15 @@ export function startGeneration(opts: {
       const summary = extractSummary(html) ?? "Site mis à jour.";
       const cost = creditsForUsage(opts.model, usage.inputTokens, usage.outputTokens);
 
-      const result = await db.$transaction(async (tx) => {
-        const last = await tx.version.findFirst({
-          where: { projectId: project.id },
-          orderBy: { number: "desc" },
-          select: { number: true },
-        });
-        const version = await tx.version.create({
-          data: {
-            projectId: project.id,
-            number: (last?.number ?? 0) + 1,
-            html,
-            prompt: opts.request,
-            modelId: opts.model.id,
-            inputTokens: usage.inputTokens,
-            outputTokens: usage.outputTokens,
-          },
-        });
-        await tx.project.update({ where: { id: project.id }, data: { currentHtml: html } });
-        await tx.message.create({
-          data: {
-            projectId: project.id,
-            role: "ASSISTANT",
-            content: summary,
-            modelId: opts.model.id,
-            creditsUsed: cost,
-            versionId: version.id,
-          },
-        });
-        // Le solde peut passer légèrement sous 0 si la génération coûte plus que prévu :
-        // la prochaine génération sera alors bloquée jusqu'à la recharge.
-        const user = await tx.user.update({
-          where: { id: opts.userId },
-          data: { credits: { decrement: cost } },
-          select: { credits: true },
-        });
-        await tx.creditTransaction.create({
-          data: { userId: opts.userId, amount: -cost, reason: "GENERATION", reference: version.id },
-        });
-        return { versionNumber: version.number, balance: user.credits };
+      const result = await saveVersion({
+        projectId: project.id,
+        userId: opts.userId,
+        html,
+        summary,
+        cost,
+        request: opts.request,
+        modelId: opts.model.id,
+        usage,
       });
 
       send({ t: "done", ...result, creditsUsed: cost, summary });
@@ -157,4 +128,74 @@ export function startGeneration(opts: {
       clientGone = true;
     },
   });
+}
+
+/**
+ * Enregistre la version générée et débite les crédits, en une seule transaction
+ * "par lot" (un aller-retour avec la base, pas de délai d'expiration comme les
+ * transactions interactives). Tout ou rien : on peut donc réessayer sans risque.
+ */
+async function saveVersion(args: {
+  projectId: string;
+  userId: string;
+  html: string;
+  summary: string;
+  cost: number;
+  request: string;
+  modelId: string;
+  usage: { inputTokens: number; outputTokens: number };
+}): Promise<{ versionNumber: number; balance: number }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const last = await db.version.findFirst({
+        where: { projectId: args.projectId },
+        orderBy: { number: "desc" },
+        select: { number: true },
+      });
+      const versionNumber = (last?.number ?? 0) + 1;
+      const versionId = randomUUID();
+
+      const [, , , user] = await db.$transaction([
+        db.version.create({
+          data: {
+            id: versionId,
+            projectId: args.projectId,
+            number: versionNumber,
+            html: args.html,
+            prompt: args.request,
+            modelId: args.modelId,
+            inputTokens: args.usage.inputTokens,
+            outputTokens: args.usage.outputTokens,
+          },
+        }),
+        db.project.update({ where: { id: args.projectId }, data: { currentHtml: args.html } }),
+        db.message.create({
+          data: {
+            projectId: args.projectId,
+            role: "ASSISTANT",
+            content: args.summary,
+            modelId: args.modelId,
+            creditsUsed: args.cost,
+            versionId,
+          },
+        }),
+        // Le solde peut passer légèrement sous 0 si la génération coûte plus que prévu :
+        // la prochaine génération sera alors bloquée jusqu'à la recharge.
+        db.user.update({
+          where: { id: args.userId },
+          data: { credits: { decrement: args.cost } },
+          select: { credits: true },
+        }),
+        db.creditTransaction.create({
+          data: { userId: args.userId, amount: -args.cost, reason: "GENERATION", reference: versionId },
+        }),
+      ]);
+      return { versionNumber, balance: user.credits };
+    } catch (err) {
+      // Le site a déjà été généré (et payé au fournisseur) : on insiste avant d'abandonner
+      if (attempt >= 3) throw err;
+      console.warn(`[Lètou] Échec de l'enregistrement (essai ${attempt}/3), nouvel essai...`, err);
+      await new Promise((resolve) => setTimeout(resolve, 1_000 * attempt));
+    }
+  }
 }
