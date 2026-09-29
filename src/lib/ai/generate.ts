@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { creditsForUsage } from "../credits";
 import { extractHtml, extractSummary } from "../html";
+import type { ReferenceImage } from "./images";
 import type { ModelDef } from "./models";
 import { buildPrompt, SYSTEM_PROMPT } from "./prompt";
 import { describeProviderError, GenerationError, streamCompletion, withRetry } from "./providers";
@@ -29,6 +30,7 @@ export function startGeneration(opts: {
   projectId: string;
   request: string;
   model: ModelDef;
+  images: ReferenceImage[];
 }): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   let controllerRef: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -63,19 +65,24 @@ export function startGeneration(opts: {
       });
       const previousRequests = project.messages.map((m) => m.content).reverse();
 
+      const n = opts.images.length;
+      const attachmentNote = n > 0 ? `\n\n📎 ${n} image${n > 1 ? "s" : ""} de référence` : "";
       await db.message.create({
-        data: { projectId: project.id, role: "USER", content: opts.request, modelId: opts.model.id },
+        data: { projectId: project.id, role: "USER", content: opts.request + attachmentNote, modelId: opts.model.id },
       });
 
       const prompt = buildPrompt({
         request: opts.request,
         currentHtml: project.currentHtml,
         previousRequests,
+        imageCount: opts.images.length,
       });
 
       let raw = "";
       let usage = { inputTokens: 0, outputTokens: 0 };
-      const events = withRetry(() => streamCompletion({ model: opts.model, system: SYSTEM_PROMPT, prompt }));
+      const events = withRetry(() =>
+        streamCompletion({ model: opts.model, system: SYSTEM_PROMPT, prompt, images: opts.images }),
+      );
       for await (const event of events) {
         if (event.type === "text") {
           raw += event.text;

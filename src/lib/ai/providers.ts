@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
 import { env } from "../env";
+import type { ReferenceImage } from "./images";
 import type { ModelDef } from "./models";
 
 export type StreamEvent =
@@ -12,7 +13,13 @@ export class GenerationError extends Error {}
 
 const MAX_OUTPUT_TOKENS = 32_000;
 
-type StreamArgs = { model: ModelDef; system: string; prompt: string; signal?: AbortSignal };
+type StreamArgs = {
+  model: ModelDef;
+  system: string;
+  prompt: string;
+  images?: ReferenceImage[];
+  signal?: AbortSignal;
+};
 
 /** Point d'entrée unique : même interface pour les 3 fournisseurs. */
 export function streamCompletion(args: StreamArgs): AsyncGenerator<StreamEvent> {
@@ -75,7 +82,7 @@ export async function* withRetry(
 
 let anthropic: Anthropic | null = null;
 
-async function* streamAnthropic({ model, system, prompt, signal }: StreamArgs): AsyncGenerator<StreamEvent> {
+async function* streamAnthropic({ model, system, prompt, images = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
   anthropic ??= new Anthropic({ apiKey: env.anthropicApiKey });
 
   // Opus/Sonnet 5.5 : réflexion adaptative (par défaut), niveau via `effort`,
@@ -86,7 +93,18 @@ async function* streamAnthropic({ model, system, prompt, signal }: StreamArgs): 
       model: model.apiModel,
       max_tokens: MAX_OUTPUT_TOKENS,
       system,
-      messages: [{ role: "user", content: prompt }],
+      messages: [
+        {
+          role: "user",
+          content: [
+            ...images.map((img) => ({
+              type: "image" as const,
+              source: { type: "base64" as const, media_type: img.mediaType, data: img.data },
+            })),
+            { type: "text" as const, text: prompt },
+          ],
+        },
+      ],
       ...(supportsEffort
         ? {
             output_config: { effort: model.effort },
@@ -118,14 +136,29 @@ async function* streamAnthropic({ model, system, prompt, signal }: StreamArgs): 
 
 let openai: OpenAI | null = null;
 
-async function* streamOpenAI({ model, system, prompt, signal }: StreamArgs): AsyncGenerator<StreamEvent> {
+async function* streamOpenAI({ model, system, prompt, images = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
   openai ??= new OpenAI({ apiKey: env.openaiApiKey });
 
   const stream = await openai.responses.create(
     {
       model: model.apiModel,
       instructions: system,
-      input: prompt,
+      input:
+        images.length === 0
+          ? prompt
+          : [
+              {
+                role: "user",
+                content: [
+                  ...images.map((img) => ({
+                    type: "input_image" as const,
+                    image_url: `data:${img.mediaType};base64,${img.data}`,
+                    detail: "auto" as const,
+                  })),
+                  { type: "input_text" as const, text: prompt },
+                ],
+              },
+            ],
       max_output_tokens: MAX_OUTPUT_TOKENS,
       ...(model.effort ? { reasoning: { effort: model.effort } } : {}),
       stream: true,
@@ -151,12 +184,23 @@ async function* streamOpenAI({ model, system, prompt, signal }: StreamArgs): Asy
 
 let gemini: GoogleGenAI | null = null;
 
-async function* streamGemini({ model, system, prompt, signal }: StreamArgs): AsyncGenerator<StreamEvent> {
+async function* streamGemini({ model, system, prompt, images = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
   gemini ??= new GoogleGenAI({ apiKey: env.geminiApiKey });
 
   const stream = await gemini.models.generateContentStream({
     model: model.apiModel,
-    contents: prompt,
+    contents:
+      images.length === 0
+        ? prompt
+        : [
+            {
+              role: "user",
+              parts: [
+                ...images.map((img) => ({ inlineData: { mimeType: img.mediaType, data: img.data } })),
+                { text: prompt },
+              ],
+            },
+          ],
     config: { systemInstruction: system, maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal },
   });
 
@@ -185,7 +229,7 @@ async function* streamGemini({ model, system, prompt, signal }: StreamArgs): Asy
 
 // ---------- Démo (développement, sans appel réseau) ----------
 
-async function* streamMock({ prompt }: StreamArgs): AsyncGenerator<StreamEvent> {
+async function* streamMock({ prompt, images = [] }: StreamArgs): AsyncGenerator<StreamEvent> {
   const request = (prompt.split(/Crée le site suivant : |Modification demandée : /).pop() ?? "").trim();
   const safe = request.replace(/[<>&"]/g, "").slice(0, 200);
   const html = `<!DOCTYPE html>
@@ -200,6 +244,7 @@ async function* streamMock({ prompt }: StreamArgs): AsyncGenerator<StreamEvent> 
 <header class="bg-orange-600 text-white"><div class="max-w-4xl mx-auto p-6"><h1 class="text-3xl font-extrabold">Site de démonstration</h1></div></header>
 <main class="max-w-4xl mx-auto p-6 space-y-6">
 <section class="bg-white rounded-2xl p-6 shadow"><h2 class="text-xl font-bold">Ta demande</h2><p class="mt-2">${safe}</p></section>
+<p class="text-sm text-stone-500">Images de référence reçues : ${images.length}</p>
 <section class="grid sm:grid-cols-3 gap-4">${[1, 2, 3].map((i) => `<img class="rounded-xl" alt="Image ${i}" src="https://picsum.photos/seed/letou${i}/400/300">`).join("")}</section>
 <a href="https://wa.me/22890000000" class="inline-block bg-green-600 text-white font-semibold px-5 py-3 rounded-xl">Écrire sur WhatsApp</a>
 </main>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isGenerating, startGeneration } from "@/lib/ai/generate";
+import { referenceImagesSchema } from "@/lib/ai/images";
 import { getModel } from "@/lib/ai/models";
 import { minimumCredits } from "@/lib/credits";
 import { db } from "@/lib/db";
@@ -9,6 +10,7 @@ import { getOwnedProject } from "@/lib/projects";
 const schema = z.object({
   prompt: z.string().trim().min(2, "Écris ta demande").max(4000, "Demande trop longue (4000 caractères max)"),
   modelId: z.string(),
+  images: referenceImagesSchema,
 });
 
 // Les générations peuvent durer plusieurs minutes
@@ -17,7 +19,7 @@ export const maxDuration = 300;
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects/[id]/generate">) => {
   const sessionUser = await requireApiUser();
   const { id } = await ctx.params;
-  const { prompt, modelId } = await readJson(req, schema);
+  const { prompt, modelId, images } = await readJson(req, schema);
   await getOwnedProject(sessionUser.id, id);
 
   const model = getModel(modelId);
@@ -36,7 +38,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
     throw new HttpError(409, "Une génération est déjà en cours, patiente quelques secondes");
   }
 
-  const stream = startGeneration({ userId: sessionUser.id, projectId: id, request: prompt, model });
+  const stream = startGeneration({ userId: sessionUser.id, projectId: id, request: prompt, model, images });
   return new Response(stream, {
     headers: {
       "Content-Type": "application/x-ndjson; charset=utf-8",

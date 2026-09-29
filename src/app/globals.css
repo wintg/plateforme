@@ -88,3 +88,29 @@ body {
 }
 
 .text-balance { text-wrap: balance; }
+
+/* Coloration syntaxique de l'éditeur (thème sombre aux couleurs Lètou) */
+.hljs-letou { color: #e8e2d9; }
+.hljs-letou .hljs-tag,
+.hljs-letou .hljs-punctuation { color: #8b8b8b; }
+.hljs-letou .hljs-name,
+.hljs-letou .hljs-selector-tag { color: #f2a949; }
+.hljs-letou .hljs-attr,
+.hljs-letou .hljs-attribute,
+.hljs-letou .hljs-property { color: #f7bf67; }
+.hljs-letou .hljs-string,
+.hljs-letou .hljs-regexp { color: #9fd49a; }
+.hljs-letou .hljs-number,
+.hljs-letou .hljs-literal { color: #f58f7c; }
+.hljs-letou .hljs-keyword,
+.hljs-letou .hljs-built_in,
+.hljs-letou .hljs-selector-pseudo { color: #c6a0f6; }
+.hljs-letou .hljs-title,
+.hljs-letou .hljs-title.function_,
+.hljs-letou .hljs-selector-class,
+.hljs-letou .hljs-selector-id { color: #7dcfff; }
+.hljs-letou .hljs-variable,
+.hljs-letou .hljs-params { color: #e8e2d9; }
+.hljs-letou .hljs-comment,
+.hljs-letou .hljs-meta { color: #6f6a63; font-style: italic; }
+.hljs-letou .hljs-meta .hljs-keyword { color: #c6a0f6; }

@@ -7,8 +7,18 @@ import type { PublicModel } from "@/lib/ai/models";
 import { postJson } from "@/lib/client";
 import { formatCredits } from "@/lib/format";
 import { extractHtml } from "@/lib/html";
+import { imageFilesFrom, takeStashedImages, type AttachedImage } from "@/lib/image-client";
+import { ImageAttachments, useImageAttachments } from "@/components/ImageAttachments";
+import { CodeView } from "./CodeView";
 
-type ChatMessage = { id: string; role: "USER" | "ASSISTANT"; content: string; creditsUsed: number | null };
+type ChatMessage = {
+  id: string;
+  role: "USER" | "ASSISTANT";
+  content: string;
+  creditsUsed: number | null;
+  /** Aperçus des images jointes (session en cours uniquement) */
+  images?: string[];
+};
 type VersionInfo = { number: number; prompt: string };
 
 type Props = {
@@ -44,9 +54,11 @@ export function Editor(props: Props) {
   const [mobilePanel, setMobilePanel] = useState<"chat" | "preview">("chat");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const attachments = useImageAttachments();
 
   const chatEndRef = useRef<HTMLDivElement>(null);
-  const codeRef = useRef<HTMLPreElement>(null);
+  const codeRef = useRef<HTMLDivElement>(null);
   const autoStarted = useRef(false);
 
   const selectedModel = props.models.find((m) => m.id === modelId);
@@ -60,20 +72,33 @@ export function Editor(props: Props) {
   }, [liveCode]);
 
   const generate = useCallback(
-    async (prompt: string, model: string) => {
+    async (prompt: string, model: string, images: AttachedImage[] = []) => {
       if (!prompt.trim() || generating) return;
       setError(null);
       setGenerating(true);
       setLiveCode("");
       setTab("code");
-      setMessages((m) => [...m, { id: `local-${Date.now()}`, role: "USER", content: prompt, creditsUsed: null }]);
+      setMessages((m) => [
+        ...m,
+        {
+          id: `local-${Date.now()}`,
+          role: "USER",
+          content: prompt,
+          creditsUsed: null,
+          images: images.map((img) => img.previewUrl),
+        },
+      ]);
 
       let raw = "";
       try {
         const res = await fetch(`/api/projects/${props.project.id}/generate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, modelId: model }),
+          body: JSON.stringify({
+            prompt,
+            modelId: model,
+            images: images.map((img) => ({ mediaType: img.mediaType, data: img.data })),
+          }),
         });
         if (!res.ok || !res.body) {
           const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -131,15 +156,18 @@ export function Editor(props: Props) {
     if (autoStarted.current || !props.initialPrompt || !props.defaultModelId) return;
     autoStarted.current = true;
     router.replace(`/projets/${props.project.id}`, { scroll: false });
-    void generate(props.initialPrompt, props.defaultModelId);
+    void generate(props.initialPrompt, props.defaultModelId, takeStashedImages(props.project.id));
   }, [generate, props.initialPrompt, props.defaultModelId, props.project.id, router]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const prompt = input.trim();
+    const images = attachments.images;
+    // Des images sans texte : on demande simplement de suivre le modèle
+    const prompt = input.trim() || (images.length ? "Crée le site en suivant fidèlement ces images." : "");
     if (!prompt) return;
     setInput("");
-    void generate(prompt, modelId);
+    attachments.clear();
+    void generate(prompt, modelId, images);
   }
 
   async function rename(newName: string) {
@@ -290,13 +318,35 @@ export function Editor(props: Props) {
       <div className="flex min-h-0 flex-1">
         {/* Panneau de discussion */}
         <aside
-          className={`${mobilePanel === "chat" ? "flex" : "hidden"} w-full flex-col border-r border-stone-200 bg-white md:flex md:w-[380px] md:shrink-0`}
+          className={`${mobilePanel === "chat" ? "flex" : "hidden"} relative w-full flex-col border-r border-stone-200 bg-white md:flex md:w-[380px] md:shrink-0`}
+          onDragOver={(e) => {
+            if (generating || !e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (!generating) void attachments.addFiles(imageFilesFrom(e.dataTransfer));
+          }}
         >
+          {dragging && (
+            <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-2xl border-2 border-dashed border-brand-400 bg-brand-50/90 text-sm text-brand-700">
+              Déposez vos images ici
+            </div>
+          )}
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {messages.length === 0 && !generating && (
               <div className="rounded-xl bg-brand-50 p-4 text-sm text-stone-700">
                 <p className="font-semibold">Décris le site que tu veux 👇</p>
                 <p className="mt-1">Activité, ville, couleurs, sections, numéro WhatsApp... Plus tu es précis, meilleur sera le résultat.</p>
+                <p className="mt-2 text-xs text-stone-500">
+                  Astuce : joignez une capture d&apos;un site que vous aimez (trombone, Ctrl+V ou glisser-déposer), Lètou
+                  suivra son style.
+                </p>
               </div>
             )}
             {messages.map((m) => (
@@ -306,6 +356,14 @@ export function Editor(props: Props) {
                     m.role === "USER" ? "rounded-br-sm bg-brand-600 text-white" : "rounded-bl-sm bg-stone-100 text-stone-800"
                   }`}
                 >
+                  {m.images && m.images.length > 0 && (
+                    <span className="mb-2 flex flex-wrap gap-1.5">
+                      {m.images.map((src, i) => (
+                        // eslint-disable-next-line @next/next/no-img-element -- aperçu local (data URL)
+                        <img key={i} src={src} alt={`Image jointe ${i + 1}`} className="h-16 w-16 rounded-lg object-cover ring-1 ring-white/30" />
+                      ))}
+                    </span>
+                  )}
                   {m.content}
                   {m.creditsUsed != null && (
                     <span className="mt-1 block text-[11px] text-stone-500">−{formatCredits(m.creditsUsed)} crédits</span>
@@ -333,8 +391,18 @@ export function Editor(props: Props) {
                 Aucun modèle d&apos;IA n&apos;est configuré (clés API manquantes côté serveur).
               </p>
             )}
+            <div className="mb-2">
+              <ImageAttachments state={attachments} disabled={generating} compact />
+            </div>
             <textarea
               className="input min-h-20 resize-none"
+              onPaste={(e) => {
+                const files = imageFilesFrom(e.clipboardData);
+                if (files.length) {
+                  e.preventDefault();
+                  void attachments.addFiles(files);
+                }
+              }}
               placeholder={html ? "Ex : Change la couleur principale en vert, ajoute une section témoignages..." : "Décris ton site..."}
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -362,7 +430,10 @@ export function Editor(props: Props) {
                   </option>
                 ))}
               </select>
-              <button className="btn btn-primary" disabled={generating || !input.trim() || noModel}>
+              <button
+                className="btn btn-primary"
+                disabled={generating || attachments.busy || (!input.trim() && attachments.images.length === 0) || noModel}
+              >
                 {generating ? "..." : "Envoyer"}
               </button>
             </div>
@@ -401,12 +472,12 @@ export function Editor(props: Props) {
 
           <div className="min-h-0 flex-1 px-4 pb-4">
             {tab === "code" ? (
-              <pre
+              <CodeView
                 ref={codeRef}
-                className="h-full overflow-auto rounded-xl bg-stone-900 p-4 text-xs leading-relaxed text-stone-100"
-              >
-                {generating ? liveCode || "En attente de la réponse de l'IA..." : html ?? "Aucun code pour l'instant."}
-              </pre>
+                code={generating ? liveCode : (html ?? "")}
+                streaming={generating}
+                placeholder={generating ? "En attente de la réponse de l'IA…" : "Aucun code pour l'instant."}
+              />
             ) : html ? (
               <div className="flex h-full justify-center">
                 <iframe

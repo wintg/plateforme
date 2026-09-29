@@ -29,8 +29,20 @@ export function buildPrompt(opts: {
   request: string;
   currentHtml: string | null;
   previousRequests: string[];
+  imageCount?: number;
 }) {
   const parts: string[] = [];
+
+  if (opts.imageCount) {
+    const n = opts.imageCount;
+    parts.push(
+      `L'utilisateur a joint ${n === 1 ? "une image de référence" : `${n} images de référence`} (ci-dessus). ` +
+        "Sers-t'en comme modèle à suivre : reproduis fidèlement la mise en page, la structure des sections, les couleurs, " +
+        "la typographie, les espacements et l'ambiance visibles, tout en adaptant le contenu à sa demande. " +
+        "Si une image montre un logo ou une charte graphique, reprends ses couleurs exactes. " +
+        "N'intègre pas les images elles-mêmes dans le code : utilise des images d'illustration comme d'habitude.",
+    );
+  }
 
   if (opts.previousRequests.length > 0) {
     parts.push(
