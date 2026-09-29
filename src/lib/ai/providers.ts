@@ -168,3 +168,49 @@ async function* streamMock({ prompt }: StreamArgs): AsyncGenerator<StreamEvent> 
   }
   yield { type: "done", inputTokens: 3000, outputTokens: html.length };
 }
+
+// ---------- Messages d'erreur lisibles ----------
+
+const PROVIDER_INFO: Record<ModelDef["provider"], { name: string; envVar: string }> = {
+  anthropic: { name: "Anthropic (Claude)", envVar: "ANTHROPIC_API_KEY" },
+  openai: { name: "OpenAI", envVar: "OPENAI_API_KEY" },
+  gemini: { name: "Google Gemini", envVar: "GEMINI_API_KEY" },
+  mock: { name: "Démo", envVar: "AI_MOCK" },
+};
+
+/** Les SDK renvoient parfois du JSON imbriqué : on garde le dernier champ "message" lisible. */
+function readableDetail(raw: string) {
+  const matches = [...raw.matchAll(/message\\*"\s*:\s*\\*"([^"\\]{5,})/g)].map((m) => m[1]);
+  return (matches.at(-1) ?? raw).slice(0, 200);
+}
+
+/** Traduit une erreur des SDK (Anthropic, OpenAI, Gemini) en message clair pour l'utilisateur. */
+export function describeProviderError(err: unknown, model: ModelDef): string {
+  if (err instanceof GenerationError) return err.message;
+
+  const { name, envVar } = PROVIDER_INFO[model.provider];
+  const status = typeof (err as { status?: unknown })?.status === "number" ? (err as { status: number }).status : null;
+  const raw = err instanceof Error ? err.message : String(err);
+  // En développement, on ajoute le détail technique pour faciliter le débogage
+  const detail = env.isProd ? "" : ` (détail : ${readableDetail(raw)})`;
+
+  if (status === 401 || status === 403 || /api[ _-]?key|API_KEY_INVALID|PERMISSION_DENIED/i.test(raw)) {
+    return `Clé API ${name} invalide ou non autorisée. Vérifie ${envVar} dans le fichier .env.${detail}`;
+  }
+  if (status === 404) {
+    return `Le modèle ${model.label} n'est pas disponible avec ta clé ${name}. Essaie un autre modèle.${detail}`;
+  }
+  if (status === 429) {
+    return `Quota ${name} dépassé (limite gratuite ou crédit épuisé). Patiente une minute ou choisis un autre modèle.${detail}`;
+  }
+  if (status !== null && status >= 500) {
+    return `${name} est momentanément indisponible. Réessaie dans un instant.${detail}`;
+  }
+  if (status === 400) {
+    return `${name} a refusé la requête.${detail || " Essaie un autre modèle."}`;
+  }
+  if (/fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|network/i.test(raw)) {
+    return `Impossible de joindre ${name}. Vérifie ta connexion internet.${detail}`;
+  }
+  return `La génération a échoué. Aucun crédit n'a été débité, réessaie dans un instant.${detail}`;
+}

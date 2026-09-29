@@ -3,7 +3,7 @@ import { creditsForUsage } from "../credits";
 import { extractHtml, extractSummary } from "../html";
 import type { ModelDef } from "./models";
 import { buildPrompt, SYSTEM_PROMPT } from "./prompt";
-import { GenerationError, streamCompletion } from "./providers";
+import { describeProviderError, GenerationError, streamCompletion } from "./providers";
 
 /** Événements envoyés au navigateur (une ligne JSON par événement). */
 export type GenerationEvent =
@@ -133,11 +133,10 @@ export function startGeneration(opts: {
 
       send({ t: "done", ...result, creditsUsed: cost, summary });
     } catch (err) {
-      const message =
-        err instanceof GenerationError
-          ? err.message
-          : "La génération a échoué. Aucun crédit n'a été débité, réessaie dans un instant.";
-      if (!(err instanceof GenerationError)) console.error("Erreur de génération", err);
+      const message = describeProviderError(err, opts.model);
+      if (!(err instanceof GenerationError)) {
+        console.error(`[Lètou] Erreur de génération (modèle ${opts.model.id} / ${opts.model.apiModel})`, err);
+      }
       await db.message
         .create({ data: { projectId: opts.projectId, role: "ASSISTANT", content: `⚠️ ${message}` } })
         .catch(() => {});
