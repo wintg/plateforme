@@ -1,21 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
+import { Slabo_13px, Slabo_27px } from "next/font/google";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" });
+const slabo27 = Slabo_27px({ subsets: ["latin"], weight: "400", variable: "--font-slabo27" });
+const slabo13 = Slabo_13px({ subsets: ["latin"], weight: "400", variable: "--font-slabo13" });
 
 export const metadata: Metadata = {
-  title: { default: "Lètou · Crée ton site web avec l'IA", template: "%s · Lètou" },
+  title: { default: "Lètou — Créez votre site web avec l'IA, en quelques minutes.", template: "%s · Lètou" },
   description:
-    "Décris ton activité, Lètou crée ton site web en quelques minutes grâce à l'IA. Paiement en FCFA par mobile money. Togo, Bénin, Burkina Faso, Sénégal, Côte d'Ivoire.",
+    "Décrivez votre activité, Lètou crée votre site web grâce à l'IA. Paiement en FCFA par Mobile Money. Togo, Bénin, Burkina Faso, Sénégal, Côte d'Ivoire.",
 };
 
-export const viewport: Viewport = { themeColor: "#e07920" };
+export const viewport: Viewport = { themeColor: "#fdf6ec" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" className={`${jakarta.variable} ${serif.variable}`}>
+    <html lang="fr" className={`${slabo27.variable} ${slabo13.variable}`}>
       <body className="min-h-screen">{children}</body>
     </html>
   );

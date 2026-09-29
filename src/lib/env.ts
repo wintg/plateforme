@@ -22,6 +22,9 @@ export const env = {
   /** Modèle "démo" sans IA, pour tester en local sans clé API (ignoré en production) */
   aiMock: process.env.AI_MOCK === "true" && process.env.NODE_ENV !== "production",
 
+  /** Lien WhatsApp public (ex : https://wa.me/228XXXXXXXX ou lien de chaîne). Bouton masqué si vide. */
+  whatsappUrl: process.env.WHATSAPP_URL || null,
+
   /** Crédits offerts à l'inscription */
   signupBonusCredits: num("SIGNUP_BONUS_CREDITS", 300),
   /** Taux de conversion utilisé pour facturer les tokens (1 USD = X FCFA) */

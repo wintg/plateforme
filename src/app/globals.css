@@ -1,37 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  /* Orange Lètou, tiré du logo : #E07920 */
-  --color-brand-50: #fdf5ec;
-  --color-brand-100: #fbe6d0;
-  --color-brand-200: #f6cb9f;
-  --color-brand-300: #efa865;
-  --color-brand-400: #e98f3d;
-  --color-brand-500: #e07920;
-  --color-brand-600: #c46416;
-  --color-brand-700: #a24f15;
-  --color-brand-800: #834017;
-  --color-brand-900: #6b3616;
-  --color-ink: #1c1917;
-  --color-night: #07060a;
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-serif), ui-serif, Georgia, serif;
+  /* Palette partagée avec Tchin (écosystème WINTG) — orange du logo Lètou */
+  --color-brand-50: #fdf6ec;
+  --color-brand-100: #fbead0;
+  --color-brand-200: #f7bf67;
+  --color-brand-300: #f2a949;
+  --color-brand-400: #ea9235;
+  --color-brand-500: #e17a21;
+  --color-brand-600: #c4661a;
+  --color-brand-700: #a04f15;
+  --color-brand-800: #7c3d12;
+  --color-brand-900: #5e2e0e;
+  --color-ink: #161616;
+  --font-sans: var(--font-slabo27), ui-serif, Georgia, serif;
+  --font-small: var(--font-slabo13), ui-serif, Georgia, serif;
+  --shadow-warm: 0 20px 48px -22px rgba(120, 60, 12, 0.32), 0 6px 16px -10px rgba(20, 20, 20, 0.1);
 
-  --animate-twinkle: twinkle 4s ease-in-out infinite;
-  --animate-rise: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-
-  @keyframes twinkle {
-    0%, 100% { opacity: 0.25; }
-    50% { opacity: 1; }
-  }
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(18px); }
-    to { opacity: 1; transform: none; }
+  --animate-marquee: marquee 40s linear infinite;
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
   }
 }
 
+/* Taille racine fluide (comme Tchin) : l'interface en rem suit la largeur du téléphone,
+   puis se fige à 16px à partir de la tablette. */
+html { font-size: clamp(14px, 4.4vw, 19px); }
+@media (min-width: 768px) { html { font-size: 16px; } }
+
+::selection { background: #f2a949; color: #161616; }
+
 body {
-  background: #fffaf5;
+  background: #fdf6ec;
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -67,3 +68,23 @@ body {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Fond crème + motif africain (identique à Tchin) */
+.motif {
+  background-color: #fdf6ec;
+  background-image: url("/brand/motif.jpg");
+  background-image: image-set(url("/brand/motif.webp") type("image/webp"), url("/brand/motif.jpg") type("image/jpeg"));
+  background-repeat: repeat;
+  background-size: 340px 340px;
+  background-attachment: fixed;
+}
+
+/* Texte en dégradé orange chaud */
+.grad-warm {
+  background: linear-gradient(100deg, #e17a21, #f2a949 55%, #f7bf67);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.text-balance { text-wrap: balance; }

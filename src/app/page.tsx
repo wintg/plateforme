@@ -1,317 +1,411 @@
 import Link from "next/link";
+import { RoundFlag } from "@/components/Flag";
+import { CountryCard } from "@/components/marketing/CountryCard";
+import { Marquee } from "@/components/marketing/Marquee";
 import { ProductMock } from "@/components/marketing/ProductMock";
-import { SiteFooter } from "@/components/marketing/SiteFooter";
-import { SiteNav } from "@/components/marketing/SiteNav";
-import { SpaceBackdrop } from "@/components/marketing/SpaceBackdrop";
+import { SiteFooter, WhatsAppIcon } from "@/components/marketing/SiteFooter";
+import { SiteHeader } from "@/components/marketing/SiteHeader";
+import { MODELS } from "@/lib/ai/models";
 import { getCurrentUser } from "@/lib/auth";
-import { Flag } from "@/components/Flag";
 import { COUNTRIES, COUNTRY_CODES } from "@/lib/countries";
 import { CREDIT_PACKS } from "@/lib/credits";
+import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { formatCredits, formatXof } from "@/lib/format";
+import { formatCredits } from "@/lib/format";
+
+// Les statistiques réelles s'affichent dès qu'elles deviennent parlantes
+const STATS_THRESHOLD = 50;
+
+const TRADES = [
+  "Restaurants",
+  "Boutiques",
+  "Salons de coiffure",
+  "Écoles",
+  "Églises",
+  "Hôtels",
+  "Cliniques",
+  "Couturiers",
+  "Photographes",
+  "Associations",
+  "Freelances",
+  "Maquis",
+];
 
 const STEPS = [
   {
-    title: "Décris ton activité",
-    text: "En français, avec tes mots : ton métier, ta ville, tes prix, ton numéro WhatsApp. Une phrase suffit pour commencer.",
+    title: "Décrivez votre activité",
+    text: "En français, avec vos mots : votre métier, votre ville, vos prix, votre numéro WhatsApp.",
   },
   {
-    title: "Regarde ton site se construire",
-    text: "L'IA écrit ton site en direct, sous tes yeux. En une à deux minutes, il est prêt, beau et adapté au téléphone.",
+    title: "L'IA construit votre site",
+    text: "Vous le voyez s'écrire en direct. En une à deux minutes, il est prêt et adapté au téléphone.",
   },
   {
-    title: "Ajuste, puis publie",
-    text: "« Mets du vert », « ajoute mes horaires »... Tu discutes, le site s'adapte. Un clic et il est en ligne.",
+    title: "Ajustez, puis publiez",
+    text: "« Mettez du vert », « ajoutez mes horaires »… Le site s'adapte. Un clic, et il est en ligne.",
   },
 ];
 
 const EXAMPLES = [
-  { title: "Restaurant & maquis", text: "Menu en FCFA, horaires, livraison et commande WhatsApp.", tone: "from-[#7a2e0e] to-[#e07920]" },
-  { title: "Boutique de mode", text: "Galerie de pagnes et tenues, prix, commande en un message.", tone: "from-[#3b1d4a] to-[#c0508a]" },
-  { title: "Salon de coiffure", text: "Prestations, tarifs, photos et prise de rendez-vous.", tone: "from-[#0f3b3a] to-[#2a9d8f]" },
-  { title: "École & formation", text: "Programmes, inscriptions, actualités et contacts.", tone: "from-[#14284b] to-[#3a6fd8]" },
-  { title: "Église & association", text: "Horaires des cultes, événements, dons et contacts.", tone: "from-[#3d2a10] to-[#c89b3c]" },
-  { title: "Portfolio & CV", text: "Tes réalisations, ton parcours et un moyen de te contacter.", tone: "from-[#1f1f1f] to-[#6b6b6b]" },
-];
-
-const FEATURES = [
-  { title: "Paiement en FCFA", text: "Flooz, T-Money, MTN MoMo, Orange Money, Wave ou carte. Sans abonnement." },
-  { title: "Tout en français", text: "L'interface, les sites générés et le support. Pas besoin de parler anglais." },
-  { title: "Pensé pour le mobile", text: "Des sites légers et rapides, même en 3G, parfaits sur smartphone." },
-  { title: "WhatsApp intégré", text: "Tes clients te contactent ou commandent en un clic, là où ils sont déjà." },
-  { title: "Les meilleures IA", text: "Claude, GPT et Gemini : choisis le modèle selon ton budget et ton besoin." },
-  { title: "Publié en un clic", text: "Ton site reçoit son lien public immédiatement. Tu peux aussi télécharger le code." },
+  { title: "Restaurant & maquis", text: "Menu en FCFA, horaires, livraison et commande WhatsApp." },
+  { title: "Boutique de mode", text: "Galerie de pagnes et de tenues, prix, commande en un message." },
+  { title: "Salon de coiffure", text: "Prestations, tarifs, photos et prise de rendez-vous." },
+  { title: "École & formation", text: "Programmes, inscriptions, actualités et contacts." },
+  { title: "Église & association", text: "Horaires des cultes, événements, dons et contacts." },
+  { title: "Portfolio & CV", text: "Vos réalisations, votre parcours, un moyen de vous joindre." },
 ];
 
 const FAQ = [
   {
     q: "Faut-il savoir coder ?",
-    a: "Non. Tu décris ce que tu veux en français, comme si tu parlais à un graphiste. Lètou s'occupe de tout le reste.",
+    a: "Non. Vous décrivez ce que vous voulez en français, comme à un graphiste. Lètou s'occupe du reste.",
   },
   {
-    q: "Comment je paie ?",
-    a: "Tu achètes des crédits quand tu en as besoin, par mobile money ou carte bancaire, en FCFA. Pas d'abonnement, pas de mauvaise surprise.",
+    q: "Comment payer ?",
+    a: "Vous rechargez des crédits quand vous en avez besoin, par Mobile Money ou carte bancaire, en F CFA. Aucun abonnement.",
   },
   {
     q: "Combien coûte un site ?",
-    a: `Une génération coûte entre quelques dizaines et quelques centaines de crédits selon le modèle d'IA choisi (1 crédit = 1 FCFA). Tu reçois ${formatCredits(env.signupBonusCredits)} crédits offerts à l'inscription pour essayer.`,
+    a: `Une génération coûte de quelques dizaines à quelques centaines de crédits selon le modèle d'IA choisi (1 crédit = 1 F CFA). ${formatCredits(env.signupBonusCredits)} crédits vous sont offerts à l'inscription.`,
   },
   {
     q: "Le site m'appartient-il ?",
-    a: "Oui. Tu peux télécharger le code de ton site à tout moment et l'héberger où tu veux.",
+    a: "Oui. Vous pouvez télécharger le code de votre site à tout moment et l'héberger où vous voulez.",
   },
   {
     q: "Dans quels pays Lètou est-il disponible ?",
-    a: `Pour le lancement : ${Object.values(COUNTRIES)
+    a: `${Object.values(COUNTRIES)
       .map((c) => c.name)
       .join(", ")}. D'autres pays suivront.`,
   },
   {
     q: "Et si le résultat ne me plaît pas ?",
-    a: "Demande simplement une modification dans la discussion, ou reviens à une version précédente en un clic. Chaque version est conservée.",
+    a: "Demandez une modification dans la discussion, ou revenez à une version précédente en un clic. Chaque version est conservée.",
   },
 ];
 
-function SectionTitle({ kicker, title, text }: { kicker: string; title: React.ReactNode; text?: string }) {
+function ArrowButton({ href, children, light = false }: { href: string; children: React.ReactNode; light?: boolean }) {
   return (
-    <div className="mx-auto max-w-2xl text-center">
-      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-400">{kicker}</p>
-      <h2 className="mt-3 font-display text-4xl leading-tight text-white sm:text-5xl">{title}</h2>
-      {text && <p className="mt-4 text-lg text-white/60">{text}</p>}
-    </div>
+    <Link
+      href={href}
+      className={`group inline-flex h-12 items-center gap-3 rounded-full pl-5 pr-1.5 text-[15px] transition-colors ${
+        light ? "bg-white text-ink hover:bg-brand-100" : "bg-ink text-brand-50 hover:bg-brand-500"
+      }`}
+    >
+      {children}
+      <span
+        className={`grid h-9 w-9 place-items-center rounded-full transition-colors ${
+          light ? "bg-ink text-brand-50" : "bg-brand-300 text-ink group-hover:bg-brand-50"
+        }`}
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M7 17L17 7M9 7h8v8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    </Link>
   );
 }
 
+async function getStats() {
+  try {
+    const [sites, published] = await Promise.all([
+      db.project.count({ where: { versions: { some: {} } } }),
+      db.project.count({ where: { published: true } }),
+    ]);
+    return { sites, published };
+  } catch {
+    return null;
+  }
+}
+
 export default async function Home() {
-  const user = await getCurrentUser();
+  const [user, stats] = await Promise.all([getCurrentUser(), getStats()]);
   const startHref = user ? "/tableau-de-bord" : "/inscription";
+  const providers = new Set(MODELS.filter((m) => m.provider !== "mock").map((m) => m.provider)).size;
+  const showRealStats = stats !== null && stats.sites >= STATS_THRESHOLD;
 
   return (
-    <div className="bg-night text-white">
-      {/* ---------- Hero ---------- */}
-      <section className="relative isolate flex min-h-[100svh] flex-col overflow-hidden">
-        <SpaceBackdrop />
-        <SiteNav loggedIn={Boolean(user)} />
+    <div className="motif min-h-[100dvh] text-ink antialiased">
+      <SiteHeader loggedIn={Boolean(user)} />
 
-        <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 pb-24 pt-32 text-center sm:px-6">
-          <p className="animate-rise inline-flex items-center gap-3 rounded-full border border-white/15 bg-white/[0.06] py-1.5 pl-1.5 pr-4 text-sm text-white/85 backdrop-blur-md">
-            <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-night">Nouveau</span>
-            <span className="sm:hidden">Lancement dans 5 pays</span>
-            <span className="hidden sm:inline">Lancement au Togo, Bénin, Burkina, Sénégal et Côte d&apos;Ivoire</span>
+      <main>
+        {/* ---------- Hero ---------- */}
+        <section className="mx-auto max-w-3xl px-5 pb-4 pt-8 text-center sm:pt-12 lg:pt-14">
+          <p className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-brand-50/70 py-1 pl-1 pr-3 sm:gap-3 sm:py-1.5 sm:pl-1.5 sm:pr-4">
+            <span className="flex -space-x-2">
+              {COUNTRY_CODES.map((code) => (
+                <RoundFlag key={code} country={code} className="h-7 w-7 ring-2 ring-brand-50" />
+              ))}
+            </span>
+            <span className="text-[13px] text-ink/60 sm:text-sm">
+              {COUNTRY_CODES.length} pays · {providers} IA de pointe
+            </span>
           </p>
 
-          <h1 className="animate-rise mt-8 font-display text-[3.2rem] leading-[0.95] tracking-tight [animation-delay:120ms] sm:text-7xl lg:text-[6.5rem]">
-            Une simple phrase.
+          <h1 className="text-balance mt-6 text-[2.6rem] leading-[1.08] tracking-tight sm:text-6xl">
+            Décrivez votre idée,
             <br />
-            <span className="italic text-brand-300">Ton site en ligne.</span>
+            <span className="grad-warm">on crée votre site.</span>
           </h1>
 
-          <p className="animate-rise mx-auto mt-7 max-w-2xl text-lg leading-relaxed text-white/70 [animation-delay:240ms] sm:text-xl">
-            Décris ton activité. Regarde ton site se construire en direct. Publie-le quand il te plaît, sans écrire une
-            seule ligne de code.
+          <p className="text-balance mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-ink/60 sm:text-base">
+            Un seul message suffit pour mettre votre activité en ligne au Togo, au Bénin, au Burkina Faso, au Sénégal et en
+            Côte d&apos;Ivoire. Vous décrivez, l&apos;IA construit, vous publiez.
           </p>
 
-          <div className="animate-rise mt-10 flex flex-col items-center gap-4 [animation-delay:360ms] sm:flex-row sm:gap-8">
-            <Link
-              href={startHref}
-              className="group inline-flex items-center gap-3 rounded-full border border-white/15 bg-white/10 px-7 py-3.5 text-base font-semibold backdrop-blur-md transition hover:border-brand-400/60 hover:bg-brand-500"
-            >
-              Créer mon site
-              <svg viewBox="0 0 24 24" className="h-5 w-5 transition group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </Link>
-            <Link href="/#comment" className="group inline-flex items-center gap-2.5 text-base font-semibold text-white/85 hover:text-white">
-              Voir comment ça marche
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M8 5l11 7-11 7V5z" strokeLinejoin="round" />
-              </svg>
-            </Link>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <ArrowButton href={startHref}>Créer mon site</ArrowButton>
+            {env.whatsappUrl ? (
+              <a
+                href={env.whatsappUrl}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex h-12 items-center gap-2.5 rounded-full bg-[#25D366] px-5 text-[15px] text-white transition-opacity hover:opacity-90"
+              >
+                <WhatsAppIcon className="h-5 w-5" />
+                Canal WhatsApp
+              </a>
+            ) : (
+              <Link
+                href="/#exemples"
+                className="inline-flex h-12 items-center rounded-full border border-ink/15 px-5 text-[15px] text-ink transition-colors hover:bg-ink hover:text-brand-50"
+              >
+                Voir les exemples
+              </Link>
+            )}
           </div>
+        </section>
 
-          <p className="animate-rise mt-6 text-sm text-white/45 [animation-delay:480ms]">
-            {formatCredits(env.signupBonusCredits)} crédits offerts à l&apos;inscription · Sans carte bancaire
-          </p>
-        </div>
+        {/* ---------- Bandeau des métiers ---------- */}
+        <section className="pb-10 pt-8 lg:pb-14 lg:pt-10" aria-label="Pour tous les métiers">
+          <Marquee items={TRADES} />
+        </section>
 
-        {/* Bandeau des pays */}
-        <div className="relative z-10 pb-8">
-          <ul className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-6 gap-y-3 px-4 text-sm text-white/55">
-            {COUNTRY_CODES.map((code) => (
-              <li key={code} className="inline-flex items-center gap-2">
-                <Flag country={code} className="h-4 w-6" />
-                {COUNTRIES[code].name}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ---------- Produit ---------- */}
-      <section id="produit" className="relative scroll-mt-10 px-4 py-24 sm:px-6">
-        <SectionTitle
-          kicker="Le produit"
-          title={
-            <>
-              Tu discutes, <span className="italic text-brand-300">ton site se construit</span>
-            </>
-          }
-          text="À gauche, tu expliques ce que tu veux. À droite, ton site apparaît et s'améliore à chaque message."
-        />
-        <div className="mx-auto mt-14 max-w-6xl">
-          <ProductMock />
-        </div>
-      </section>
-
-      {/* ---------- Comment ça marche ---------- */}
-      <section id="comment" className="scroll-mt-10 border-y border-white/10 bg-white/[0.02] px-4 py-24 sm:px-6">
-        <SectionTitle kicker="Comment ça marche" title="Trois étapes, quelques minutes" />
-        <ol className="mx-auto mt-14 grid max-w-6xl gap-5 md:grid-cols-3">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="relative rounded-3xl border border-white/10 bg-night p-7">
-              <span className="font-display text-6xl leading-none text-brand-400/80">{i + 1}</span>
-              <h3 className="mt-5 text-xl font-semibold">{step.title}</h3>
-              <p className="mt-3 leading-relaxed text-white/60">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* ---------- Exemples ---------- */}
-      <section id="exemples" className="scroll-mt-10 px-4 py-24 sm:px-6">
-        <SectionTitle
-          kicker="Exemples"
-          title="Pour toutes les activités"
-          text="Commerçants, artisans, écoles, églises, freelances : Lètou s'adapte à ton métier et à ta ville."
-        />
-        <div className="mx-auto mt-14 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {EXAMPLES.map((ex) => (
-            <Link
-              key={ex.title}
-              href={startHref}
-              className="group overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-1 hover:border-brand-400/40"
-            >
-              <div className={`relative h-40 bg-gradient-to-br ${ex.tone}`}>
-                <div className="absolute inset-x-5 bottom-0 h-24 rounded-t-xl bg-white/90 p-3 shadow-lg transition group-hover:h-28">
-                  <div className="h-2 w-16 rounded-full bg-stone-300" />
-                  <div className="mt-3 h-3 w-3/4 rounded-full bg-stone-800/80" />
-                  <div className="mt-2 h-2 w-1/2 rounded-full bg-stone-300" />
-                  <div className="mt-3 h-5 w-24 rounded-full bg-[#25D366]" />
+        {/* ---------- Pensé pour l'Afrique de l'Ouest ---------- */}
+        <section className="mx-auto w-[92%] py-6 lg:py-10">
+          <div className="overflow-hidden rounded-[2rem] bg-ink p-6 text-brand-50 sm:p-10">
+            <div className="grid items-start gap-10 lg:grid-cols-[1fr_minmax(0,420px)]">
+              <div>
+                <h2 className="text-balance text-3xl leading-tight sm:text-[2.5rem]">
+                  Des sites pensés
+                  <br />
+                  pour l&apos;Afrique de l&apos;Ouest
+                </h2>
+                <p className="mt-4 max-w-md text-[15px] leading-relaxed text-brand-50/60">
+                  Prix en F CFA, numéros locaux, boutons WhatsApp, moyens de paiement du pays : Lètou connaît votre marché
+                  et l&apos;intègre à votre site sans que vous ayez à le demander.
+                </p>
+                <div className="mt-10 grid max-w-md grid-cols-2 gap-6">
+                  <div>
+                    <p className="text-4xl text-brand-300">{String(COUNTRY_CODES.length).padStart(2, "0")}</p>
+                    <p className="mt-1 text-[15px] text-brand-50/85">pays couverts</p>
+                    <p className="mt-1 text-[12px] text-brand-50/45">Togo, Bénin, Burkina, Sénégal, Côte d&apos;Ivoire</p>
+                  </div>
+                  <div>
+                    <p className="text-4xl text-brand-300">{String(providers).padStart(2, "0")}</p>
+                    <p className="mt-1 text-[15px] text-brand-50/85">IA de pointe</p>
+                    <p className="mt-1 text-[12px] text-brand-50/45">Claude, GPT, Gemini</p>
+                  </div>
                 </div>
               </div>
-              <div className="p-6">
-                <h3 className="text-lg font-semibold">{ex.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/60">{ex.text}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* ---------- Pourquoi Lètou ---------- */}
-      <section className="border-y border-white/10 bg-white/[0.02] px-4 py-24 sm:px-6">
-        <SectionTitle
-          kicker="Pourquoi Lètou"
-          title={
-            <>
-              Fait pour <span className="italic text-brand-300">chez nous</span>
-            </>
-          }
-          text="Les outils étrangers sont en anglais, en dollars et pensés pour ailleurs. Lètou est né ici."
-        />
-        <div className="mx-auto mt-14 grid max-w-6xl gap-px overflow-hidden rounded-3xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="bg-night p-7">
-              <span className="block h-2 w-8 rounded-full bg-brand-500" />
-              <h3 className="mt-5 text-lg font-semibold">{f.title}</h3>
-              <p className="mt-2 leading-relaxed text-white/60">{f.text}</p>
+              <CountryCard />
             </div>
-          ))}
-        </div>
-      </section>
+          </div>
+        </section>
 
-      {/* ---------- Tarifs ---------- */}
-      <section id="tarifs" className="scroll-mt-10 px-4 py-24 sm:px-6">
-        <SectionTitle
-          kicker="Tarifs"
-          title="Des prix en FCFA, sans abonnement"
-          text="Tu recharges tes crédits quand tu veux, comme ton téléphone. 1 crédit = 1 FCFA."
-        />
-        <div className="mx-auto mt-14 grid max-w-6xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {CREDIT_PACKS.map((pack) => (
-            <div
-              key={pack.id}
-              className={`relative flex flex-col rounded-3xl border p-7 ${
-                pack.highlight ? "border-brand-400/60 bg-brand-500/10" : "border-white/10 bg-white/[0.03]"
-              }`}
-            >
-              {pack.highlight && (
-                <span className="absolute -top-3 left-7 rounded-full bg-brand-500 px-3 py-1 text-xs font-semibold">Le plus choisi</span>
-              )}
-              <h3 className="text-lg font-semibold">{pack.name}</h3>
-              <p className="mt-4 font-display text-5xl">{formatXof(pack.priceXof)}</p>
-              <p className="mt-2 text-white/60">{formatCredits(pack.credits)} crédits</p>
-              <p className="mt-1 min-h-6 text-sm font-semibold text-emerald-400">
-                {pack.credits > pack.priceXof
-                  ? `+${Math.round(((pack.credits - pack.priceXof) / pack.priceXof) * 100)} % offerts`
-                  : ""}
-              </p>
-              <Link
-                href={startHref}
-                className={`mt-8 rounded-full px-5 py-3 text-center text-sm font-semibold transition ${
-                  pack.highlight ? "bg-brand-500 hover:bg-brand-400" : "bg-white/10 hover:bg-white/20"
-                }`}
-              >
-                Commencer
-              </Link>
-            </div>
-          ))}
-        </div>
-        <p className="mx-auto mt-6 max-w-6xl text-center text-sm text-white/45">
-          Paiement sécurisé : Flooz, T-Money, MTN MoMo, Orange Money, Moov Money, Wave, Visa et Mastercard.
-        </p>
-      </section>
-
-      {/* ---------- FAQ ---------- */}
-      <section id="faq" className="scroll-mt-10 border-t border-white/10 px-4 py-24 sm:px-6">
-        <SectionTitle kicker="Questions fréquentes" title="Tu te demandes peut-être..." />
-        <div className="mx-auto mt-12 max-w-3xl divide-y divide-white/10 rounded-3xl border border-white/10 bg-white/[0.02]">
-          {FAQ.map((item) => (
-            <details key={item.q} className="group px-6 py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left font-semibold [&::-webkit-details-marker]:hidden">
-                {item.q}
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/15 text-brand-300 transition group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="mt-3 leading-relaxed text-white/60">{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      {/* ---------- Appel final ---------- */}
-      <section className="px-4 pb-24 sm:px-6">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-brand-400/30 bg-gradient-to-br from-brand-700 via-brand-500 to-brand-300 px-6 py-16 text-center sm:py-20">
-          <div aria-hidden className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/15 blur-3xl" />
-          <h2 className="relative font-display text-4xl leading-tight sm:text-6xl">
-            Ton activité mérite
-            <br />
-            <span className="italic">d&apos;être vue.</span>
+        {/* ---------- Chiffres ---------- */}
+        <section className="mx-auto flex w-[92%] flex-col gap-8 py-14 lg:flex-row lg:items-end lg:justify-between lg:py-20">
+          <h2 className="text-balance max-w-xl text-3xl leading-tight sm:text-[2.5rem]">
+            {showRealStats ? (
+              <>
+                Déjà <span className="grad-warm">{formatCredits(stats.sites)} sites</span> créés avec Lètou.
+              </>
+            ) : (
+              <>
+                Votre site en ligne en <span className="grad-warm">quelques minutes</span>.
+              </>
+            )}
           </h2>
-          <p className="relative mx-auto mt-5 max-w-xl text-lg text-white/85">
-            Ton premier site est à une phrase de toi. Essaie gratuitement, sans carte bancaire.
-          </p>
-          <Link
-            href={startHref}
-            className="relative mt-9 inline-flex items-center gap-3 rounded-full bg-night px-8 py-4 text-base font-semibold transition hover:bg-black"
-          >
-            Créer mon site gratuitement
-          </Link>
-        </div>
-      </section>
+          <div className="grid grid-cols-2 gap-8 sm:gap-16">
+            {(showRealStats
+              ? [
+                  { pre: "plus de", value: formatCredits(stats.sites), label: "sites générés", note: "depuis le lancement" },
+                  { pre: "plus de", value: formatCredits(stats.published), label: "sites en ligne", note: "publiés par nos utilisateurs" },
+                ]
+              : [
+                  { pre: "environ", value: "2 min", label: "pour un site complet", note: "selon le modèle d'IA" },
+                  { pre: "offerts", value: formatCredits(env.signupBonusCredits), label: "crédits à l'inscription", note: "1 crédit = 1 F CFA" },
+                ]
+            ).map((s) => (
+              <div key={s.label}>
+                <p className="text-[12px] text-ink/45">{s.pre}</p>
+                <p className="text-4xl text-brand-500">{s.value}</p>
+                <p className="mt-1 text-[15px]">{s.label}</p>
+                <p className="text-[12px] text-ink/45">{s.note}</p>
+              </div>
+            ))}
+          </div>
+        </section>
 
-      <SiteFooter />
+        {/* ---------- Le produit ---------- */}
+        <section id="comment" className="mx-auto w-[92%] scroll-mt-20 py-6 lg:py-10">
+          <div className="rounded-[2rem] bg-ink p-6 text-brand-50 sm:p-10">
+            <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,380px)_1fr]">
+              <div>
+                <h2 className="text-balance text-3xl leading-tight sm:text-[2.5rem]">
+                  Lètou a été conçu
+                  <br />
+                  pour ceux qui ne codent pas
+                </h2>
+                <ol className="mt-8 space-y-6">
+                  {STEPS.map((step, i) => (
+                    <li key={step.title} className="flex gap-4">
+                      <span className="text-2xl leading-none text-brand-300">{String(i + 1).padStart(2, "0")}</span>
+                      <div>
+                        <p className="text-lg">{step.title}</p>
+                        <p className="mt-1 text-[14px] leading-relaxed text-brand-50/55">{step.text}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <ArrowButton href={startHref} light>
+                    Essayer gratuitement
+                  </ArrowButton>
+                  <Link
+                    href="/#tarifs"
+                    className="inline-flex h-12 items-center rounded-full border border-white/20 px-5 text-[15px] transition-colors hover:bg-white/10"
+                  >
+                    Voir les tarifs
+                  </Link>
+                </div>
+              </div>
+              <ProductMock />
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- Exemples ---------- */}
+        <section id="exemples" className="mx-auto w-[92%] scroll-mt-20 py-14 lg:py-20">
+          <h2 className="text-balance text-3xl leading-tight sm:text-[2.5rem]">
+            Un site pour <span className="grad-warm">chaque métier</span>.
+          </h2>
+          <p className="mt-3 max-w-xl text-[15px] text-ink/60">
+            Commerçants, artisans, écoles, églises, indépendants : décrivez votre activité, Lètou s&apos;adapte.
+          </p>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {EXAMPLES.map((ex, i) => (
+              <Link
+                key={ex.title}
+                href={startHref}
+                className="group rounded-3xl bg-white p-6 shadow-warm ring-1 ring-ink/[.06] transition hover:-translate-y-0.5"
+              >
+                <span className="text-sm text-brand-500">{String(i + 1).padStart(2, "0")}</span>
+                <h3 className="mt-3 text-xl">{ex.title}</h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-ink/55">{ex.text}</p>
+                <span className="mt-5 inline-flex items-center gap-1.5 text-[14px] text-ink/70 transition-colors group-hover:text-brand-500">
+                  Créer ce site
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M7 17L17 7M9 7h8v8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* ---------- Tarifs ---------- */}
+        <section id="tarifs" className="mx-auto w-[92%] scroll-mt-20 py-6 lg:py-10">
+          <div className="rounded-[2rem] bg-ink p-6 text-brand-50 sm:p-10">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <h2 className="text-balance text-3xl leading-tight sm:text-[2.5rem]">
+                Des prix en F CFA,
+                <br />
+                sans abonnement
+              </h2>
+              <p className="max-w-sm text-[15px] text-brand-50/60">
+                Rechargez vos crédits quand vous voulez, comme votre téléphone. 1 crédit = 1 F CFA.
+              </p>
+            </div>
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {CREDIT_PACKS.map((pack) => (
+                <div
+                  key={pack.id}
+                  className={`flex flex-col rounded-3xl p-6 ${pack.highlight ? "bg-white text-ink" : "bg-white/[.06]"}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg">{pack.name}</h3>
+                    {pack.highlight && (
+                      <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[12px] text-brand-700">Le plus choisi</span>
+                    )}
+                  </div>
+                  <p className={`mt-5 text-4xl ${pack.highlight ? "text-brand-500" : "text-brand-300"}`}>
+                    {new Intl.NumberFormat("fr-FR").format(pack.priceXof)}
+                    <span className="ml-1.5 text-base">F CFA</span>
+                  </p>
+                  <p className={`mt-2 text-[14px] ${pack.highlight ? "text-ink/60" : "text-brand-50/60"}`}>
+                    {formatCredits(pack.credits)} crédits
+                    {pack.credits > pack.priceXof && (
+                      <span className={pack.highlight ? "text-emerald-600" : "text-emerald-400"}>
+                        {" "}
+                        · +{Math.round(((pack.credits - pack.priceXof) / pack.priceXof) * 100)} % offerts
+                      </span>
+                    )}
+                  </p>
+                  <Link
+                    href={startHref}
+                    className={`mt-8 inline-flex h-11 items-center justify-center rounded-full text-[15px] transition-colors ${
+                      pack.highlight ? "bg-ink text-brand-50 hover:bg-brand-500" : "border border-white/20 hover:bg-white/10"
+                    }`}
+                  >
+                    Choisir
+                  </Link>
+                </div>
+              ))}
+            </div>
+            <p className="mt-6 text-[13px] text-brand-50/45">
+              Paiement par Yas, Moov Money, MTN MoMo, Celtiis, Orange Money, Wave, Free Money, Visa et Mastercard.
+            </p>
+          </div>
+        </section>
+
+        {/* ---------- FAQ ---------- */}
+        <section id="faq" className="mx-auto grid w-[92%] scroll-mt-20 gap-8 py-14 lg:grid-cols-[minmax(0,360px)_1fr] lg:py-20">
+          <h2 className="text-balance text-3xl leading-tight sm:text-[2.5rem]">
+            Vos <span className="grad-warm">questions</span>, nos réponses.
+          </h2>
+          <div className="overflow-hidden rounded-3xl bg-white shadow-warm ring-1 ring-ink/[.06]">
+            {FAQ.map((item, i) => (
+              <details key={item.q} className={`group px-6 py-5 ${i > 0 ? "border-t border-ink/[.07]" : ""}`}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink/[.05] text-brand-500 transition group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 text-[15px] leading-relaxed text-ink/60">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* ---------- Appel final ---------- */}
+        <section className="mx-auto max-w-3xl px-5 pb-16 pt-4 text-center lg:pb-24">
+          <h2 className="text-balance text-3xl leading-tight sm:text-5xl">
+            Votre activité mérite
+            <br />
+            <span className="grad-warm">d&apos;être vue.</span>
+          </h2>
+          <p className="mt-4 text-[15px] text-ink/60">
+            Essayez gratuitement : {formatCredits(env.signupBonusCredits)} crédits offerts, sans carte bancaire.
+          </p>
+          <div className="mt-7 flex justify-center">
+            <ArrowButton href={startHref}>Créer mon site</ArrowButton>
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter whatsappUrl={env.whatsappUrl} />
     </div>
   );
 }

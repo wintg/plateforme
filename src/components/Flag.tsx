@@ -56,3 +56,17 @@ export function Flag({ country, className = "h-3.5 w-5" }: { country: Country; c
     </svg>
   );
 }
+
+/** Drapeau dans une pastille ronde (centré, recadré pour remplir le cercle) */
+export function RoundFlag({ country, className = "h-7 w-7" }: { country: Country; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 30 20"
+      preserveAspectRatio="xMidYMid slice"
+      className={`inline-block shrink-0 rounded-full ${className}`}
+      aria-hidden
+    >
+      {FLAGS[country]}
+    </svg>
+  );
+}
