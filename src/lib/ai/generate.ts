@@ -3,7 +3,7 @@ import { creditsForUsage } from "../credits";
 import { extractHtml, extractSummary } from "../html";
 import type { ModelDef } from "./models";
 import { buildPrompt, SYSTEM_PROMPT } from "./prompt";
-import { describeProviderError, GenerationError, streamCompletion } from "./providers";
+import { describeProviderError, GenerationError, streamCompletion, withRetry } from "./providers";
 
 /** Événements envoyés au navigateur (une ligne JSON par événement). */
 export type GenerationEvent =
@@ -74,7 +74,8 @@ export function startGeneration(opts: {
 
       let raw = "";
       let usage = { inputTokens: 0, outputTokens: 0 };
-      for await (const event of streamCompletion({ model: opts.model, system: SYSTEM_PROMPT, prompt })) {
+      const events = withRetry(() => streamCompletion({ model: opts.model, system: SYSTEM_PROMPT, prompt }));
+      for await (const event of events) {
         if (event.type === "text") {
           raw += event.text;
           send({ t: "delta", v: event.text });

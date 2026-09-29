@@ -28,6 +28,49 @@ export function streamCompletion(args: StreamArgs): AsyncGenerator<StreamEvent> 
   }
 }
 
+// ---------- Nouvelles tentatives automatiques ----------
+
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
+
+function errorStatus(err: unknown): number | null {
+  const status = (err as { status?: unknown })?.status;
+  return typeof status === "number" ? status : null;
+}
+
+/** Surcharge, limite de débit ou panne passagère : ça vaut le coup de réessayer. */
+function isRetryable(err: unknown) {
+  if (err instanceof GenerationError) return false;
+  const status = errorStatus(err);
+  if (status !== null) return status === 429 || status >= 500;
+  const raw = err instanceof Error ? err.message : String(err);
+  return /fetch failed|ECONNRESET|ETIMEDOUT|socket hang up/i.test(raw);
+}
+
+/**
+ * Relance le flux si le fournisseur échoue AVANT d'avoir envoyé du texte
+ * (ex : Gemini "503 high demand"). Une fois le texte commencé, on ne relance pas
+ * pour ne pas mélanger deux réponses.
+ */
+export async function* withRetry(
+  factory: () => AsyncGenerator<StreamEvent>,
+  delays: number[] = RETRY_DELAYS_MS,
+): AsyncGenerator<StreamEvent> {
+  for (let attempt = 0; ; attempt++) {
+    let started = false;
+    try {
+      for await (const event of factory()) {
+        started = true;
+        yield event;
+      }
+      return;
+    } catch (err) {
+      if (started || attempt >= delays.length || !isRetryable(err)) throw err;
+      console.warn(`[Lètou] Fournisseur indisponible (${errorStatus(err) ?? "réseau"}), nouvel essai dans ${delays[attempt] / 1000}s`);
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
+
 // ---------- Anthropic (Claude) ----------
 
 let anthropic: Anthropic | null = null;
@@ -189,7 +232,7 @@ export function describeProviderError(err: unknown, model: ModelDef): string {
   if (err instanceof GenerationError) return err.message;
 
   const { name, envVar } = PROVIDER_INFO[model.provider];
-  const status = typeof (err as { status?: unknown })?.status === "number" ? (err as { status: number }).status : null;
+  const status = errorStatus(err);
   const raw = err instanceof Error ? err.message : String(err);
   // En développement, on ajoute le détail technique pour faciliter le débogage
   const detail = env.isProd ? "" : ` (détail : ${readableDetail(raw)})`;
@@ -204,7 +247,7 @@ export function describeProviderError(err: unknown, model: ModelDef): string {
     return `Quota ${name} dépassé (limite gratuite ou crédit épuisé). Patiente une minute ou choisis un autre modèle.${detail}`;
   }
   if (status !== null && status >= 500) {
-    return `${name} est momentanément indisponible. Réessaie dans un instant.${detail}`;
+    return `${name} est surchargé ou momentanément indisponible. Réessaie dans quelques minutes ou choisis un autre modèle.${detail}`;
   }
   if (status === 400) {
     return `${name} a refusé la requête.${detail || " Essaie un autre modèle."}`;
