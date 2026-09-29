@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /projets/
+Disallow: /tableau-de-bord
+Disallow: /credits

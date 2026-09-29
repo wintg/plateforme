@@ -1,0 +1,47 @@
+import { z } from "zod";
+import { isGenerating, startGeneration } from "@/lib/ai/generate";
+import { getModel } from "@/lib/ai/models";
+import { minimumCredits } from "@/lib/credits";
+import { db } from "@/lib/db";
+import { handle, HttpError, readJson, requireApiUser } from "@/lib/http";
+import { getOwnedProject } from "@/lib/projects";
+
+const schema = z.object({
+  prompt: z.string().trim().min(2, "Écris ta demande").max(4000, "Demande trop longue (4000 caractères max)"),
+  modelId: z.string(),
+});
+
+// Les générations peuvent durer plusieurs minutes
+export const maxDuration = 300;
+
+export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects/[id]/generate">) => {
+  const sessionUser = await requireApiUser();
+  const { id } = await ctx.params;
+  const { prompt, modelId } = await readJson(req, schema);
+  await getOwnedProject(sessionUser.id, id);
+
+  const model = getModel(modelId);
+  if (!model) throw new HttpError(400, "Ce modèle n'est pas disponible");
+
+  // Solde relu en base (pas depuis la session) pour être à jour
+  const { credits } = await db.user.findUniqueOrThrow({
+    where: { id: sessionUser.id },
+    select: { credits: true },
+  });
+  const needed = minimumCredits(model);
+  if (credits < needed) {
+    throw new HttpError(402, `Crédits insuffisants : il faut au moins ${needed} crédits pour ce modèle.`);
+  }
+  if (isGenerating(sessionUser.id)) {
+    throw new HttpError(409, "Une génération est déjà en cours, patiente quelques secondes");
+  }
+
+  const stream = startGeneration({ userId: sessionUser.id, projectId: id, request: prompt, model });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
+});

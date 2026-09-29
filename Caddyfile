@@ -1,0 +1,10 @@
+# DOMAIN est défini dans .env (ex : letou.africa)
+# Pour servir les sites publiés sur un domaine séparé (recommandé),
+# ajoute-le ici, ex : "{$DOMAIN}, sites.letou.africa {"
+{$DOMAIN}, www.{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		# Génération IA en streaming : pas de mise en tampon
+		flush_interval -1
+	}
+}
