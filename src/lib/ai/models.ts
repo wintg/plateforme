@@ -95,6 +95,18 @@ export const MODELS: ModelDef[] = [
     premium: true,
   },
   {
+    id: "gpt-6-astra",
+    label: "GPT-6 Astra",
+    provider: "openai",
+    apiModel: "gpt-6-astra",
+    description: "Le plus puissant d'OpenAI, idéal pour la 3D et les animations (le plus cher)",
+    // Tarif OpenAI standard (septembre 2026) : 10 $ / 50 $ par million de tokens
+    priceIn: 10,
+    priceOut: 50,
+    effort: "medium",
+    premium: true,
+  },
+  {
     id: "claude-opus",
     label: "Claude Opus 5.5",
     provider: "anthropic",
