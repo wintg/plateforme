@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { db } from "../db";
+import { env } from "../env";
 import { creditsForUsage } from "../credits";
 import { extractHtml, extractSummary } from "../html";
 import type { ReferenceImage } from "./images";
@@ -92,11 +95,21 @@ export function startGeneration(opts: {
         }
       }
 
-      const html = extractHtml(raw);
-      if (!html) {
-        throw new GenerationError("Le modèle n'a pas renvoyé de page valide. Réessaie ou change de modèle.");
+      const extracted = extractHtml(raw);
+      if (!extracted) {
+        await saveInvalidOutput(opts.model.id, raw);
+        const preview = raw.replace(/\s+/g, " ").trim().slice(0, 220);
+        throw new GenerationError(
+          preview
+            ? `Le modèle n'a pas renvoyé de page web. Début de sa réponse : « ${preview}${raw.length > 220 ? "…" : ""} ». Aucun crédit n'a été débité : reformule ta demande ou change de modèle.`
+            : "Le modèle a renvoyé une réponse vide. Aucun crédit n'a été débité : réessaie ou change de modèle.",
+        );
       }
-      const summary = extractSummary(html) ?? "Site mis à jour.";
+      const html = extracted.html;
+      const summary =
+        (extracted.repaired
+          ? "⚠️ Le code était incomplet (l'IA s'est arrêtée avant la fin) : il a été refermé automatiquement. Si une partie ne fonctionne pas, demande une correction ciblée.\n\n"
+          : "") + (extractSummary(html) ?? "Site mis à jour.");
       const cost = creditsForUsage(opts.model, usage.inputTokens, usage.outputTokens);
 
       const result = await saveVersion({
@@ -204,5 +217,20 @@ async function saveVersion(args: {
       console.warn(`[Lètou] Échec de l'enregistrement (essai ${attempt}/3), nouvel essai...`, err);
       await new Promise((resolve) => setTimeout(resolve, 1_000 * attempt));
     }
+  }
+}
+
+/** En développement : garde la réponse brute inexploitable pour pouvoir l'analyser. */
+async function saveInvalidOutput(modelId: string, raw: string) {
+  console.warn(`[Lètou] Réponse sans page HTML (modèle ${modelId}, ${raw.length} caractères)`);
+  if (env.isProd) return;
+  try {
+    const dir = path.join(process.cwd(), ".letou-debug");
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, `reponse-invalide-${modelId}-${Date.now()}.txt`);
+    await writeFile(file, raw, "utf8");
+    console.warn(`[Lètou] Réponse complète enregistrée dans ${file}`);
+  } catch {
+    /* sans importance */
   }
 }

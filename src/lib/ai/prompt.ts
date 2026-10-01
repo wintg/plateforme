@@ -28,6 +28,8 @@ Contenu :
 Format de réponse (très important) :
 - Juste après <!DOCTYPE html>, ajoute un commentaire HTML d'une phrase en français résumant ce que tu as fait : <!-- letou:resume: ... -->
 - Réponds UNIQUEMENT avec le document HTML. Pas de Markdown, pas de balises \`\`\`, pas d'explications avant ou après.
+- Ne pose jamais de question et ne propose jamais de découper le travail en plusieurs étapes : livre toujours un document complet et fonctionnel dès cette réponse. Si la demande est trop vaste, simplifie les parties secondaires plutôt que de t'arrêter.
+- Termine toujours par </html> : un document non refermé est inutilisable.
 - Quand on te fournit un code existant à modifier, renvoie le document COMPLET mis à jour, en conservant tout ce que l'utilisateur n'a pas demandé de changer.`;
 
 export function buildPrompt(opts: {

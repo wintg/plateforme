@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Claude Code (réglages locaux)
 .claude/settings.local.json
+
+# Réponses IA inexploitables (développement)
+/.letou-debug/

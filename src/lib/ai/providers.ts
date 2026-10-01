@@ -168,14 +168,26 @@ async function* streamOpenAI({ model, system, prompt, images = [], signal }: Str
     { signal },
   );
 
+  let refusal = "";
   for await (const event of stream) {
     if (event.type === "response.output_text.delta") {
       yield { type: "text", text: event.delta };
+    } else if (event.type === "response.refusal.delta") {
+      refusal += event.delta;
     } else if (event.type === "response.completed") {
+      if (refusal.trim()) {
+        throw new GenerationError(`Le modèle a refusé : « ${refusal.trim().slice(0, 200)} ». Reformule ta demande.`);
+      }
       const usage = event.response.usage;
       yield { type: "done", inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0 };
     } else if (event.type === "response.incomplete") {
-      throw new GenerationError("Le site généré est trop long. Simplifie ta demande.");
+      const reason = event.response.incomplete_details?.reason;
+      console.warn(`[Lètou] Réponse OpenAI incomplète (${reason ?? "raison inconnue"})`);
+      throw new GenerationError(
+        reason === "content_filter"
+          ? "Le filtre de contenu d'OpenAI a interrompu la génération. Reformule ta demande."
+          : "Le site généré est trop long pour une seule réponse. Simplifie ta demande ou retire des sections.",
+      );
     } else if (event.type === "response.failed" || event.type === "error") {
       throw new GenerationError("Le fournisseur IA a renvoyé une erreur. Réessaie.");
     }

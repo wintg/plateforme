@@ -124,8 +124,8 @@ export function Editor(props: Props) {
               setLiveCode(raw);
             } else if (event.t === "done") {
               finished = true;
-              const finalHtml = extractHtml(raw);
-              if (finalHtml) setHtml(finalHtml);
+              const extracted = extractHtml(raw);
+              if (extracted) setHtml(extracted.html);
               setCredits(event.balance);
               setVersions((v) => [{ number: event.versionNumber, prompt }, ...v]);
               setMessages((m) => [
