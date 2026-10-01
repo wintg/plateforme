@@ -15,6 +15,8 @@ export type ModelDef = {
   priceOut: number;
   /** Niveau de réflexion demandé au modèle (si supporté) */
   effort?: "low" | "medium" | "high";
+  /** Tokens de sortie max (réflexion comprise). 64 000 par défaut. */
+  maxOutput?: number;
   premium: boolean;
 };
 
@@ -36,6 +38,7 @@ export const MODELS: ModelDef[] = [
     label: "Gemini Flash",
     provider: "gemini",
     apiModel: "gemini-flash-latest",
+    maxOutput: 65_536,
     description: "Rapide et économique",
     priceIn: 0.5,
     priceOut: 3,
@@ -67,6 +70,7 @@ export const MODELS: ModelDef[] = [
     label: "Claude Sonnet 5.5",
     provider: "anthropic",
     apiModel: "claude-sonnet-5-5",
+    maxOutput: 128_000,
     description: "Excellent design, recommandé",
     priceIn: 2,
     priceOut: 10,
@@ -78,6 +82,7 @@ export const MODELS: ModelDef[] = [
     label: "Gemini Pro",
     provider: "gemini",
     apiModel: "gemini-pro-latest",
+    maxOutput: 65_536,
     description: "Puissant, sites plus riches",
     priceIn: 2.5,
     priceOut: 15,
@@ -88,6 +93,7 @@ export const MODELS: ModelDef[] = [
     label: "GPT-5.5",
     provider: "openai",
     apiModel: "gpt-5.5",
+    maxOutput: 128_000,
     description: "Puissant, sites plus riches",
     priceIn: 5,
     priceOut: 30,
@@ -99,6 +105,7 @@ export const MODELS: ModelDef[] = [
     label: "GPT-6 Astra",
     provider: "openai",
     apiModel: "gpt-6-astra",
+    maxOutput: 128_000,
     description: "Le plus puissant d'OpenAI, idéal pour la 3D et les animations (le plus cher)",
     // Tarif OpenAI standard (septembre 2026) : 10 $ / 50 $ par million de tokens
     priceIn: 10,
@@ -111,6 +118,7 @@ export const MODELS: ModelDef[] = [
     label: "Claude Opus 5.5",
     provider: "anthropic",
     apiModel: "claude-opus-5-5",
+    maxOutput: 128_000,
     description: "Qualité maximale",
     priceIn: 4,
     priceOut: 20,

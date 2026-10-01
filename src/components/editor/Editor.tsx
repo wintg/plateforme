@@ -420,7 +420,7 @@ export function Editor(props: Props) {
                   e.currentTarget.form?.requestSubmit();
                 }
               }}
-              maxLength={10000}
+              maxLength={20000}
               disabled={generating}
             />
             <div className="mt-2 flex items-center gap-2">

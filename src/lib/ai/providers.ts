@@ -11,8 +11,9 @@ export type StreamEvent =
 
 export class GenerationError extends Error {}
 
-// Large : les sites riches (3D, animations) sont longs, et la réflexion de Gemini compte dans cette limite
-const MAX_OUTPUT_TOKENS = 64_000;
+// Limite par défaut ; chaque modèle peut la relever (maxOutput) pour les sites très riches
+// (3D, animations). La réflexion des modèles compte dans cette limite.
+const DEFAULT_MAX_OUTPUT_TOKENS = 64_000;
 
 type StreamArgs = {
   model: ModelDef;
@@ -92,7 +93,7 @@ async function* streamAnthropic({ model, system, prompt, images = [], signal }: 
   const stream = anthropic.beta.messages.stream(
     {
       model: model.apiModel,
-      max_tokens: MAX_OUTPUT_TOKENS,
+      max_tokens: model.maxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS,
       system,
       messages: [
         {
@@ -160,7 +161,7 @@ async function* streamOpenAI({ model, system, prompt, images = [], signal }: Str
                 ],
               },
             ],
-      max_output_tokens: MAX_OUTPUT_TOKENS,
+      max_output_tokens: model.maxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS,
       ...(model.effort ? { reasoning: { effort: model.effort } } : {}),
       stream: true,
     },
@@ -202,7 +203,7 @@ async function* streamGemini({ model, system, prompt, images = [], signal }: Str
               ],
             },
           ],
-    config: { systemInstruction: system, maxOutputTokens: MAX_OUTPUT_TOKENS, abortSignal: signal },
+    config: { systemInstruction: system, maxOutputTokens: model.maxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS, abortSignal: signal },
   });
 
   let inputTokens = 0;

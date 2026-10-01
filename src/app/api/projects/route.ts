@@ -5,7 +5,7 @@ import { handle, readJson, requireApiUser } from "@/lib/http";
 import { publicSlug } from "@/lib/slug";
 
 const schema = z.object({
-  prompt: z.string().trim().min(10, "Décris ton site en quelques phrases (10 caractères minimum)").max(10000, "Description trop longue (10 000 caractères max)"),
+  prompt: z.string().trim().min(10, "Décris ton site en quelques phrases (10 caractères minimum)").max(20000, "Description trop longue (20 000 caractères max)"),
 });
 
 function nameFromPrompt(prompt: string) {

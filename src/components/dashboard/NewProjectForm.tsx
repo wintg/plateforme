@@ -76,7 +76,7 @@ export function NewProjectForm() {
         placeholder="Ex : Un site pour mon restaurant « Chez Mama Afi » à Lomé, quartier Bè. Cuisine togolaise, menu avec les prix, livraison, bouton WhatsApp +228 90 12 34 56..."
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
-        maxLength={10000}
+        maxLength={20000}
         onPaste={(e) => {
           const files = imageFilesFrom(e.clipboardData);
           if (files.length) {
