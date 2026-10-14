@@ -5,8 +5,8 @@
 # ou copie ce fichier sur le serveur puis : bash setup-almalinux.sh
 set -euo pipefail
 
-APP_DIR=/opt/letou
-DEPLOY_USER=deploy
+APP_DIR=/opt/wintg-letou-reunion/l-tou
+DEPLOY_USER=letou
 
 if [[ $EUID -ne 0 ]]; then
   echo "Lance ce script en root (sudo -i)." >&2

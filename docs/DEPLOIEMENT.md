@@ -21,7 +21,7 @@ bash setup.sh
 
 > Si le repo est privé, `curl` ne marchera pas : copie le fichier `deploy/setup-almalinux.sh` sur le serveur (`scp`) et lance-le.
 
-Le script installe Docker, ouvre le pare-feu, crée l'utilisateur `deploy`, le dossier `/opt/letou` et un swap de 2 Go.
+Le script installe Docker, ouvre le pare-feu, crée l'utilisateur `letou`, le dossier `/opt/wintg-letou-reunion/l-tou` et un swap de 2 Go.
 
 ## 2. Clés SSH
 
@@ -49,7 +49,7 @@ Ajoute cette clé publique dans GitHub : **repo → Settings → Deploy keys →
 Toujours en tant que `deploy` :
 
 ```bash
-cd /opt/letou
+cd /opt/wintg-letou-reunion/l-tou
 git clone git@github.com:wintg/l-tou.git .
 cp .env.example .env
 nano .env
@@ -85,13 +85,16 @@ Dans GitHub : **repo → Settings → Secrets and variables → Actions → New 
 | Secret | Valeur |
 |---|---|
 | `VPS_HOST` | IP du VPS |
-| `VPS_USER` | `deploy` |
-| `VPS_SSH_KEY` | contenu de la clé **privée** `letou_deploy` |
+| `VPS_USER` | `letou` |
+| `VPS_SSH_KEY` | clé **privée** générée sur le VPS par `letou` (`~/.ssh/gha_deploy`), dont la clé publique est dans `~/.ssh/authorized_keys` |
+| `VPS_APP_DIR` | (optionnel) dossier du projet, `/opt/wintg-letou-reunion/l-tou` par défaut |
 | `VPS_PORT` | (optionnel) port SSH si différent de 22 |
 
 Crée aussi un environnement **production** (Settings → Environments) : tu peux y exiger ton approbation avant chaque déploiement.
 
-Désormais : merge sur `main` → CI (lint, types, build) → déploiement automatique. Tu peux aussi le lancer à la main depuis l'onglet **Actions → Déploiement → Run workflow**.
+Désormais : merge sur `main` → CI (lint, types, build) → déploiement automatique. Tu peux aussi le lancer à la main depuis l'onglet **Actions → Déploiement → Run workflow** (en choisissant la branche à déployer).
+
+Garde-fous du déploiement : il s'arrête avec un message clair si Docker n'est pas installé, si le `.env` est absent, ou s'il reste des modifications non commitées dans le dossier du serveur (pour ne jamais écraser le travail fait sur place).
 
 ## 5. Configurer CinetPay
 
@@ -105,7 +108,7 @@ Teste d'abord avec un petit montant (pack Découverte à 1 000 FCFA) et vérifie
 ## Opérations courantes
 
 ```bash
-cd /opt/letou
+cd /opt/wintg-letou-reunion/l-tou
 docker compose logs -f app                        # logs
 docker compose restart app                        # redémarrer l'app
 docker compose run --rm migrate node scripts/add-credits.mjs email@x.com 1000   # offrir des crédits
