@@ -15,7 +15,8 @@ export const POST = handle(async (req: Request) => {
   }
   const { email } = await readJson(req, schema);
 
-  const reply = await callTchin("/api/partner/otp/request", { email });
+  // « letou » : Tchin envoie le code dans l'e-mail aux couleurs de letou (kit v2.0).
+  const reply = await callTchin("/api/partner/otp/request", { email, partenaire: "letou" });
   if (!reply) throw new HttpError(503, "Connexion à Tchin impossible. Réessaie dans un instant");
   if (!reply.ok) throw new HttpError(422, reply.message ?? "Impossible d'envoyer le code");
 

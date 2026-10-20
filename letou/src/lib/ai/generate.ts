@@ -127,7 +127,7 @@ export function startGeneration(opts: {
     } catch (err) {
       const message = describeProviderError(err, opts.model);
       if (!(err instanceof GenerationError)) {
-        console.error(`[Lètou] Erreur de génération (modèle ${opts.model.id} / ${opts.model.apiModel})`, err);
+        console.error(`[letou] Erreur de génération (modèle ${opts.model.id} / ${opts.model.apiModel})`, err);
       }
       await db.message
         .create({ data: { projectId: opts.projectId, role: "ASSISTANT", content: `⚠️ ${message}` } })
@@ -214,7 +214,7 @@ async function saveVersion(args: {
     } catch (err) {
       // Le site a déjà été généré (et payé au fournisseur) : on insiste avant d'abandonner
       if (attempt >= 3) throw err;
-      console.warn(`[Lètou] Échec de l'enregistrement (essai ${attempt}/3), nouvel essai...`, err);
+      console.warn(`[letou] Échec de l'enregistrement (essai ${attempt}/3), nouvel essai...`, err);
       await new Promise((resolve) => setTimeout(resolve, 1_000 * attempt));
     }
   }
@@ -222,14 +222,14 @@ async function saveVersion(args: {
 
 /** En développement : garde la réponse brute inexploitable pour pouvoir l'analyser. */
 async function saveInvalidOutput(modelId: string, raw: string) {
-  console.warn(`[Lètou] Réponse sans page HTML (modèle ${modelId}, ${raw.length} caractères)`);
+  console.warn(`[letou] Réponse sans page HTML (modèle ${modelId}, ${raw.length} caractères)`);
   if (env.isProd) return;
   try {
     const dir = path.join(process.cwd(), ".letou-debug");
     await mkdir(dir, { recursive: true });
     const file = path.join(dir, `reponse-invalide-${modelId}-${Date.now()}.txt`);
     await writeFile(file, raw, "utf8");
-    console.warn(`[Lètou] Réponse complète enregistrée dans ${file}`);
+    console.warn(`[letou] Réponse complète enregistrée dans ${file}`);
   } catch {
     /* sans importance */
   }

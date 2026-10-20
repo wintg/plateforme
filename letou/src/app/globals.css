@@ -1,7 +1,8 @@
 @import "tailwindcss";
+@import "./site.css";
 
 @theme {
-  /* Palette partagée avec Tchin (écosystème WINTG) — orange du logo Lètou */
+  /* Palette partagée avec Tchin (écosystème WINTG) — orange du logo letou */
   --color-brand-50: #fdf6ec;
   --color-brand-100: #fbead0;
   --color-brand-200: #f7bf67;
@@ -89,7 +90,7 @@ body {
 
 .text-balance { text-wrap: balance; }
 
-/* Coloration syntaxique de l'éditeur (thème sombre aux couleurs Lètou) */
+/* Coloration syntaxique de l'éditeur (thème sombre aux couleurs letou) */
 .hljs-letou { color: #e8e2d9; }
 .hljs-letou .hljs-tag,
 .hljs-letou .hljs-punctuation { color: #8b8b8b; }
