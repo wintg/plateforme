@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConnexion } from "./Connexion";
 import { Icone } from "./Icone";
-import { type Carte, type EntreeMenu, megas, RESSOURCES, SOLUTIONS } from "./menus";
+import { type EntreeMenu, megas, RESSOURCES, SOLUTIONS, type Une } from "./menus";
 
 type Menu = "solutions" | "ressources";
 
@@ -86,50 +86,62 @@ function LienMenu({ e, onClick }: { e: EntreeMenu; onClick?: () => void }) {
   );
 }
 
-/** Un lien du méga-menu : du texte seul, comme un catalogue. */
-function LienSimple({ e, onClick }: { e: EntreeMenu; onClick: () => void }) {
+/** Un lien du méga-menu : icône, nom, une ligne de description. */
+function LienMega({ e, onClick }: { e: EntreeMenu; onClick: () => void }) {
+  const contenu = (
+    <>
+      <span className="lt-mega-ic">
+        <Icone nom={e.icone} />
+      </span>
+      <span>
+        <span className="lt-mega-nom2">
+          {e.nom}
+          {e.bientot && <span className="lt-pastille">Bientôt</span>}
+          {e.externe && <Icone nom="externe" className="lt-externe" />}
+        </span>
+        <span className="lt-mega-desc2">{e.desc}</span>
+      </span>
+    </>
+  );
   if (!e.href)
     return (
-      <span className="lt-mega-simple" aria-disabled="true">
-        {e.nom}
-        {e.bientot && <span className="lt-pastille">Bientôt</span>}
+      <span className="lt-mega-lien2" aria-disabled="true">
+        {contenu}
       </span>
     );
   return e.externe ? (
-    <a className="lt-mega-simple" href={e.href} target="_blank" rel="noopener" onClick={onClick}>
-      {e.nom}
+    <a className="lt-mega-lien2" href={e.href} target="_blank" rel="noopener" onClick={onClick}>
+      {contenu}
     </a>
   ) : (
-    <Link className="lt-mega-simple" href={e.href} onClick={onClick}>
-      {e.nom}
+    <Link className="lt-mega-lien2" href={e.href} onClick={onClick}>
+      {contenu}
     </Link>
   );
 }
 
-function CarteMega({ c, onClick }: { c: Carte; onClick: () => void }) {
-  const contenu = (
+function UneMega({ u, onClick }: { u: Une; onClick: () => void }) {
+  const bouton = (
     <>
-      <span className="lt-mega-carte-titre">{c.titre}</span>
-      <span className="lt-mega-carte-texte">{c.texte}</span>
-      <span className="lt-mega-illus" aria-hidden="true">
-        <Icone nom={c.icone} />
-      </span>
-      <span className="lt-mega-decouvrir">
-        Découvrir
-        <span className="lt-rond-fleche">
-          <Icone nom="fleche" />
-        </span>
-      </span>
+      {u.bouton}
+      <Icone nom="fleche" />
     </>
   );
-  return c.externe ? (
-    <a className="lt-mega-carte" href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener" onClick={onClick}>
-      {contenu}
-    </a>
-  ) : (
-    <Link className="lt-mega-carte" href={c.href} onClick={onClick}>
-      {contenu}
-    </Link>
+  return (
+    <div className="lt-mega-une2">
+      <p className="lt-mega-une-label">{u.label}</p>
+      <p className="lt-mega-une-titre">{u.titre}</p>
+      <p className="lt-mega-une-texte">{u.texte}</p>
+      {u.externe ? (
+        <a className="lt-mega-une-bouton" href={u.href} target="_blank" rel="noopener" onClick={onClick}>
+          {bouton}
+        </a>
+      ) : (
+        <Link className="lt-mega-une-bouton" href={u.href} onClick={onClick}>
+          {bouton}
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -339,32 +351,26 @@ export function Entete({
             inert={menu !== m}
           >
             <div className="lt-mega-panneau">
-              <div className="lt-mega-gauche">
-                <p className="lt-mega-grand">{megas(communaute)[m].titre}</p>
-                <div className="lt-mega-groupes">
-                  {megas(communaute)[m].groupes.map((g) => (
-                    <div key={g.titre}>
-                      <p className="lt-mega-groupe">{g.titre}</p>
-                      <ul>
-                        {g.liens.map((e) => (
-                          <li key={e.nom}>
-                            <LienSimple e={e} onClick={fermerTout} />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+              {megas(communaute)[m].groupes.map((g) => (
+                <div key={g.titre} className="lt-mega-groupe-bloc">
+                  <p className="lt-mega-groupe">{g.titre}</p>
+                  <ul>
+                    {g.liens.map((e) => (
+                      <li key={e.nom}>
+                        <LienMega e={e} onClick={fermerTout} />
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <Link className="lt-mega-tout" href={megas(communaute)[m].tout.href} onClick={fermerTout}>
+              ))}
+              <UneMega u={megas(communaute)[m].une} onClick={fermerTout} />
+              <div className="lt-mega-pied">
+                <span>{m === "solutions" ? "letou crée aujourd'hui des sites web ; le reste arrive." : "Une question ? contact@wintg.group"}</span>
+                <Link href={megas(communaute)[m].tout.href} onClick={fermerTout}>
                   {megas(communaute)[m].tout.label}
-                  <span className="lt-rond-fleche">
-                    <Icone nom="fleche" />
-                  </span>
+                  <Icone nom="fleche" />
                 </Link>
               </div>
-              {megas(communaute)[m].cartes.map((c) => (
-                <CarteMega key={c.titre} c={c} onClick={fermerTout} />
-              ))}
             </div>
           </div>
         ))}

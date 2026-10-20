@@ -18,9 +18,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Le site reste en clair, même quand le téléphone est en mode sombre.
-  themeColor: "#E67A1E",
-  colorScheme: "light",
+  // Le site reste en sombre, même quand le téléphone est en mode clair.
+  themeColor: "#171310",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

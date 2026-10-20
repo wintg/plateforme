@@ -114,7 +114,9 @@ export function Connexion({ depart, erreur }: { depart: "email" | null; erreur: 
   const ouvrir = useCallback(() => {
     setForme(window.matchMedia("(min-width: 1024px)").matches ? "bulle" : "feuille");
     // La bulle se pose sous l'en-tête, où qu'il soit (la bannière de test le pousse vers le bas).
-    setHaut(document.querySelector(".lt-entete")?.getBoundingClientRect().bottom ?? null);
+    // L'en-tête part quand on descend : la bulle reste alors en haut de l'écran.
+    const bas = document.querySelector(".lt-entete")?.getBoundingClientRect().bottom;
+    setHaut(bas === undefined ? null : Math.max(bas, 20));
     setOuvert(true);
     setHumeur(null);
     const m = lireMemoire();
