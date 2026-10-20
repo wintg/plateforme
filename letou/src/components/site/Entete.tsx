@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConnexion } from "./Connexion";
 import { Icone } from "./Icone";
-import { type EntreeMenu, RESSOURCES, SOLUTIONS } from "./menus";
+import { type Carte, type EntreeMenu, megas, RESSOURCES, SOLUTIONS } from "./menus";
 
 type Menu = "solutions" | "ressources";
 
@@ -86,6 +86,53 @@ function LienMenu({ e, onClick }: { e: EntreeMenu; onClick?: () => void }) {
   );
 }
 
+/** Un lien du méga-menu : du texte seul, comme un catalogue. */
+function LienSimple({ e, onClick }: { e: EntreeMenu; onClick: () => void }) {
+  if (!e.href)
+    return (
+      <span className="lt-mega-simple" aria-disabled="true">
+        {e.nom}
+        {e.bientot && <span className="lt-pastille">Bientôt</span>}
+      </span>
+    );
+  return e.externe ? (
+    <a className="lt-mega-simple" href={e.href} target="_blank" rel="noopener" onClick={onClick}>
+      {e.nom}
+    </a>
+  ) : (
+    <Link className="lt-mega-simple" href={e.href} onClick={onClick}>
+      {e.nom}
+    </Link>
+  );
+}
+
+function CarteMega({ c, onClick }: { c: Carte; onClick: () => void }) {
+  const contenu = (
+    <>
+      <span className="lt-mega-carte-titre">{c.titre}</span>
+      <span className="lt-mega-carte-texte">{c.texte}</span>
+      <span className="lt-mega-illus" aria-hidden="true">
+        <Icone nom={c.icone} />
+      </span>
+      <span className="lt-mega-decouvrir">
+        Découvrir
+        <span className="lt-rond-fleche">
+          <Icone nom="fleche" />
+        </span>
+      </span>
+    </>
+  );
+  return c.externe ? (
+    <a className="lt-mega-carte" href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener" onClick={onClick}>
+      {contenu}
+    </a>
+  ) : (
+    <Link className="lt-mega-carte" href={c.href} onClick={onClick}>
+      {contenu}
+    </Link>
+  );
+}
+
 /** L'en-tête : logo, Solutions et Ressources (méga-menus), Communauté, Tarifs, Connexion / Inscription. */
 export function Entete({
   connecte,
@@ -101,6 +148,7 @@ export function Entete({
   const [menuTel, setMenuTel] = useState(false);
   const [rubrique, setRubrique] = useState<Menu | null>(null);
   const [defile, setDefile] = useState(false);
+  const [basEntete, setBasEntete] = useState<number | null>(null);
   const [nuit, setNuit] = useState(Boolean(sombreSur));
   const entete = useRef<HTMLElement>(null);
   const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -269,7 +317,11 @@ export function Entete({
               className="lt-burger"
               aria-label={menuTel ? "Fermer le menu" : "Ouvrir le menu"}
               aria-expanded={menuTel}
-              onClick={() => setMenuTel((o) => !o)}
+              onClick={() => {
+                // Le menu commence sous l'en-tête, où qu'il soit (la bannière de test le pousse vers le bas).
+                setBasEntete(entete.current?.getBoundingClientRect().bottom ?? null);
+                setMenuTel((o) => !o);
+              }}
             >
               <Icone nom="menu" />
             </button>
@@ -286,12 +338,33 @@ export function Entete({
             onMouseEnter={() => survol(m)}
             inert={menu !== m}
           >
-            <div className="lt-conteneur lt-mega-grille">
-              <p className="lt-label lt-mega-titre">{panneaux[m].titre}</p>
-              {panneaux[m].entrees.map((e) => (
-                <LienMenu key={e.nom} e={e} onClick={fermerTout} />
+            <div className="lt-mega-panneau">
+              <div className="lt-mega-gauche">
+                <p className="lt-mega-grand">{megas(communaute)[m].titre}</p>
+                <div className="lt-mega-groupes">
+                  {megas(communaute)[m].groupes.map((g) => (
+                    <div key={g.titre}>
+                      <p className="lt-mega-groupe">{g.titre}</p>
+                      <ul>
+                        {g.liens.map((e) => (
+                          <li key={e.nom}>
+                            <LienSimple e={e} onClick={fermerTout} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+                <Link className="lt-mega-tout" href={megas(communaute)[m].tout.href} onClick={fermerTout}>
+                  {megas(communaute)[m].tout.label}
+                  <span className="lt-rond-fleche">
+                    <Icone nom="fleche" />
+                  </span>
+                </Link>
+              </div>
+              {megas(communaute)[m].cartes.map((c) => (
+                <CarteMega key={c.titre} c={c} onClick={fermerTout} />
               ))}
-              <div className="lt-mega-une">{panneaux[m].une}</div>
             </div>
           </div>
         ))}
@@ -301,6 +374,7 @@ export function Entete({
           ferait de lui le cadre des éléments « fixed », et le menu ne couvrirait que l'en-tête. */}
       <div
         className="lt-menu-tel"
+        style={basEntete !== null ? { top: basEntete } : undefined}
         data-ouvert={menuTel ? "oui" : "non"}
         inert={!menuTel}
       >

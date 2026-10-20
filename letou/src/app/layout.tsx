@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Slabo_13px, Slabo_27px } from "next/font/google";
 import localFont from "next/font/local";
+import { BandeauTest } from "@/components/site/BandeauTest";
 import "./globals.css";
 
 const slabo27 = Slabo_27px({ subsets: ["latin"], weight: "400", variable: "--font-slabo27" });
@@ -17,16 +18,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F2E8D9" },
-    { media: "(prefers-color-scheme: dark)", color: "#171310" },
-  ],
+  // Le site reste en clair, même quand le téléphone est en mode sombre.
+  themeColor: "#E67A1E",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fr" className={`${slabo27.variable} ${slabo13.variable} ${figtree.variable} ${mono.variable}`}>
-      <body className="min-h-screen">{children}</body>
+      <body className="min-h-screen">
+        <BandeauTest />
+        {children}
+      </body>
     </html>
   );
 }

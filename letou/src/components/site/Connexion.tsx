@@ -57,6 +57,7 @@ function masquer(email: string) {
 export function Connexion({ depart, erreur }: { depart: "email" | null; erreur: string | null }) {
   const [ouvert, setOuvert] = useState(false);
   const [forme, setForme] = useState<"bulle" | "feuille">("feuille");
+  const [haut, setHaut] = useState<number | null>(null);
   const [etape, setEtape] = useState<Etape>("email");
   const [messages, setMessages] = useState<Message[]>([]);
   const [ecrit, setEcrit] = useState(false);
@@ -112,6 +113,8 @@ export function Connexion({ depart, erreur }: { depart: "email" | null; erreur: 
 
   const ouvrir = useCallback(() => {
     setForme(window.matchMedia("(min-width: 1024px)").matches ? "bulle" : "feuille");
+    // La bulle se pose sous l'en-tête, où qu'il soit (la bannière de test le pousse vers le bas).
+    setHaut(document.querySelector(".lt-entete")?.getBoundingClientRect().bottom ?? null);
     setOuvert(true);
     setHumeur(null);
     const m = lireMemoire();
@@ -292,6 +295,7 @@ export function Connexion({ depart, erreur }: { depart: "email" | null; erreur: 
         ref={boite}
         className="cv-boite"
         data-forme={forme}
+        style={forme === "bulle" && haut !== null ? { top: haut - 4 } : undefined}
         role="dialog"
         aria-modal={forme === "feuille"}
         aria-label="Connexion ou inscription"
