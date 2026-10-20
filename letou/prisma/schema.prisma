@@ -1,0 +1,161 @@
+// Schéma de données Lètou
+// Doc Prisma : https://www.prisma.io/docs/orm/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+/// Les 5 pays de lancement (tous en zone UEMOA -> FCFA / XOF)
+enum Country {
+  TG // Togo
+  BJ // Bénin
+  BF // Burkina Faso
+  SN // Sénégal
+  CI // Côte d'Ivoire
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum CreditReason {
+  SIGNUP_BONUS
+  PURCHASE
+  GENERATION
+  ADMIN
+  REFUND
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  /// Vide pour les comptes ouverts par Tchin : letou ne garde pas de mot de passe.
+  passwordHash String?
+  country      Country?
+  /// Identifiant du compte Tchin (la connexion passe par tchin.tech/sso).
+  tchinId      Int?     @unique
+  phone        String?
+  role         Role     @default(USER)
+  /// Solde de crédits. 1 crédit = 1 FCFA de valeur.
+  credits      Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions     Session[]
+  projects     Project[]
+  transactions CreditTransaction[]
+  payments     Payment[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  /// SHA-256 du jeton stocké dans le cookie (le jeton brut n'est jamais stocké)
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  /// Identifiant public utilisé dans l'URL du site publié
+  slug        String   @unique
+  published   Boolean  @default(false)
+  currentHtml String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+  versions Version[]
+
+  @@index([userId])
+}
+
+model Message {
+  id          String      @id @default(cuid())
+  projectId   String
+  role        MessageRole
+  content     String      @db.Text
+  modelId     String?
+  creditsUsed Int?
+  versionId   String?
+  createdAt   DateTime    @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}
+
+model Version {
+  id           String   @id @default(cuid())
+  projectId    String
+  number       Int
+  html         String   @db.Text
+  prompt       String   @db.Text
+  modelId      String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, number])
+}
+
+model CreditTransaction {
+  id        String       @id @default(cuid())
+  userId    String
+  /// Positif = ajout, négatif = consommation
+  amount    Int
+  reason    CreditReason
+  reference String?
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  userId        String
+  provider      String
+  /// Identifiant de transaction envoyé au prestataire (unique)
+  transactionId String        @unique
+  packId        String
+  amountXof     Int
+  credits       Int
+  status        PaymentStatus @default(PENDING)
+  providerData  Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}

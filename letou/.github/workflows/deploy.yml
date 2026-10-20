@@ -1,0 +1,70 @@
+name: Déploiement
+
+# Déploie sur le VPS :
+# - automatiquement après une CI réussie sur la branche main ;
+# - ou manuellement : onglet "Actions" → "Déploiement" → "Run workflow" (choix de la branche).
+#
+# Secrets requis (Settings → Secrets and variables → Actions) :
+#   VPS_HOST     IP du serveur
+#   VPS_USER     utilisateur SSH (letou)
+#   VPS_SSH_KEY  clé privée dont la clé publique est dans ~/.ssh/authorized_keys de cet utilisateur
+# Optionnels :
+#   VPS_PORT     port SSH (22 par défaut)
+#   VPS_APP_DIR  dossier du projet sur le serveur (/opt/wintg-letou-reunion/l-tou par défaut)
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branche à déployer"
+        required: true
+        default: main
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || github.event.workflow_run.head_branch }}
+      APP_DIR: ${{ secrets.VPS_APP_DIR || '/opt/wintg-letou-reunion/l-tou' }}
+    steps:
+      - name: Déploiement via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          command_timeout: 30m
+          envs: BRANCH,APP_DIR
+          script: |
+            set -e
+            echo "==> Déploiement de la branche $BRANCH dans $APP_DIR"
+            cd "$APP_DIR"
+
+            # Garde-fous : on ne déploie pas sur un serveur mal préparé
+            command -v docker >/dev/null || { echo "ERREUR : Docker n'est pas installé (voir deploy/setup-almalinux.sh)"; exit 1; }
+            [ -f .env ] || { echo "ERREUR : le fichier .env est absent dans $APP_DIR (copier .env.example)"; exit 1; }
+
+            # Ne jamais écraser du travail non commité fait sur le serveur
+            if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+              echo "ERREUR : des modifications non commitées existent sur le serveur :"
+              git status --short --untracked-files=no
+              echo "Commite-les ou annule-les, puis relance le déploiement."
+              exit 1
+            fi
+
+            git fetch origin "$BRANCH"
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+            docker compose up -d --build --remove-orphans
+            docker image prune -f
+            sleep 5
+            docker compose ps
