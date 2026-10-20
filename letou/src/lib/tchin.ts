@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "./env";
 
 /**
@@ -72,4 +72,120 @@ export async function callTchin(path: string, data: Record<string, string>): Pro
     console.error("Connexion Tchin : appel échoué", err);
     return null;
   }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Agir sur le compte Tchin de l'utilisateur (API partenaire de Tchin, /api/partner/outils).
+ *
+ * À la connexion, le jeton signé est échangé contre un accès « tpa_… » propre à l'utilisateur, gardé
+ * chiffré dans User.tchinAcces. Chaque appel porte la clé partagée ET cet accès : Tchin sait qui parle
+ * et pour qui. L'utilisateur peut couper l'accès depuis Tchin (page API) ; on lui redemande alors de
+ * se reconnecter. Jamais de retrait ni d'envoi d'argent : Tchin ne les propose pas ici.
+ * ---------------------------------------------------------------------------------------------- */
+
+/** Clé de chiffrement de l'accès, tirée de la clé partagée (aucune variable de plus à gérer). */
+function accessKey() {
+  return createHash("sha256").update(`letou:tchin-acces:${env.tchinPartnerKey}`).digest();
+}
+
+export function sealTchinAccess(acces: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", accessKey(), iv);
+  const data = Buffer.concat([cipher.update(acces, "utf8"), cipher.final()]);
+  return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), data.toString("base64url")].join(".");
+}
+
+export function openTchinAccess(sealed: string | null | undefined): string | null {
+  if (!sealed) return null;
+  const [version, iv, tag, data] = sealed.split(".");
+  if (version !== "v1" || !iv || !tag || !data) return null;
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", accessKey(), Buffer.from(iv, "base64url"));
+    decipher.setAuthTag(Buffer.from(tag, "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(data, "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+type PartnerReply<T> = { status: number; json: ({ ok: boolean; message?: string } & T) | null };
+
+async function partnerFetch<T>(method: string, path: string, acces?: string, body?: unknown): Promise<PartnerReply<T>> {
+  const res = await fetch(`${env.tchinUrl}/api/partner${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "X-PARTNER-KEY": env.tchinPartnerKey,
+      ...(acces ? { Authorization: `Bearer ${acces}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
+  });
+  return { status: res.status, json: (await res.json().catch(() => null)) as PartnerReply<T>["json"] };
+}
+
+/** Échange le jeton de connexion (180 s, une fois) contre un accès durable. null si Tchin refuse. */
+export async function exchangeTchinAccess(jeton: string): Promise<string | null> {
+  try {
+    const { json } = await partnerFetch<{ acces?: string }>("POST", "/acces", undefined, { jeton, partenaire: "letou" });
+    return json?.ok && typeof json.acces === "string" ? json.acces : null;
+  } catch (err) {
+    console.error("Accès Tchin : échange impossible", err);
+    return null;
+  }
+}
+
+/** Rend un accès à Tchin (remplacé par un nouveau, ou compte supprimé). Sans erreur si Tchin est injoignable. */
+export async function closeTchinAccess(acces: string) {
+  await partnerFetch("DELETE", "/acces", acces).catch(() => null);
+}
+
+/** Les outils que Tchin met à disposition (format MCP : name, description, inputSchema). */
+export type TchinTool = { name: string; title?: string; description: string; inputSchema: Record<string, unknown> };
+
+let toolsCache: { at: number; tools: TchinTool[] } | null = null;
+
+export async function listTchinTools(): Promise<TchinTool[]> {
+  if (toolsCache && Date.now() - toolsCache.at < 10 * 60_000) return toolsCache.tools;
+  const { json } = await partnerFetch<{ outils?: TchinTool[] }>("GET", "/outils");
+  if (!json?.ok || !Array.isArray(json.outils)) throw new TchinError(502, "Tchin ne répond pas pour le moment");
+  toolsCache = { at: Date.now(), tools: json.outils };
+  return json.outils;
+}
+
+export class TchinError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Appelle un outil Tchin pour un utilisateur letou : creer_lien_paiement, creer_formulaire, mes_liens,
+ * detail_lien, modifier_lien, activer_lien, supprimer_lien, mes_ventes, rapport_ventes, detail_paiement,
+ * reponses_formulaire, mes_abonnements, mes_retraits, mon_compte. Lève TchinError (message lisible).
+ */
+export async function callTchinTool<T = Record<string, unknown>>(
+  user: { tchinAcces: string | null },
+  outil: string,
+  args: Record<string, unknown> = {},
+): Promise<T> {
+  const acces = openTchinAccess(user.tchinAcces);
+  if (!acces) throw new TchinError(401, "Reconnecte-toi avec Tchin pour que letou puisse gérer tes paiements");
+
+  let reply: PartnerReply<{ resultat?: T }>;
+  try {
+    reply = await partnerFetch("POST", `/outils/${encodeURIComponent(outil)}`, acces, args);
+  } catch (err) {
+    console.error(`Tchin : outil ${outil} injoignable`, err);
+    throw new TchinError(503, "Tchin est injoignable. Réessaie dans un instant");
+  }
+  const { status, json } = reply;
+  if (status === 401) throw new TchinError(401, "L'accès à ton compte Tchin a été coupé. Reconnecte-toi avec Tchin");
+  if (!json?.ok) throw new TchinError(status >= 400 && status < 600 ? status : 502, json?.message ?? "Réponse inattendue de Tchin");
+  return json.resultat as T;
 }

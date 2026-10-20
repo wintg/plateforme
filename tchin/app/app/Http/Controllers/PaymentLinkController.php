@@ -140,7 +140,8 @@ class PaymentLinkController extends Controller
             ? ($link->cancel_url ?: $link->return_url ?: $link->referer)
             : ($link->return_url ?: $link->referer);
 
-        if (! $base) {
+        // referer peut être une étiquette (« ia ») et pas une adresse : on ne redirige que vers http(s).
+        if (! $base || ! preg_match('#^https?://#i', $base)) {
             return null;
         }
         $sep = str_contains($base, '?') ? '&' : '?';

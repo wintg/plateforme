@@ -14,7 +14,8 @@ class PartnerToken
     /** Fabrique un jeton valable quelques minutes. */
     public static function make(array $donnees, int $secondes = 180): string
     {
-        $charge = $donnees + ['exp' => time() + $secondes];
+        // n : rend chaque jeton unique, pour qu'il ne serve qu'une fois (Api\PartenaireController::acces).
+        $charge = $donnees + ['exp' => time() + $secondes, 'n' => bin2hex(random_bytes(8))];
 
         $corps = rtrim(strtr(base64_encode(json_encode($charge)), '+/', '-_'), '=');
 

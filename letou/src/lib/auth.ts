@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import type { User } from "@prisma/client";
 import { db } from "./db";
 import { env } from "./env";
-import type { TchinAccount } from "./tchin";
+import { closeTchinAccess, exchangeTchinAccess, openTchinAccess, sealTchinAccess, type TchinAccount } from "./tchin";
 
 const COOKIE_NAME = "letou_session";
 const SESSION_DAYS = 30;
 
-export type SafeUser = Omit<User, "passwordHash">;
+export type SafeUser = Omit<User, "passwordHash" | "tchinAcces">;
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -51,8 +51,9 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
   });
   if (!session || session.expiresAt < new Date()) return null;
 
-  const { passwordHash: _omit, ...user } = session.user;
+  const { passwordHash: _omit, tchinAcces: _acces, ...user } = session.user;
   void _omit;
+  void _acces;
   return user;
 }
 
@@ -68,7 +69,7 @@ export async function requireUser(): Promise<SafeUser> {
  * identifiant Tchin, sinon par l'adresse (comptes créés avant la connexion Tchin),
  * sinon on le crée avec les crédits de bienvenue.
  */
-export async function signInWithTchin(account: TchinAccount) {
+export async function signInWithTchin(account: TchinAccount, jeton: string) {
   const name = account.nom.trim() || account.email.split("@")[0];
 
   let user = await db.user.findUnique({ where: { tchinId: account.id } });
@@ -100,6 +101,22 @@ export async function signInWithTchin(account: TchinAccount) {
     }
   }
 
+  await linkTchinAccess(user.id, user.tchinAcces, jeton);
   await createSession(user.id);
   return user;
+}
+
+/**
+ * Échange le jeton de connexion contre l'accès de letou au compte Tchin (créer ses liens de paiement,
+ * lire ses ventes…) et rend l'ancien. Un échec n'empêche pas la connexion : letou redemandera plus tard.
+ */
+async function linkTchinAccess(userId: string, previous: string | null, jeton: string) {
+  const acces = await exchangeTchinAccess(jeton);
+  if (!acces) {
+    console.error("Accès Tchin : non obtenu pour", userId);
+    return;
+  }
+  await db.user.update({ where: { id: userId }, data: { tchinAcces: sealTchinAccess(acces) } });
+  const old = openTchinAccess(previous);
+  if (old) await closeTchinAccess(old);
 }

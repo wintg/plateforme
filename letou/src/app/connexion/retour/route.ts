@@ -5,11 +5,12 @@ import { readTchinToken } from "@/lib/tchin";
 
 /** Retour de Tchin : avec un jeton on ouvre la session, sinon on demande l'adresse. */
 export async function GET(req: NextRequest) {
-  const account = readTchinToken(req.nextUrl.searchParams.get("sso"));
-  if (!account) return NextResponse.redirect(`${env.appUrl}/connexion?etape=email`);
+  const jeton = req.nextUrl.searchParams.get("sso");
+  const account = readTchinToken(jeton);
+  if (!account || !jeton) return NextResponse.redirect(`${env.appUrl}/connexion?etape=email`);
 
   try {
-    await signInWithTchin(account);
+    await signInWithTchin(account, jeton);
   } catch (err) {
     console.error("Connexion Tchin :", err);
     return NextResponse.redirect(`${env.appUrl}/connexion?etape=email&erreur=compte`);

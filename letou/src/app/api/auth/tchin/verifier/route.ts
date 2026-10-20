@@ -22,13 +22,13 @@ export const POST = handle(async (req: Request) => {
   if (!reply.ok) throw new HttpError(422, reply.message ?? "Code incorrect");
 
   const account = readTchinToken(reply.jeton);
-  if (!account) {
+  if (!account || !reply.jeton) {
     console.error("Connexion Tchin : jeton illisible");
     throw new HttpError(502, "Réponse inattendue de Tchin");
   }
 
   try {
-    await signInWithTchin(account);
+    await signInWithTchin(account, reply.jeton);
   } catch (err) {
     throw new HttpError(409, (err as Error).message);
   }
