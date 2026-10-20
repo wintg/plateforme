@@ -352,7 +352,7 @@ export function Editor(props: Props) {
                 <p className="font-semibold">Décris le site que tu veux 👇</p>
                 <p className="mt-1">Activité, ville, couleurs, sections, numéro WhatsApp... Plus tu es précis, meilleur sera le résultat.</p>
                 <p className="mt-2 text-xs text-stone-500">
-                  Astuce : joignez une capture d&apos;un site que vous aimez (trombone, Ctrl+V ou glisser-déposer), Lètou
+                  Astuce : joignez une capture d&apos;un site que vous aimez (trombone, Ctrl+V ou glisser-déposer), letou
                   suivra son style.
                 </p>
               </div>
@@ -384,7 +384,7 @@ export function Editor(props: Props) {
                 <div className="rounded-2xl rounded-bl-sm bg-stone-100 px-3.5 py-2.5 text-sm text-stone-600">
                   <span className="inline-flex items-center gap-2">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-brand-500" />
-                    {liveCode ? `Écriture du site... (${Math.round(liveCode.length / 1000)} Ko)` : "Lètou réfléchit..."}
+                    {liveCode ? `Écriture du site... (${Math.round(liveCode.length / 1000)} Ko)` : "letou réfléchit..."}
                   </span>
                 </div>
               </div>
@@ -491,7 +491,7 @@ export function Editor(props: Props) {
                 <iframe
                   title="Aperçu du site"
                   srcDoc={html}
-                  // Pas de allow-same-origin : le code généré est isolé de Lètou
+                  // Pas de allow-same-origin : le code généré est isolé de letou
                   sandbox="allow-scripts allow-forms allow-popups allow-modals"
                   className={`h-full rounded-xl border border-stone-200 bg-white shadow-sm transition-all ${
                     device === "mobile" ? "w-[390px] max-w-full" : "w-full"

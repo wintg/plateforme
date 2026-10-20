@@ -8,7 +8,7 @@ export function Logo({ href = "/" }: { href?: string }) {
           <path d="M4 20h16M6 16l6-12 6 12" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </span>
-      Lètou
+      letou
     </Link>
   );
 }
