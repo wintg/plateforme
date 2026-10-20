@@ -84,7 +84,7 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
   return (
     <div className="lt">
       <Toasts />
-      <Entete connecte={connecte} communaute={communaute} sombreSur="accueil-haut" />
+      <Entete connecte={connecte} communaute={communaute} />
       {!connecte && (
         <Connexion
           depart={params.connexion === "email" ? "email" : null}

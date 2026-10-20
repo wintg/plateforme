@@ -1,7 +1,7 @@
 /* ===== Le site public de letou : kit letou v2.0 (kits/3_letou_kit_v2.0/web/letou-variables.css) =====
    Tout est en rem : la racine suit la largeur du téléphone (globals.css), donc tout reste proportionnel.
    Sur l'orange, le texte est Cacao ; jamais de texte orange sur fond clair (Terre cuite à la place).
-   Le thème suit le réglage du système ; en sombre, pas d'ombre : une surface Écorce et un filet. */
+   Toujours en clair, même quand le téléphone est en mode sombre (choix de Wintg, 23 oct. 2026). */
 
 .lt {
   --bg: #f2e8d9;
@@ -36,23 +36,7 @@
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
-@media (prefers-color-scheme: dark) {
-  .lt {
-    --bg: #171310;
-    --surface: #221a14;
-    --ink: #fff4e3;
-    --muted: #b5a08c;
-    --line: #3b2f26;
-    --disabled: #3b2f26;
-    --accent-ink: #f2902f;
-    --success: #8ed6a0;
-    --success-bg: #16351f;
-    --danger: #ff9c88;
-    --danger-bg: #44190f;
-    --shadow: none;
-    color-scheme: dark;
-  }
-}
+
 .lt ::selection { background: var(--accent); color: var(--on-accent); }
 .lt :focus-visible { outline: 0.125rem solid var(--accent); outline-offset: 0.125rem; }
 .lt-conteneur { width: min(92%, 76rem); margin-inline: auto; }
@@ -61,10 +45,7 @@
 .lt-logo { display: inline-flex; align-items: center; flex-shrink: 0; }
 .lt-logo img { height: 1.9rem; width: auto; display: block; }
 .lt-logo .lt-logo-sombre { display: none; }
-@media (prefers-color-scheme: dark) {
-  .lt-logo .lt-logo-clair { display: none; }
-  .lt-logo .lt-logo-sombre { display: block; }
-}
+
 
 /* Typographie */
 .lt-label { font-family: var(--mono); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
@@ -350,9 +331,7 @@
 }
 .lt-mega-nom .lt-externe { width: 0.85rem; height: 0.85rem; color: var(--muted); }
 .lt-menu-pied > span { display: grid; }
-@media (prefers-color-scheme: dark) {
-  .lt-bloc-nuit { border: 0.0625rem solid var(--line); }
-}
+
 
 /* ================================================================ Le début de l'accueil (façon bolt.new, aux couleurs de Wintg)
    Un grand bloc Nuit aux bords arrondis : lueurs chaudes (orange, mangue, une lumière crème en haut à droite),
@@ -474,11 +453,7 @@
 .ch-feuille-tete { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.7rem 0.7rem; }
 .ch-feuille-tete p { font-family: var(--font-jetbrains), monospace; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #a84a08; }
 .ch-fermer { padding: 0.4rem 0.95rem; border-radius: 999rem; border: 0.0625rem solid #d9c9b3; font-size: 0.85rem; font-weight: 600; }
-@media (prefers-color-scheme: dark) {
-  .ch-feuille { background: #221a14; color: #fff4e3; --bg: #171310; --muted: #b5a08c; --accent-ink: #f2902f; --disabled: #3b2f26; }
-  .ch-feuille-tete p { color: #f2902f; }
-  .ch-fermer { border-color: #3b2f26; }
-}
+
 
 /* ================================================================ L'admin : les modèles de letou */
 .adm { padding: 2.5rem 0 4rem; }
@@ -513,3 +488,79 @@
 @media (prefers-reduced-motion: reduce) {
   .cr-lueur-1, .cr-lueur-2, .cr-rond[data-actif="oui"] { animation: none; }
 }
+
+
+/* ================================================================ 23 oct. 2026 : tout en clair, menu centré, méga-menu catalogue */
+.lt-bandeau { display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.55rem 1rem; background: #e67a1e; color: #3a1c0a; font-family: var(--font-figtree), system-ui, sans-serif; font-size: 0.85rem; font-weight: 600; line-height: 1.35; text-align: center; }
+.lt-bandeau-point { flex-shrink: 0; width: 0.5rem; height: 0.5rem; border-radius: 999rem; background: #3a1c0a; animation: lt-pouls 1.8s ease-in-out infinite; }
+@keyframes lt-pouls { 50% { opacity: 0.3; } }
+
+/* En-tête : le menu au centre, dans la police de letou */
+.lt-nav-item { font-family: var(--mono); font-weight: 600; font-size: 0.88rem; letter-spacing: -0.01em; }
+@media (min-width: 1024px) {
+  .lt-entete-ligne { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .lt-entete-actions { justify-self: end; margin-left: 0; }
+}
+
+/* Le méga-menu : un panneau qui flotte (jamais collé aux bords), sur le motif sable de letou */
+.lt-mega { left: 1rem; right: 1rem; top: calc(100% + 0.5rem); border-radius: 1.75rem; border: 0.0625rem solid var(--line); background: #fff4e3 url("/kit/letou_motif_sable_carreau.png") 0 0 / 26rem repeat; box-shadow: 0 1.5rem 3rem -1rem rgba(58, 28, 10, 0.25); overflow: hidden; }
+.lt-mega-panneau { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 1rem; max-width: 82rem; margin: 0 auto; padding: 1rem; }
+.lt-mega-gauche { display: flex; flex-direction: column; padding: 1.5rem 1.75rem; border-radius: 1.25rem; background: rgba(255, 244, 227, 0.94); border: 0.0625rem solid var(--line); }
+.lt-mega-grand { font-family: var(--mono); font-weight: 800; font-size: 1.6rem; letter-spacing: -0.03em; }
+.lt-mega-groupes { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
+.lt-mega-groupe { margin-bottom: 0.7rem; font-family: var(--mono); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-ink); }
+.lt-mega-gauche ul { display: grid; gap: 0.4rem; }
+.lt-mega-simple { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; color: var(--ink); transition: color 0.16s; }
+a.lt-mega-simple:hover { color: var(--accent-ink); }
+.lt-mega-simple[aria-disabled="true"] { color: var(--muted); }
+.lt-mega-tout { display: flex; align-items: center; justify-content: space-between; margin-top: 1.5rem; padding-top: 1rem; border-top: 0.0625rem solid var(--line); font-weight: 600; }
+.lt-mega-tout:hover { color: var(--accent-ink); }
+.lt-rond-fleche { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999rem; border: 0.0625rem solid currentColor; transition: background 0.16s, color 0.16s, border-color 0.16s; }
+.lt-rond-fleche svg { width: 1rem; height: 1rem; }
+.lt-mega-carte { display: flex; flex-direction: column; min-height: 21rem; padding: 1.5rem; border-radius: 1.25rem; background: rgba(242, 232, 217, 0.94); border: 0.0625rem solid var(--line); transition: border-color 0.18s, transform 0.18s; }
+.lt-mega-carte:hover { border-color: var(--ink); transform: translateY(-0.125rem); }
+.lt-mega-carte:hover .lt-rond-fleche { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lt-mega-carte-titre { font-family: var(--mono); font-weight: 800; font-size: 1.35rem; letter-spacing: -0.02em; }
+.lt-mega-carte-texte { margin-top: 0.4rem; font-size: 0.9rem; color: var(--muted); }
+.lt-mega-illus { flex: 1; display: grid; place-items: center; color: var(--accent-ink); }
+.lt-mega-illus svg { width: 6.5rem; height: 6.5rem; stroke-width: 1.1; }
+.lt-mega-decouvrir { display: flex; align-items: center; justify-content: space-between; padding-top: 1rem; border-top: 0.0625rem solid var(--line); font-weight: 600; }
+
+/* Le haut de l'accueil, en clair : crème, lueurs chaudes, motif sable de letou */
+.cr-haut { background: transparent; }
+.cr-hero { color: #3a1c0a; border-color: #d9c9b3; background: linear-gradient(180deg, #fff4e3 0%, #fbe5c8 55%, #f2e8d9 100%); }
+.cr-lueur-1 { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 236, 205, 0.6) 45%, transparent 76%); }
+.cr-lueur-2 { background: radial-gradient(closest-side, rgba(242, 144, 47, 0.5), rgba(230, 122, 30, 0.18) 58%, transparent 82%); }
+.cr-lueur-3 { background: radial-gradient(closest-side, rgba(230, 122, 30, 0.32), transparent 72%); }
+.cr-motif { background: url("/kit/letou_motif_sable_carreau.png") 0 0 / 30rem repeat; opacity: 0.75; }
+.cr-points { background-image: radial-gradient(rgba(58, 28, 10, 0.18) 0.07rem, transparent 0.09rem); }
+.cr-hero::after { background: linear-gradient(transparent, rgba(242, 232, 217, 0.9)); }
+.cr-titre { text-shadow: none; }
+.cr-sous { color: #6e5846; }
+.cr-saisie { background: rgba(255, 255, 255, 0.88); border-color: #d9c9b3; box-shadow: 0 1.5rem 3.5rem -1.75rem rgba(58, 28, 10, 0.35); }
+.cr-saisie:focus-within { border-color: #e67a1e; box-shadow: 0 1.5rem 3.5rem -1.75rem rgba(58, 28, 10, 0.35), 0 0 0 0.25rem rgba(230, 122, 30, 0.16); }
+.cr-saisie textarea { color: #3a1c0a; }
+.cr-saisie textarea::placeholder { color: rgba(58, 28, 10, 0.45); }
+.cr-rond { border-color: #d9c9b3; color: #3a1c0a; }
+.cr-rond:hover:not(:disabled) { background: #f2e8d9; }
+.cr-puce .ch-bouton { color: #3a1c0a; }
+.cr-puce .ch-bouton:hover, .cr-puce .ch-bouton[aria-expanded="true"] { background: #f2e8d9; }
+.cr-envoyer:disabled { background: #eadfd0; color: #8c7764; }
+.cr-mode-chat { color: #6e5846; }
+.cr-vignette { border-color: #d9c9b3; }
+.cr-type { color: #3a1c0a; }
+.cr-type-icone { background: rgba(255, 255, 255, 0.75); border-color: #d9c9b3; color: #a84a08; }
+.cr-type:hover .cr-type-icone { border-color: #e67a1e; }
+.cr-type[data-choisi="oui"] .cr-type-icone { background: #fce8d2; border-color: #e67a1e; }
+.cr-type[data-choisi="oui"] { color: #3a1c0a; }
+.cr-commencer { color: #6e5846; }
+.cr-commencer button { background: rgba(255, 255, 255, 0.8); border-color: #d9c9b3; color: #3a1c0a; }
+.cr-commencer button:hover { border-color: #e67a1e; }
+.cr-invite { color: #6e5846; }
+.cr-invite button { color: #a84a08; }
+.cr-fil { scrollbar-color: rgba(58, 28, 10, 0.2) transparent; }
+.cr-moi { background: #171310; border-color: #171310; color: #fff4e3; }
+.cr-letou { color: #3a1c0a; }
+.cr-suite { color: #8c7764; }
+.cr-recommencer { color: #6e5846; }
+.cr-recommencer:hover { color: #3a1c0a; }
