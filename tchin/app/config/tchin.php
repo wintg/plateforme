@@ -523,4 +523,7 @@ return [
 
     'partner_hosts' => array_filter(explode(',', (string) env('PARTNER_HOSTS', 'kiakou.com'))),
 
+    // letou sert les images de ses e-mails (kit letou v2.0) : voir App\Mail\LetouOtpMail.
+    'letou_url' => env('LETOU_URL', 'https://xn--ltou-5oa.dev'),
+
 ];

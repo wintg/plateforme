@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\LetouOtpMail;
 use App\Mail\OtpMail;
 use App\Models\User;
 use App\Support\PartnerToken;
@@ -36,7 +37,7 @@ class PartnerAuthController extends Controller
     /** Envoie un code à six chiffres. */
     public function request(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email']);
+        $data = $request->validate(['email' => 'required|email', 'partenaire' => 'nullable|string|in:letou']);
         $email = strtolower(trim($data['email']));
 
         $key = 'otp-req:'.$email;
@@ -52,7 +53,11 @@ class PartnerAuthController extends Controller
 
         try {
             // Boîte dédiée : le quota des notifications ne peut pas bloquer la connexion.
-            Mail::mailer('connexion')->to($email)->send(new OtpMail($code));
+            // Depuis letou, l'e-mail porte le gabarit de letou ; le code et le compte restent ceux de Tchin.
+            // Le nom par défaut d'un compte est le début de l'adresse : on ne salue pas « Bonjour jean.k92 ».
+            $nom = (string) User::where('email', $email)->value('name');
+            $prenom = $nom !== '' && $nom !== Str::before($email, '@') ? Str::before($nom, ' ') : null;
+            Mail::mailer('connexion')->to($email)->send(($data['partenaire'] ?? null) === 'letou' ? new LetouOtpMail($code, $prenom) : new OtpMail($code));
         } catch (\Throwable $e) {
             Log::error('OTP partenaire : envoi impossible — '.$e->getMessage());
 
@@ -104,6 +109,10 @@ class PartnerAuthController extends Controller
             return response()->json(['ok' => false, 'message' => 'Ce compte a été suspendu.'], 403);
         }
 
+        // Le même navigateur pourra ouvrir sa session sur tchin.tech sans retaper de code (voir connecter()).
+        $connexion = Str::random(48);
+        Cache::put('partenaire-connexion:'.hash('sha256', $connexion), (int) $user->id, now()->addMinutes(2));
+
         return response()->json([
             'ok' => true,
             'jeton' => PartnerToken::make([
@@ -111,7 +120,34 @@ class PartnerAuthController extends Controller
                 'email' => $user->email,
                 'nom' => $user->name,
             ]),
+            'connexion' => route('partner.connecter', ['jeton' => $connexion]),
         ]);
+    }
+
+    /**
+     * Le visiteur vient de vérifier son code sur une plateforme du groupe : elle l'envoie ici, une seule
+     * fois et dans les deux minutes, pour qu'il soit aussi connecté à Tchin, puis il repart vers « to ».
+     * Le jeton n'existe qu'après un code vérifié ; il est à usage unique. Une session Tchin déjà ouverte
+     * sur un AUTRE compte n'est jamais remplacée.
+     */
+    public function connecter(Request $request)
+    {
+        $to = (string) $request->query('to');
+        if (! $to || ! in_array(parse_url($to, PHP_URL_HOST), (array) config('tchin.partner_hosts'), true)) {
+            $to = route('dashboard');
+        }
+
+        $id = Cache::pull('partenaire-connexion:'.hash('sha256', (string) $request->query('jeton')));
+        $user = $id ? User::find($id) : null;
+
+        if ($user && ! $user->blocked && (! Auth::check() || Auth::id() === $user->id)) {
+            if (! Auth::check()) {
+                Auth::login($user);
+                $request->session()->regenerate();
+            }
+        }
+
+        return redirect()->away($to);
     }
 
     /**

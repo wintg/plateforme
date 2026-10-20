@@ -3,7 +3,8 @@ import { z } from "zod";
 import { signInWithTchin } from "@/lib/auth";
 import { clientIp, handle, HttpError, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
-import { callTchin, readTchinToken } from "@/lib/tchin";
+import { env } from "@/lib/env";
+import { callTchin, readTchinToken, tchinLoginUrl } from "@/lib/tchin";
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email("Adresse e-mail invalide").max(120),
@@ -32,5 +33,5 @@ export const POST = handle(async (req: Request) => {
   } catch (err) {
     throw new HttpError(409, (err as Error).message);
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, redirect: tchinLoginUrl(reply.connexion, `${env.appUrl}/tableau-de-bord`) });
 });

@@ -74,7 +74,7 @@ export async function* withRetry(
       return;
     } catch (err) {
       if (started || attempt >= delays.length || !isRetryable(err)) throw err;
-      console.warn(`[Lètou] Fournisseur indisponible (${errorStatus(err) ?? "réseau"}), nouvel essai dans ${delays[attempt] / 1000}s`);
+      console.warn(`[letou] Fournisseur indisponible (${errorStatus(err) ?? "réseau"}), nouvel essai dans ${delays[attempt] / 1000}s`);
       await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
     }
   }
@@ -182,7 +182,7 @@ async function* streamOpenAI({ model, system, prompt, images = [], signal }: Str
       yield { type: "done", inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0 };
     } else if (event.type === "response.incomplete") {
       const reason = event.response.incomplete_details?.reason;
-      console.warn(`[Lètou] Réponse OpenAI incomplète (${reason ?? "raison inconnue"})`);
+      console.warn(`[letou] Réponse OpenAI incomplète (${reason ?? "raison inconnue"})`);
       throw new GenerationError(
         reason === "content_filter"
           ? "Le filtre de contenu d'OpenAI a interrompu la génération. Reformule ta demande."

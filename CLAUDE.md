@@ -39,6 +39,13 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   formulaires : créer, lire, modifier, activer, supprimer ; ventes, rapport, paiements, abonnements, retraits, réponses
   aux formulaires). Jamais de retrait ni d'envoi d'argent. L'utilisateur coupe l'accès sur Tchin › API.
   Tests : `tchin/app/tests/Feature/PartenaireApiTest.php` (base MySQL/MariaDB, les migrations ne passent pas sur SQLite).
+- **Accueil** (22 oct. 2026) : `letou/src/app/page.tsx` + `letou/src/components/site/` (Entete avec méga-menus Solutions
+  et Ressources, contenu provisoire dans `menus.ts` ; PiedDePage ; Toasts) + styles `letou/src/app/site.css` (classes
+  `lt-*`, thème clair et sombre). Connexion = conversation avec letou (`Connexion.tsx`) : bulle sous l'en-tête sur
+  ordinateur, feuille en bas sur téléphone. Vérifie d'abord la session Tchin (`/connexion/tchin?depuis=accueil`), sinon
+  retour sur `/?connexion=email`. Code envoyé dans l'e-mail du kit letou (`LetouOtpMail`, images servies par letou
+  dans `public/kit/email/`), puis passage par `tchin.tech/sso/connecter` (lien à usage unique, 2 min) pour ouvrir
+  aussi la session Tchin. Le ton : letou tutoie et dit « je ».
 - Prochaine étape voulue : l'IA de letou utilise ces outils pour créer le site (paiements intégrés), puis refaire tout
   le site au kit letou v2.0.
 

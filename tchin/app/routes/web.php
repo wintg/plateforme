@@ -773,6 +773,7 @@ Route::prefix('wintg')->group(function () {
 */
 
 Route::get('/sso', [PartnerAuthController::class, 'sso'])->name('partner.sso');
+Route::get('/sso/connecter', [PartnerAuthController::class, 'connecter'])->middleware('throttle:30,1,partner.connecter')->name('partner.connecter');
 
 Route::middleware(['partner', 'throttle:30,1,partner.otp'])->prefix('api/partner')->group(function () {
     Route::post('/otp/request', [PartnerAuthController::class, 'request'])->name('partner.otp.request');

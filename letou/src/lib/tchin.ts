@@ -47,7 +47,16 @@ export function tchinSsoUrl(retour: string) {
   return `${env.tchinUrl}/sso?to=${encodeURIComponent(retour)}`;
 }
 
-export type TchinReply = { ok: boolean; message?: string; jeton?: string; nouveau?: boolean };
+export type TchinReply = { ok: boolean; message?: string; jeton?: string; nouveau?: boolean; connexion?: string };
+
+/**
+ * Après un code vérifié, Tchin rend un lien à usage unique (2 min) qui ouvre aussi la session sur
+ * tchin.tech, puis renvoie vers `retour`. On n'accepte qu'un lien de Tchin ; sinon on va droit à `retour`.
+ */
+export function tchinLoginUrl(lien: string | undefined, retour: string) {
+  if (!lien?.startsWith(`${env.tchinUrl}/sso/connecter?`)) return retour;
+  return `${lien}&to=${encodeURIComponent(retour)}`;
+}
 
 /** Appel de serveur à serveur, avec la clé partagée. null = Tchin injoignable. */
 export async function callTchin(path: string, data: Record<string, string>): Promise<TchinReply | null> {
