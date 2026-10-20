@@ -42,6 +42,10 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
 - **Haut de l'accueil** (façon bolt.new) : `letou/src/components/site/Createur.tsx` (styles `cr-*`). Connecté : images,
   dictée, offre + niveau, mode Auto / Plan / Demander, types (seul « Site web » est prêt, les autres « Bientôt »).
   Sans compte : chat seul (`/api/discussion`, offre « chat sans compte », limité par IP). Listes faites main : `Choix.tsx`.
+- **Pied de page** : `PiedDePage.tsx` (styles `lp-*`) : carte calée sur l'en-tête, liens dans `components/site/pied.ts`
+  (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
+  table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/admin/pied` (table `Reglage`,
+  `lib/reglages.ts`), grand logo avec badge rond. Pages `/contact` (= Communauté) et `/plan-du-site`.
 - **Offres letou** (nos noms de modèles, table `Offre`) : `letou/src/lib/ai/offres.ts`, gérées dans `/admin/modeles`
   (rôle ADMIN ou `ADMIN_EMAILS` dans le .env). Une offre n'apparaît que si la clé d'API de son fournisseur est configurée.
 - **Ne pas modifier Tchin depuis ici** : la copie `tchin/` n'est pas la dernière version du serveur. letou doit marcher

@@ -564,3 +564,105 @@ a.lt-mega-lien2:hover .lt-mega-ic { background: var(--accent); border-color: var
 .lt-menu-pied .lt-bouton { box-shadow: 0 1rem 2.5rem -0.75rem rgba(0, 0, 0, 0.9); }
 @media (min-width: 1024px) { .lt-menu-pied { display: none; } }
 .lt-menu-pied::before { content: ""; position: absolute; z-index: -1; inset: -2.5rem -5% calc(-1rem - env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--bg) 55%); pointer-events: none; }
+
+/* Le pied de page (24 oct. 2026) : une carte calée sur l'en-tête (même largeur), les liens, les nouvelles WhatsApp,
+   les réseaux, puis le grand logo letou coupé par le bas avec son badge rond qui tourne. */
+.lp { margin-top: clamp(3rem, 7vw, 5rem); padding-bottom: 1.25rem; color: var(--creme); }
+.lp-carte { position: relative; isolation: isolate; overflow: hidden; border-radius: 2rem; border: 0.0625rem solid var(--line); background: #1c1611; }
+.lp-motif { position: absolute; inset: 0; z-index: -1; background: url("/kit/letou_motif_sombre_carreau.svg") 0 0 / 30rem repeat; opacity: 0.35; }
+.lp-haut { display: grid; gap: 2.5rem; padding: 2.5rem 1.5rem 1.5rem; }
+@media (min-width: 1024px) { .lp-haut { grid-template-columns: 1fr 24rem; gap: 3rem; padding: 3rem 3rem 1rem; } }
+.lp-colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 1.5rem; }
+@media (min-width: 640px) { .lp-colonnes { grid-template-columns: repeat(3, 1fr); } }
+.lp-colonne-titre { font-family: var(--mono); font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #f2902f; }
+.lp-colonnes ul { margin-top: 1rem; display: grid; gap: 0.65rem; }
+.lp-lien { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--mono); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; color: #fff4e3; transition: color 0.16s; }
+a.lp-lien:hover { color: #f2902f; }
+.lp-lien[aria-disabled="true"] { color: #8d7a68; cursor: default; }
+.lp-externe { width: 0.75rem; height: 0.75rem; opacity: 0.6; }
+.lp-bientot { padding: 0.1rem 0.4rem; border-radius: 999rem; background: rgba(255, 244, 227, 0.08); font-size: 0.6rem; letter-spacing: 0.06em; color: #b5a08c; }
+
+.lp-cote { display: grid; gap: 1.5rem; align-content: start; }
+.lp-titre { display: flex; align-items: center; gap: 0.6rem; font-family: var(--mono); font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; color: #fff4e3; }
+.lp-titre svg { width: 1.2rem; height: 1.2rem; color: #25d366; flex-shrink: 0; }
+.lp-texte { margin-top: 0.6rem; font-size: 0.88rem; line-height: 1.5; color: #b5a08c; }
+.lp-texte a { color: #e9dcc8; text-decoration: underline; text-underline-offset: 0.2em; }
+.lp-champ { margin-top: 1rem; display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem; border-radius: 999rem; background: #fff4e3; }
+.lp-indicatif { display: flex; align-items: center; gap: 0.1rem; flex-shrink: 0; padding: 0 0.3rem 0 0.9rem; border-right: 0.0625rem solid #e2d3bf; color: #3a1c0a; font-weight: 600; }
+.lp-indicatif input { width: 2.6rem; background: transparent; color: #3a1c0a; font-weight: 600; outline: none; }
+.lp-numero { flex: 1; min-width: 0; padding: 0.55rem 0.4rem; background: transparent; color: #3a1c0a; outline: none; font-size: 0.95rem; }
+.lp-numero::placeholder { color: #8d7a68; }
+.lp-champ button { display: inline-flex; align-items: center; gap: 0.45rem; flex-shrink: 0; min-height: 2.6rem; padding: 0 1.1rem; border-radius: 999rem; background: #e67a1e; color: #3a1c0a; font-weight: 700; font-size: 0.9rem; transition: background 0.16s; }
+.lp-champ button:hover:not(:disabled) { background: #f2902f; }
+.lp-champ button:disabled { opacity: 0.55; cursor: default; }
+.lp-champ button svg { width: 1rem; height: 1rem; }
+.lp-seulement-large { display: none; }
+@media (min-width: 400px) { .lp-seulement-large { display: inline; } }
+.lp-piege { position: absolute; left: -100vw; width: 1px; height: 1px; opacity: 0; }
+.lp-reseaux { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.lp-reseaux a { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; background: rgba(255, 244, 227, 0.06); border: 0.0625rem solid var(--line); color: #f2902f; transition: background 0.16s, color 0.16s; }
+.lp-reseaux a:hover { background: #e67a1e; border-color: #e67a1e; color: #3a1c0a; }
+.lp-reseaux svg { width: 1.2rem; height: 1.2rem; }
+.lp-contact { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: 0.88rem; color: #b5a08c; }
+.lp-contact a:hover { color: #f2902f; }
+
+.lp-marque { position: relative; padding: 3.5rem 1.5rem 0; margin-bottom: -2.5%; }
+@media (min-width: 1024px) { .lp-marque { padding: 4rem 3rem 0; } }
+.lp-marque > img { display: block; width: 100%; height: auto; }
+.lp-badge { position: absolute; top: 0.5rem; left: 50%; display: grid; place-items: center; width: clamp(6rem, 13vw, 10rem); aspect-ratio: 1; border-radius: 999rem; background: #fff4e3; color: #3a1c0a; transform: translateX(-10%) rotate(-8deg); box-shadow: 0 1rem 2rem -1rem rgba(0, 0, 0, 0.8); }
+.lp-badge-texte { position: absolute; inset: 0; width: 100%; height: 100%; animation: lp-tourne 18s linear infinite; }
+.lp-badge-texte text { font-family: var(--mono); font-size: 15px; font-weight: 800; letter-spacing: 0.08em; fill: #3a1c0a; }
+.lp-badge-o { display: grid; place-items: center; transform: scale(0.85); }
+@keyframes lp-tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lp-badge-texte { animation: none; } }
+
+.lp-bas { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 0.5rem 0.5rem; font-size: 0.85rem; color: #b5a08c; }
+.lp-bas ul { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.lp-bas .lp-lien { font-family: inherit; font-size: inherit; text-transform: none; letter-spacing: 0; font-weight: 500; color: #b5a08c; }
+.lp-bas a.lp-lien:hover { color: #f2902f; }
+.lp-propulse img { height: 1.6rem; width: auto; }
+@media (min-width: 768px) { .lp-bas { flex-direction: row; align-items: center; justify-content: space-between; } .lp-bas ul { margin-inline: auto 0; } .lp-propulse { margin-left: 1.5rem; } }
+.lp-haut { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .lp-haut { grid-template-columns: minmax(0, 1fr) 24rem; } .lp-lien { white-space: nowrap; } }
+.lp-cote > *, .lp-lettre { min-width: 0; }
+.lp-lien { flex-wrap: wrap; }
+.lp-marque { padding-top: 2rem; }
+.lp-badge { top: auto; left: 22%; bottom: 52%; width: clamp(4.5rem, 12%, 9.5rem); transform: rotate(-8deg); }
+.lp-badge-o { transform: scale(0.75); }
+@media (max-width: 639px) { .lp-badge-o { transform: scale(0.5); } }
+@media (min-width: 1024px) { .lp-colonnes { grid-template-columns: repeat(3, auto); justify-content: space-between; } .lp-lien { flex-wrap: nowrap; } }
+.lp-badge { width: clamp(5.25rem, 12%, 9.5rem); }
+
+/* Pages Contact et Plan du site */
+.lc { display: grid; gap: 2.5rem; }
+.lc-grille { display: grid; gap: 1rem; }
+@media (min-width: 768px) { .lc-grille { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); } }
+.lc-carte { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem; border-radius: 1.5rem; border: 0.0625rem solid var(--line); background: var(--surface); transition: border-color 0.16s, transform 0.16s; }
+.lc-carte:hover { border-color: #f2902f; transform: translateY(-0.15rem); }
+.lc-carte-vive { background: #e67a1e url("/kit/letou_motif_vif_carreau.svg") 0 0 / 16rem repeat; color: #3a1c0a; border-color: #e67a1e; position: relative; isolation: isolate; overflow: hidden; }
+.lc-carte-vive::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(230, 122, 30, 0.9); }
+.lc-ic { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border-radius: 0.85rem; background: var(--bg); color: #f2902f; margin-bottom: 0.5rem; }
+.lc-carte-vive .lc-ic { background: #171310; color: #25d366; }
+.lc-ic svg { width: 1.3rem; height: 1.3rem; }
+.lc-nom { font-family: var(--mono); font-weight: 800; font-size: 1.1rem; }
+.lc-desc { font-size: 0.92rem; line-height: 1.5; color: var(--muted); flex: 1; }
+.lc-carte-vive .lc-desc { color: #3a1c0a; }
+.lc-action { display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 0.75rem; font-weight: 700; }
+.lc-action svg { width: 1rem; height: 1rem; }
+.lc-reseaux { display: grid; gap: 1rem; }
+.lc-plan { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.lc-plan ul { margin-top: 1rem; display: grid; gap: 0.6rem; }
+.lc-plan a { color: var(--ink); }
+.lc-plan a:hover { color: #f2902f; }
+.lc-plan-url { font-size: 0.8rem; color: var(--muted); }
+.lc-plan-off { color: var(--muted); }
+
+/* Admin : onglets et abonnés */
+.adm-onglets { display: flex; gap: 0.25rem; margin-left: auto; }
+.adm-onglet { padding: 0.5rem 0.9rem; border-radius: 999rem; font-family: var(--mono); font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.adm-onglet:hover { color: var(--ink); }
+.adm-onglet[aria-current="page"] { background: var(--surface); color: var(--ink); }
+.adm-abonnes { margin-top: 1rem; display: grid; max-height: 24rem; overflow-y: auto; border-top: 0.0625rem solid var(--line); }
+.adm-abonnes li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 0.0625rem solid var(--line); font-size: 0.9rem; }
+.adm-abonnes li span:first-child { font-family: var(--mono); }
+.adm-abonnes li span:last-child { color: var(--muted); }

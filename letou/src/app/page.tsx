@@ -12,6 +12,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { CREDIT_PACKS } from "@/lib/credits";
 import { env } from "@/lib/env";
 import { formatCredits } from "@/lib/format";
+import { lienCommunaute, lireReglages } from "@/lib/reglages";
 
 const METIERS = [
   "Restaurants", "Boutiques", "Salons de coiffure", "Écoles", "Églises", "Hôtels",
@@ -75,11 +76,12 @@ function Commencer({ connecte, className, children }: { connecte: boolean; class
 }
 
 export default async function Accueil({ searchParams }: PageProps<"/">) {
-  const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
+  const [user, params, reglages] = await Promise.all([getCurrentUser(), searchParams, lireReglages()]);
   const connecte = Boolean(user);
   // Les offres letou (choix du modèle) : seulement pour les comptes connectés ; une base en panne ne casse pas l'accueil.
   const offres = connecte ? await offresPubliques().catch(() => []) : [];
-  const communaute = env.whatsappUrl ?? "/#communaute";
+  const communaute = lienCommunaute(reglages);
+  const communauteWhatsApp = communaute.startsWith("http") ? communaute : null;
 
   return (
     <div className="lt">
@@ -271,8 +273,8 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
                 </p>
               </div>
               <div className="lt-communaute-actions">
-                {env.whatsappUrl ? (
-                  <a href={env.whatsappUrl} target="_blank" rel="noopener" className="lt-bouton lt-whatsapp lt-bouton-grand">
+                {communauteWhatsApp ? (
+                  <a href={communauteWhatsApp} target="_blank" rel="noopener" className="lt-bouton lt-whatsapp lt-bouton-grand">
                     <IconeWhatsApp />
                     Rejoindre sur WhatsApp
                   </a>
@@ -329,7 +331,7 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
         </section>
       </main>
 
-      <PiedDePage connecte={connecte} whatsappUrl={env.whatsappUrl} />
+      <PiedDePage reglages={reglages} />
     </div>
   );
 }

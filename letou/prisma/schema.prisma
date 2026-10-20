@@ -179,3 +179,19 @@ model Offre {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+/// Les réglages du site modifiables dans l'admin (/admin/pied) : liens des réseaux, communauté…
+model Reglage {
+  cle       String   @id
+  valeur    String
+  updatedAt DateTime @updatedAt
+}
+
+/// Les numéros inscrits aux nouvelles de letou sur WhatsApp (formulaire du pied de page).
+model AbonneWhatsapp {
+  id        String   @id @default(cuid())
+  /// Numéro complet, ex. +22890123456
+  numero    String   @unique
+  source    String   @default("letou")
+  createdAt DateTime @default(now())
+}

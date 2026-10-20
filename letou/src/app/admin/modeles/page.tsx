@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { OffresAdmin } from "@/components/admin/OffresAdmin";
-import { Logo } from "@/components/site/Entete";
+import { AdminEntete } from "@/components/admin/AdminEntete";
 import { Toasts } from "@/components/site/Toasts";
 import { requireAdminPage } from "@/lib/admin";
 import { catalogue, toutesLesOffres } from "@/lib/ai/offres";
@@ -14,12 +14,7 @@ export default async function AdminModeles() {
   return (
     <div className="lt">
       <Toasts />
-      <header className="lt-entete" data-defile="oui">
-        <div className="lt-conteneur lt-entete-ligne">
-          <Logo />
-          <span className="lt-pastille">Admin</span>
-        </div>
-      </header>
+      <AdminEntete actif="/admin/modeles" />
       <main className="lt-conteneur">
         <OffresAdmin
           offres={offres.map((o) => ({ ...o, niveaux: o.niveaux as ("low" | "medium" | "high")[], niveauDefaut: o.niveauDefaut as "low" | "medium" | "high" | null }))}
