@@ -97,11 +97,7 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
         <div id="accueil-haut" className="cr-haut">
           <section className="cr-hero">
             <div className="cr-decor" aria-hidden="true">
-              <span className="cr-lueur cr-lueur-1" />
-              <span className="cr-lueur cr-lueur-2" />
-              <span className="cr-lueur cr-lueur-3" />
               <span className="cr-motif" />
-              <span className="cr-points" />
             </div>
             <Createur connecte={connecte} offres={offres} />
           </section>
