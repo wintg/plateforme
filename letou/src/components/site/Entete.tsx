@@ -90,23 +90,31 @@ function LienMenu({ e, onClick }: { e: EntreeMenu; onClick?: () => void }) {
 export function Entete({
   connecte,
   communaute,
+  sombreSur,
 }: {
   connecte: boolean;
   communaute: string;
+  /** Identifiant d'un bloc sombre en haut de page : tant qu'on est dessus, l'en-tête passe en sombre. */
+  sombreSur?: string;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuTel, setMenuTel] = useState(false);
   const [rubrique, setRubrique] = useState<Menu | null>(null);
   const [defile, setDefile] = useState(false);
+  const [nuit, setNuit] = useState(Boolean(sombreSur));
   const entete = useRef<HTMLElement>(null);
   const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const surDefilement = () => setDefile(window.scrollY > 8);
+    const surDefilement = () => {
+      setDefile(window.scrollY > 8);
+      const bloc = sombreSur ? document.getElementById(sombreSur) : null;
+      setNuit(Boolean(bloc && bloc.getBoundingClientRect().bottom > (entete.current?.offsetHeight ?? 68)));
+    };
     surDefilement();
     window.addEventListener("scroll", surDefilement, { passive: true });
     return () => window.removeEventListener("scroll", surDefilement);
-  }, []);
+  }, [sombreSur]);
 
   // Échap et clic ailleurs referment le méga-menu.
   useEffect(() => {
@@ -202,6 +210,7 @@ export function Entete({
         ref={entete}
         className="lt-entete"
         data-defile={defile ? "oui" : "non"}
+        data-nuit={nuit && !menuTel && !menu ? "oui" : "non"}
         data-menu={menu || menuTel ? "oui" : "non"}
         onMouseLeave={() => menu && survol(null)}
       >

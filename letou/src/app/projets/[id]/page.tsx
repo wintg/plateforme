@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Editor } from "@/components/editor/Editor";
-import { availableModels, defaultModelId } from "@/lib/ai/models";
+import { offresPubliques } from "@/lib/ai/offres";
 import { requireUser } from "@/lib/auth";
-import { toPublicModel } from "@/lib/credits";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 
@@ -27,9 +26,10 @@ export default async function ProjectPage(props: PageProps<"/projets/[id]">) {
   const autoStart = searchParams.demarrer === "1" && project.versions.length === 0 && project.messages.length === 0;
 
   // Reprend le dernier modèle utilisé sur ce projet s'il est toujours disponible
-  const models = availableModels();
+  // Les offres letou ; on reprend la dernière utilisée sur ce projet si elle est toujours proposée
+  const models = await offresPubliques();
   const lastModelId = [...project.messages].reverse().find((m) => m.modelId)?.modelId;
-  const initialModelId = models.some((m) => m.id === lastModelId) ? lastModelId! : defaultModelId();
+  const initialModelId = models.some((m) => m.id === lastModelId) ? lastModelId! : (models[0]?.id ?? null);
 
   return (
     <Editor
@@ -41,7 +41,7 @@ export default async function ProjectPage(props: PageProps<"/projets/[id]">) {
         creditsUsed: m.creditsUsed,
       }))}
       initialVersions={project.versions}
-      models={models.map(toPublicModel)}
+      models={models}
       defaultModelId={initialModelId}
       initialCredits={user.credits}
       publicUrl={`${env.sitesUrl}/p/${project.slug}`}

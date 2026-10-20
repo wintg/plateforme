@@ -30,6 +30,12 @@ export const env = {
   /** Lien WhatsApp public (ex : https://wa.me/228XXXXXXXX ou lien de chaîne). Bouton masqué si vide. */
   whatsappUrl: process.env.WHATSAPP_URL || null,
 
+  /** Adresses e-mail des administrateurs (séparées par des virgules), en plus du rôle ADMIN en base */
+  adminEmails: (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
+
   /** Crédits offerts à l'inscription */
   signupBonusCredits: num("SIGNUP_BONUS_CREDITS", 300),
   /** Taux de conversion utilisé pour facturer les tokens (1 USD = X FCFA) */
