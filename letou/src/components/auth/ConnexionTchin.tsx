@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/client";
@@ -14,7 +13,6 @@ type Etape = "connexion" | "email" | "code";
  * est déjà ouverte ; ce n'est que si elle ne l'est pas qu'on demande l'adresse.
  */
 export function ConnexionTchin({ depart, erreur: erreurDepart }: { depart: "connexion" | "email"; erreur: string | null }) {
-  const router = useRouter();
   const [etape, setEtape] = useState<Etape>(depart);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -75,9 +73,9 @@ export function ConnexionTchin({ depart, erreur: erreurDepart }: { depart: "conn
     setOccupe(true);
     setErreur(null);
     try {
-      await postJson("/api/auth/tchin/verifier", { email, code });
-      router.push("/tableau-de-bord");
-      router.refresh();
+      const { redirect } = await postJson<{ redirect?: string }>("/api/auth/tchin/verifier", { email, code });
+      // Le lien passe par tchin.tech pour y ouvrir aussi la session : vraie navigation.
+      window.location.assign(redirect ?? "/tableau-de-bord");
     } catch (err) {
       setErreur((err as Error).message);
       setOccupe(false);

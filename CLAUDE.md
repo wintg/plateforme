@@ -31,6 +31,15 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
 - **Compte letou = compte Tchin** : `/connexion` → `tchin.tech/sso` (jeton HMAC signé avec la clé partagée) → `/connexion/retour`,
   sinon e-mail + code à 6 chiffres envoyé par Tchin (`/api/auth/tchin/*` → `api/partner/otp/*`). Code : `letou/src/lib/tchin.ts`,
   `signInWithTchin` dans `letou/src/lib/auth.ts`. Plus de mot de passe.
+- **Accueil** (en ligne) : `letou/src/app/page.tsx` + `letou/src/components/site/` (Entete avec méga-menus Solutions
+  et Ressources, contenu provisoire dans `menus.ts` ; PiedDePage ; Toasts) + styles `letou/src/app/site.css` (classes
+  `lt-*`, thème clair et sombre). Connexion = conversation avec letou (`Connexion.tsx`) : bulle sous l'en-tête sur
+  ordinateur, feuille en bas sur téléphone. Elle passe d'abord par `tchin.tech/sso` avec la même adresse de retour
+  qu'avant (`/connexion/retour`) ; le cookie `letou_depuis` (5 min) ramène sur `/?connexion=email`. Le ton : letou
+  tutoie et dit « je ». Sur téléphone, rien ne doit dépasser en largeur (sinon le navigateur dézoome la page).
+- **Ne pas modifier Tchin depuis ici** : la copie `tchin/` n'est pas la dernière version du serveur. letou doit marcher
+  avec Tchin tel qu'il est en ligne. Les PR #1 (API partenaire) et #2 (e-mail au gabarit letou, session Tchin ouverte
+  depuis letou) attendent une mise à jour de Tchin faite par l'utilisateur ; elles ne sont pas en ligne.
 - Prochaine étape voulue : letou agit sur le compte Tchin de l'utilisateur pour lui créer son site (paiements, etc.),
   puis refaire tout le site au kit letou v2.0.
 

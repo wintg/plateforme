@@ -43,7 +43,7 @@ export const POST = handle(async (req: Request) => {
   const paymentUrl = await initCinetpayPayment({
     transactionId,
     amountXof: pack.priceXof,
-    description: `Lètou - pack ${pack.name} (${pack.credits} crédits)`,
+    description: `letou - pack ${pack.name} (${pack.credits} crédits)`,
     customer: { name: user.name, email: user.email, phone: user.phone },
   });
   return NextResponse.json({ redirectUrl: paymentUrl });
