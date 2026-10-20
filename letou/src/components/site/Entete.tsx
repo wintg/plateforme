@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BoutonConnexion } from "./Connexion";
 import { Icone } from "./Icone";
-import { type EntreeMenu, megas, RESSOURCES, SOLUTIONS, type Une } from "./menus";
+import { type EntreeMenu, megas, type Une } from "./menus";
 
 type Menu = "solutions" | "ressources";
 
@@ -39,49 +39,6 @@ export function Logo({ sombre = false }: { sombre?: boolean }) {
           />
         </>
       )}
-    </Link>
-  );
-}
-
-function LienMenu({ e, onClick }: { e: EntreeMenu; onClick?: () => void }) {
-  const contenu = (
-    <>
-      <span className="lt-mega-icone">
-        <Icone nom={e.icone} />
-      </span>
-      <span>
-        <span className="lt-mega-nom">
-          {e.nom}
-          {e.bientot && <span className="lt-pastille">Bientôt</span>}
-          {e.externe && <Icone nom="externe" className="lt-externe" />}
-        </span>
-        <span className="lt-mega-desc">{e.desc}</span>
-      </span>
-    </>
-  );
-  if (!e.href) {
-    return (
-      <span className="lt-mega-lien" aria-disabled="true">
-        {contenu}
-      </span>
-    );
-  }
-  if (e.externe) {
-    return (
-      <a
-        className="lt-mega-lien"
-        href={e.href}
-        target="_blank"
-        rel="noopener"
-        onClick={onClick}
-      >
-        {contenu}
-      </a>
-    );
-  }
-  return (
-    <Link className="lt-mega-lien" href={e.href} onClick={onClick}>
-      {contenu}
     </Link>
   );
 }
@@ -208,62 +165,6 @@ export function Entete({
     setMenuTel(false);
   };
 
-  const panneaux: Record<
-    Menu,
-    { titre: string; entrees: EntreeMenu[]; une: React.ReactNode }
-  > = {
-    solutions: {
-      titre: "Ce que letou crée pour toi",
-      entrees: SOLUTIONS,
-      une: (
-        <>
-          <div>
-            <p className="lt-label">Nouveau</p>
-            <p className="lt-titre lt-titre-3" style={{ marginTop: "0.6rem" }}>
-              Ton site encaisse dès le premier jour
-            </p>
-            <p style={{ marginTop: "0.5rem" }}>
-              letou crée tes liens de paiement Tchin et les place sur ton site.
-            </p>
-          </div>
-          <Link
-            href="/#paiements"
-            className="lt-bouton lt-bouton-principal"
-            onClick={fermerTout}
-          >
-            Voir comment
-            <Icone nom="fleche" />
-          </Link>
-        </>
-      ),
-    },
-    ressources: {
-      titre: "Pour bien démarrer",
-      entrees: RESSOURCES,
-      une: (
-        <>
-          <div>
-            <p className="lt-label">Communauté</p>
-            <p className="lt-titre lt-titre-3" style={{ marginTop: "0.6rem" }}>
-              Pose tes questions aux autres créateurs
-            </p>
-            <p style={{ marginTop: "0.5rem" }}>
-              Astuces, exemples de sites et nouveautés de letou, chaque semaine.
-            </p>
-          </div>
-          <a
-            href={communaute}
-            className="lt-bouton lt-bouton-principal"
-            onClick={fermerTout}
-          >
-            Rejoindre
-            <Icone nom="fleche" />
-          </a>
-        </>
-      ),
-    },
-  };
-
   return (
     <>
       <header
@@ -272,6 +173,7 @@ export function Entete({
         data-defile={defile ? "oui" : "non"}
         data-nuit={nuit && !menuTel && !menu ? "oui" : "non"}
         data-menu={menu || menuTel ? "oui" : "non"}
+        data-menu-tel={menuTel ? "oui" : "non"}
         onMouseLeave={() => menu && survol(null)}
       >
         <div className="lt-conteneur lt-entete-ligne">
@@ -335,7 +237,7 @@ export function Entete({
                 setMenuTel((o) => !o);
               }}
             >
-              <Icone nom="menu" />
+              <Icone nom={menuTel ? "croix" : "menu"} />
             </button>
           </div>
         </div>
@@ -400,9 +302,23 @@ export function Entete({
               data-ouvert={rubrique === m ? "oui" : "non"}
             >
               <div>
-                {panneaux[m].entrees.map((e) => (
-                  <LienMenu key={e.nom} e={e} onClick={fermerTout} />
+                {megas(communaute)[m].groupes.map((g) => (
+                  <div key={g.titre} className="lt-menu-groupe">
+                    <p className="lt-mega-groupe">{g.titre}</p>
+                    <ul>
+                      {g.liens.map((e) => (
+                        <li key={e.nom}>
+                          <LienMega e={e} onClick={fermerTout} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
+                <UneMega u={megas(communaute)[m].une} onClick={fermerTout} />
+                <Link href={megas(communaute)[m].tout.href} className="lt-menu-tout" onClick={fermerTout}>
+                  {megas(communaute)[m].tout.label}
+                  <Icone nom="fleche" />
+                </Link>
               </div>
             </div>
           </div>
@@ -417,23 +333,24 @@ export function Entete({
             Tarifs
           </Link>
         </div>
-        <div className="lt-menu-pied">
-          {connecte ? (
-            <Link
-              href="/tableau-de-bord"
-              className="lt-bouton lt-bouton-principal lt-bouton-grand"
-              onClick={fermerTout}
-            >
-              Mes sites
-            </Link>
-          ) : (
-            <span onClick={() => setMenuTel(false)}>
-              <BoutonConnexion className="lt-bouton lt-bouton-principal lt-bouton-grand">
-                Connexion / Inscription
-              </BoutonConnexion>
-            </span>
-          )}
-        </div>
+      </div>
+      {/* Téléphone : Connexion / Inscription flotte en bas tant que le menu est ouvert. */}
+      <div className="lt-menu-pied" data-ouvert={menuTel ? "oui" : "non"} inert={!menuTel}>
+        {connecte ? (
+          <Link
+            href="/tableau-de-bord"
+            className="lt-bouton lt-bouton-principal lt-bouton-grand"
+            onClick={fermerTout}
+          >
+            Mes sites
+          </Link>
+        ) : (
+          <span onClick={() => setMenuTel(false)}>
+            <BoutonConnexion className="lt-bouton lt-bouton-principal lt-bouton-grand">
+              Connexion / Inscription
+            </BoutonConnexion>
+          </span>
+        )}
       </div>
     </>
   );
