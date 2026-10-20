@@ -546,3 +546,21 @@ a.lt-mega-lien2:hover .lt-mega-ic { background: var(--accent); border-color: var
 .ch-fermer { border-color: #3b2f26; }
 .lt-mega-une2 { grid-column: 3; grid-row: 1 / span 2; }
 .lt-mega-nom2 .lt-externe { width: 0.85rem; height: 0.85rem; color: var(--muted); }
+
+/* Le menu du téléphone (23 oct. 2026) : rubriques au style des méga-menus, Connexion / Inscription qui flotte en bas,
+   plus de bouton Connexion dans l'en-tête et le burger devient une croix tant qu'il est ouvert. */
+.lt-entete[data-menu-tel="oui"] .lt-entete-actions > .lt-bouton { display: none; }
+.lt-menu-tel { padding-bottom: 7rem; }
+.lt-menu-groupe { padding: 0.5rem 0.25rem 1rem; }
+.lt-menu-groupe .lt-mega-groupe { margin-bottom: 0.6rem; }
+.lt-menu-groupe ul { display: grid; gap: 0.15rem; }
+.lt-menu-groupe .lt-mega-lien2 { margin: 0; padding: 0.55rem 0.5rem; }
+.lt-menu-sous .lt-mega-une2 { margin: 0.25rem 0 0.75rem; padding: 1.25rem; }
+.lt-menu-sous .lt-mega-une2 .lt-mega-une-titre { font-size: 1.2rem; }
+.lt-menu-tout { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 0.5rem 1.25rem; font-weight: 600; color: var(--ink); }
+.lt-menu-tout svg { width: 1rem; height: 1rem; }
+.lt-menu-pied { position: fixed; left: 4%; right: 4%; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 56; margin: 0; opacity: 0; transform: translateY(1rem); pointer-events: none; transition: opacity 0.2s var(--ease-out), transform 0.25s var(--ease-out); }
+.lt-menu-pied[data-ouvert="oui"] { opacity: 1; transform: none; pointer-events: auto; }
+.lt-menu-pied .lt-bouton { box-shadow: 0 1rem 2.5rem -0.75rem rgba(0, 0, 0, 0.9); }
+@media (min-width: 1024px) { .lt-menu-pied { display: none; } }
+.lt-menu-pied::before { content: ""; position: absolute; z-index: -1; inset: -2.5rem -5% calc(-1rem - env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--bg) 55%); pointer-events: none; }

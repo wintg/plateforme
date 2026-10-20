@@ -37,6 +37,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   ordinateur, feuille en bas sur téléphone. Elle passe d'abord par `tchin.tech/sso` avec la même adresse de retour
   qu'avant (`/connexion/retour`) ; le cookie `letou_depuis` (5 min) ramène sur `/?connexion=email`. Le ton : letou
   tutoie et dit « je ». Sur téléphone, rien ne doit dépasser en largeur (sinon le navigateur dézoome la page).
+  Menu du téléphone : mêmes rubriques et carte orange que les méga-menus, burger qui devient une croix, plus de
+  bouton Connexion dans l'en-tête quand il est ouvert : « Connexion / Inscription » flotte en bas (`.lt-menu-pied`).
 - **Haut de l'accueil** (façon bolt.new) : `letou/src/components/site/Createur.tsx` (styles `cr-*`). Connecté : images,
   dictée, offre + niveau, mode Auto / Plan / Demander, types (seul « Site web » est prêt, les autres « Bientôt »).
   Sans compte : chat seul (`/api/discussion`, offre « chat sans compte », limité par IP). Listes faites main : `Choix.tsx`.
