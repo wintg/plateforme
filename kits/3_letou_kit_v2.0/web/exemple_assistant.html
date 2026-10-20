@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>letou — exemple d’assistant</title>
+<link rel="stylesheet" href="letou-variables.css">
+<style>
+@font-face{font-family:'JetBrains Mono';src:url('../polices/JetBrainsMono[wght].ttf');font-weight:100 800}@font-face{font-family:'Figtree';src:url('../polices/Figtree[wght].ttf');font-weight:300 900}
+*{box-sizing:border-box}body{margin:0;background:#F2E8D9;color:#3A1C0A;font:16px/1.5 Figtree,system-ui,sans-serif;display:flex;justify-content:center;padding:32px 16px}
+.chat{width:100%;max-width:420px;background:#FFF4E3;border:1px solid #D9C9B3;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;height:640px}
+.hd{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #D9C9B3}
+.hd b{font:800 17px 'JetBrains Mono',monospace}.hd .st{margin-left:auto;font:500 12px 'JetBrains Mono',monospace;color:#6E5846}
+.ms{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.me{align-self:flex-end;background:#F2E8D9;border-radius:16px 16px 4px 16px;padding:10px 14px;max-width:80%}
+.lt{display:flex;gap:10px;align-items:flex-start;max-width:92%}.lt p{margin:2px 0}
+.in{display:flex;gap:8px;padding:12px;border-top:1px solid #D9C9B3}
+.in div{flex:1;background:#fff;border:1px solid #D9C9B3;border-radius:999px;padding:10px 16px;color:#6E5846;font-size:15px}
+.in button{all:unset;cursor:pointer;width:42px;height:42px;border-radius:50%;background:#E67A1E;color:#3A1C0A;display:flex;align-items:center;justify-content:center;font:800 13px 'JetBrains Mono',monospace}
+.note{max-width:420px;margin-left:24px;color:#6E5846;font-size:14px}.note b{color:#3A1C0A}
+@media(max-width:860px){body{flex-direction:column;align-items:center}.note{margin:20px 0 0}}
+</style></head><body>
+<div class="chat"><div class="hd"><letou-o id="o" etat="salut" size="34"></letou-o><b>letou</b><span class="st" id="st">salut</span></div>
+<div class="ms" id="ms"></div>
+<div class="in"><div id="tx">Écris à letou</div><button id="mic" title="Parler à letou">voix</button></div></div>
+<div class="note"><p><b>Ce que montre cet exemple.</b> Le « o » de l’en-tête change d’état selon ce que fait letou : salut, attente, réflexion, recherche, écrit, succès. Le bouton « voix » joue la conversation à l’oral : écoute, réflexion, parle.</p>
+<p>Dans ton code : <code>document.querySelector('letou-o').etat = 'reflexion'</code>. Pour synchroniser la bouche avec la vraie voix, donne le volume à chaque image : <code>o.niveau = 0.6</code>.</p></div>
+<script src="letou-o.js"></script>
+<script>
+const o=document.getElementById('o'),ms=document.getElementById('ms'),st=document.getElementById('st'),tx=document.getElementById('tx');
+const wait=t=>new Promise(r=>setTimeout(r,t));
+function set(e){o.etat=e;st.textContent=LetouO.etats.find(x=>x.name===e).label.toLowerCase();}
+function add(cls,html){const d=document.createElement('div');d.className=cls;d.innerHTML=html;ms.appendChild(d);ms.scrollTop=ms.scrollHeight;return d;}
+async function texte(){
+  ms.innerHTML='';set('salut');add('lt','<letou-o etat="repos" size="26"></letou-o><p>Bonjour, c’est letou. Dis-moi ce que fait ton activité, je te prépare ton site.</p>');
+  await wait(2600);set('attente');await wait(1800);
+  add('me','Je vends des pagnes à Lomé, je veux une boutique en ligne.');await wait(400);
+  set('reflexion');await wait(2400);set('recherche');await wait(1800);set('ecrit');
+  const d=add('lt','<letou-o etat="repos" size="26"></letou-o><p></p>'),p=d.querySelector('p');
+  const r='Voici ta boutique : une page d’accueil, tes pagnes par collection, et le paiement Mobile Money avec Tchin. Tu veux changer les couleurs ?';
+  for(let i=0;i<=r.length;i+=2){p.textContent=r.slice(0,i);ms.scrollTop=ms.scrollHeight;await wait(28);}
+  set('succes');await wait(2600);set('repos');}
+async function voix(){
+  ms.innerHTML='';set('ecoute');tx.textContent='letou t’écoute…';await wait(3000);
+  add('me','🎙 « Combien coûte la formule Pro ? »');set('reflexion');tx.textContent='Écris à letou';await wait(2000);
+  set('parle');add('lt','<letou-o etat="repos" size="26"></letou-o><p>🔊 La formule Pro coûte 6 500 F par mois, avec trois sites et la boutique.</p>');await wait(4200);set('repos');}
+document.getElementById('mic').onclick=voix;texte();
+</script></body></html>

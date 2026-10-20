@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:3.0
+KIND:org
+FN:Wintg
+ORG:Wintg
+EMAIL;TYPE=WORK:contact@wintg.group
+TEL;TYPE=WORK,VOICE:+22873384990
+URL:https://wintg.group
+ADR;TYPE=WORK:;;;Lomé;;;Togo
+X-SOCIALPROFILE;TYPE=x:https://x.com/wintg_officiel
+X-SOCIALPROFILE;TYPE=linkedin:https://www.linkedin.com/company/wintgofficiel
+NOTE:Wintg crée ses propres solutions technologiques\, pour l’évolution africaine.
+END:VCARD

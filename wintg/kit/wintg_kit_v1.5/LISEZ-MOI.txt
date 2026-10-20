@@ -1,0 +1,123 @@
+Wintg — kit de la marque, version 1.5
+=====================================
+
+Tout part de la charte graphique : charte/Wintg_charte_graphique_v1.5.pdf (48 pages).
+
+Les couleurs
+  Orange Wintg   #E67A1E   le logo, les aplats, les boutons
+  Blanc Wintg    #FFF8EF   le fond de la marque : un blanc chaud, avec une pointe de beige
+  Cacao          #3A1C0A   tous les textes
+
+Le logo porte toujours son slogan : « L'évolution africaine entre nos mains. »
+Deux versions, orange et blanche : on prend celle qui se détache le mieux du fond.
+  Le logo orange va sur les fonds clairs et sur les fonds très sombres.
+  Le logo blanc va sur l'orange et sur toute couleur soutenue ou sombre.
+  Sur une image, le logo se pose directement, dans une zone calme. Pas besoin de cartouche,
+  sauf si l'image est trop chargée.
+Sous 45 mm de large (250 px), le slogan ne se lit plus : on utilise le symbole.
+
+Deux sortes de fichiers
+  À diffuser      dans chaque dossier : SVG, PNG, JPG, PDF. Tout le texte y est en tracés : rien à installer.
+  À retoucher     dans illustrator/ : un fichier .ai par élément, à ouvrir dans Adobe Illustrator.
+
+charte/        la charte graphique, en PDF
+logo/          SVG (vectoriel) et PNG à fond transparent
+  wintg_logo_orange / _blanc        le logo
+  wintg_symbole_orange / _blanc     le W et son étincelle, pour les petits espaces
+  apercus/                          trois images pour voir le rendu sur blanc, sur orange et sur sombre
+favicon/
+  blanc/    W blanc sur carré orange   (conseillé pour les sites)
+  orange/   W orange sur carré Blanc Wintg
+            favicon.ico (16, 32, 48 px) · favicon.svg · favicon-16/-32/-48.png
+            apple-touch-icon.png (180 px) · icon-192.png · icon-512.png
+  À coller dans le <head> du site :
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+signature/     la mention « Propulsé par », suivie du logo (SVG et PNG transparent)
+  wintg_propulse_par_...               pour un pied de page : le lettrage seul, sans le slogan (il serait illisible)
+  wintg_propulse_par_logo_entier_...   en grand, dès que le logo fait 250 px de large : le logo entier, avec son slogan
+  _clair        texte Taupe, logo orange     sur fond clair
+  _sombre       texte Argile, logo orange    sur fond sombre
+  _sur_orange   texte Cacao, logo blanc      sur fond orange
+  _blanc        tout en Blanc Wintg          sur une couleur soutenue ou une image sombre
+  Hauteur minimale : 24 px. Lien : https://wintg.group
+reseaux/       pour X et LinkedIn (PNG à la bonne taille, SVG)
+  wintg_photo_de_profil               800 x 800, le symbole blanc sur orange
+  wintg_x_banniere_sombre / _claire   1500 x 500
+  wintg_linkedin_couverture_...       1128 x 191
+  Le slogan en très grand : « africaine » surligné, « entre nos mains. » dans un cadre de sélection,
+  des curseurs à prénoms autour, le motif en fond. Le bas à gauche reste vide pour la photo de profil.
+  Les réseaux changent leurs formats : vérifier les tailles au moment de la mise en ligne.
+apercu_de_lien/   l'image qui s'affiche quand on partage un lien du site (Open Graph)
+  Fond sombre, logo blanc ; l'orange est réservé au mot surligné.
+  wintg_apercu_1200x630    le format général : Facebook, LinkedIn, WhatsApp, Telegram, Slack, Discord
+  wintg_apercu_1200x600    X (Twitter), grande carte
+  wintg_apercu_1200x1200   carré : vignettes de certaines messageries, publications
+  .jpg   à mettre en ligne (léger : moins de 300 Ko) · .png   la même image, sans perte · .svg   vectoriel
+  balises.html   les lignes à coller dans le <head> du site ; les adresses des images sont à adapter
+  Après la mise en ligne, tester un lien dans une conversation : les réseaux gardent l'ancienne image en mémoire quelque temps.
+email/         la signature d'e-mail et l'e-mail type (voir email/LISEZ-MOI.txt)
+  image/     la signature en PNG · texte/   la même en HTML, avec des liens cliquables
+  gabarit/   l'e-mail type, avec le cadre de motif : le fichier HTML, ses trois images, un aperçu
+documents/     le cadre de motif sur une page A4
+  wintg_papier_a4              le papier à en-tête, vide : .pdf (vectoriel), .png (300 points par pouce), .svg
+                               à poser en fond de page dans Word, Google Docs, Canva ou tout autre outil
+  wintg_document_gabarit.html  pour produire des PDF : le cadre se répète sur chaque page, le numéro de page s'écrit tout seul
+                               ouvrir dans Chrome, puis Imprimer > Enregistrer au format PDF, en cochant « Graphiques d'arrière-plan »
+  wintg_document_exemple.pdf   ce que donne le gabarit : une proposition de deux pages
+  Le cadre est à 9 mm du bord : il s'imprime sur n'importe quelle imprimante, sans rien couper.
+  Marges du texte : 40 mm en haut, 30 mm à gauche et à droite, 34 mm en bas.
+cachet/        les deux cachets, en noir pur, à la taille réelle : à remettre tels quels au fabricant de tampons
+  wintg_cachet_sceau       rond, 40 mm de diamètre : le symbole, « Wintg · Lomé – Togo », la devise
+  wintg_cachet_cartouche   rectangle, 60 x 30 mm : le logo, la ville, le courriel, le téléphone, la devise
+  .pdf et .eps   vectoriels, tout en tracés · .svg   cotes en millimètres · .png   1200 points par pouce, noir sur blanc
+  Le fichier est toujours noir : la couleur de l'encre se choisit avec le tampon (noir conseillé).
+  Chaque fichier garde 1 mm de marge autour du dessin. Ne pas réduire : la devise ne se lirait plus.
+elements/      l'étincelle et le motif
+  wintg_etincelle_orange / _blanc
+  wintg_motif_clair / _orange / _sombre   ton sur ton : pour les fonds
+  wintg_motif_vif                         orange et blanc : pour les rubans et les bordures, jamais derrière un texte
+    _carreau   un carreau de 1200 px qui se répète sans raccord (SVG et PNG) ; en CSS : background: url(...) 0 0 / 600px
+    _fond      un fond prêt à l'emploi, 2560 x 1440 (PNG)
+web/           wintg-variables.css : couleurs, polices et formes, thème clair et thème sombre
+police/        Slabo 27px et Slabo 13px (licence libre SIL OFL 1.1)
+animation/     le logo animé, 6,4 s, avec le son (vidéo : pas de fichier Illustrator)
+  wintg_logo_animation_16x9.mp4   1920 x 1080
+  wintg_logo_animation_9x16.mp4   1080 x 1920
+
+illustrator/   tout le kit, à retoucher dans Adobe Illustrator
+  Avant tout : installer Slabo 27px et Slabo 13px (dossier police/). Sans elles, Illustrator remplace la police.
+  logo/             logo et symbole : .ai, .eps, .pdf
+  favicon/          les deux favicons
+  elements/         l'étincelle, les trois carreaux du motif
+  signature/        « Propulsé par »
+  reseaux/          les bannières, la photo de profil
+  apercu_de_lien/   les trois formats
+  cachet/           le sceau et le cartouche
+  email/            le gabarit de la signature d'e-mail ; gabarit/ : la maquette de l'e-mail type
+  documents/        le papier à en-tête A4
+  charte/           la charte : Fichier > Ouvrir, puis choisir la page ou toutes les pages
+  .ai    un PDF vectoriel qu'Illustrator ouvre directement (ce n'est pas un fichier enregistré depuis Illustrator).
+         Les formes sont des tracés modifiables ; 1 pixel du dessin = 1 point dans Illustrator.
+  .svg   présent à côté du .ai quand l'élément porte du texte : le texte y reste du texte, d'un seul tenant.
+         Pour retaper un mot (un prénom, un titre, une ville), ouvrir le .svg ; pour le reste, le .ai.
+  Le logo lui-même n'est jamais du texte : il est dessiné, on ne le retape pas.
+  Une fois la retouche faite, exporter en PNG ou en JPG à la taille indiquée dans le nom du fichier.
+
+À savoir
+  Chaque fichier du logo contient déjà sa zone de protection (deux épaisseurs de trait).
+  Le blanc des fichiers est le Blanc Wintg (#FFF8EF), pas un blanc pur.
+  Couleurs en RVB. Valeurs CMJN dans la charte (partie 03), à valider sur une épreuve.
+
+Ce qui change
+  Version 1.5   Identifiant LinkedIn corrigé : wintgofficiel (charte, signature d'e-mail). Sur X, il reste @wintg_officiel.
+  Version 1.4   Le cadre de motif : papier à en-tête et gabarit de PDF (documents/), e-mail type (email/gabarit/).
+                Quatrième version du motif, vive, pour les rubans (elements/). Aperçu de lien : logo blanc.
+  Version 1.3   Image d'aperçu de lien (apercu_de_lien/). Signature d'e-mail (email/). Nouveaux curseurs sur les bannières.
+                illustrator/ contient désormais tout le kit, avec le texte vivant.
+  Version 1.2   Les deux cachets (cachet/). Nouvelles bannières pour X et LinkedIn, avec le motif.
+  Version 1.1   Le logo blanc n'est plus réservé à l'orange ; le logo peut se poser sur une image sans cartouche.
+                « Propulsé par » est suivi du logo (signature/) ; le motif remplace la frise.
+
+Référent de la marque : TCHONA Ayéssan Samuel — samueltchona@wintg.group

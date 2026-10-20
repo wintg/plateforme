@@ -1,0 +1,134 @@
+letou — kit de la marque, version 2.0 (octobre 2026)
+==================================================
+
+letou est l'intelligence artificielle de Wintg : il crée un site professionnel en moins d'une heure,
+et il est l'assistant de toutes les plateformes Wintg (Tchin, meet.wintg, le service client).
+Tout part de la charte graphique : charte/letou_charte_graphique_v2.0.pdf (53 pages).
+Comme Tchin, letou porte le fond africain de Wintg : le même motif (la bille à la place de l'étincelle),
+le même cadre pour les documents et les e-mails.
+
+L'essentiel
+  Le nom s'écrit letou, toujours en minuscules, sans accent.
+  Couleurs : Orange letou #E67A1E · Cacao #3A1C0A · Sable #F2E8D9 · Crème #FFF4E3 · Nuit #171310
+  Pas de texte orange sur fond clair (prendre Terre cuite #A84A08) ; sur l'orange, le texte est Cacao.
+  Titres, labels et code en JetBrains Mono ; texte courant en Figtree (dossier polices/).
+  Autour du logo : un vide d'au moins la moitié du « o ». Jamais sous 25 mm ou 80 px de large : en dessous, le symbole seul.
+
+Deux sortes de fichiers
+  À diffuser     dans chaque dossier : SVG, PNG, JPG, PDF. Le texte y est en tracés : rien à installer.
+  À retoucher    dans illustrator/ : un fichier .ai par élément, à ouvrir dans Adobe Illustrator (et .pdf, .eps pour les logos).
+
+charte/          la charte graphique v2.0, en PDF
+
+logo/            le logo, SVG (vectoriel, à prendre en premier) et PNG transparent
+  letou_logo_clair / _sombre                       logo principal (fond clair / fond sombre)
+  letou_logo_clair_sans_curseur / _sombre_...      à côté d'un autre logo (Wintg, Tchin, un partenaire)
+  letou_symbole / letou_symbole_curseur            le « o » seul, avec ou sans curseur
+  letou_icone_sombre / _claire                     icône carrée (1024 px)
+  letou_logo_mono_cacao / _creme / _noir / _blanc  une couleur
+  letou_logo_aplat_clair / _sombre                 deux couleurs sans dégradé (sérigraphie, broderie)
+  apercus/                                         le logo sur Sable, sur Nuit, sur blanc
+
+logo_combine/    letou avec Wintg (jamais d'autre montage)
+  letou_wintg_...                 « letou | Wintg » : en-tête des documents, contrats, factures, pied des e-mails
+  letou_une_solution_wintg_...    « letou, une solution Wintg » : écran de démarrage, fin de vidéo, couverture de dossier
+  _clair (fond clair) · _sombre (fond Nuit) · _sur_orange · _cacao · _noir (tampon, gravure)
+
+etats/           LE « O » ANIMÉ : les états du produit et les humeurs. Tout se passe dans le cercle.
+  letou-o.js      le composant web (aucune dépendance) : la solution à prendre pour le site et l'application web
+                    <script src="letou-o.js"></script>
+                    <letou-o etat="repos" size="40"></letou-o>
+                    document.querySelector('letou-o').etat = 'reflexion';
+                    document.querySelector('letou-o').niveau = 0.6;   // volume de la voix, 0 à 1 (pour « parle » et « ecoute »)
+  demo.html       ouvrir dans un navigateur : tous les états, en grand, avec le réglage de la voix
+  webp/           animations transparentes (320 px) : sites, applications mobiles
+  gif/            animations sur fond blanc (160 px) : e-mails et outils qui ne lisent pas le WebP
+  png/            une image fixe de chaque état (512 px, transparent)
+  apercus/        les planches animées des états et des humeurs, claires et sombres (MP4 et PNG)
+  Les 14 états
+    repos         disponible, l'état par défaut
+    salut         accueil, message de bienvenue
+    ecoute        l'utilisateur parle (micro ouvert) : les yeux s'allongent avec sa voix
+    reflexion     letou réfléchit : ses yeux se chargent comme deux barres de progression
+    recherche     letou cherche (web, document) : le regard balaie
+    ecrit         letou rédige : une ligne s'écrit dans le cercle, les yeux suivent le curseur
+    parle         letou répond à voix haute : une bouche apparaît et suit sa voix
+    code          letou écrit du code (sites, intégrations)
+    chargement    connexion, envoi, page qui se construit
+    succes        c'est fait : site publié, paiement reçu
+    erreur        quelque chose a échoué
+    incompris     letou n'a pas compris, il demande de reformuler
+    attente       letou attend un message, il regarde la zone de saisie
+    hors-ligne    letou n'est pas disponible (gris, yeux fermés)
+  Les 12 humeurs (conversations seulement) : content, sourire, clin-doeil, surpris, triste, amoureux,
+    argent, cool, colere, gene, mdr, motus.
+  Les règles : rien ne sort du cercle (ni main, ni bulle, ni étoile) ; le cercle ne bouge pas et ne grossit pas ;
+    on passe d'un état à l'autre par un clignement (le composant le fait seul) ; le logo garde toujours ses deux yeux.
+
+favicon/         favicon.ico (16, 32, 48 px) · favicon.svg · apple-touch-icon.png · icon-192/-512 · icon-maskable-512
+                 site.webmanifest · a_coller_dans_le_head.html (les lignes à coller dans le <head> du site)
+
+app/             l'application
+  ios/                      l'icône iOS 1024 px, carrée et sans transparence (iOS arrondit lui-même) ; version claire en option
+  android/                  l'icône du Play Store (512 px)
+  android/adaptative/       avant-plan, arrière-plan (Nuit), monochrome : 108 dp = 432 px
+  android/notification/     ic_stat_letou : la bille blanche, yeux évidés, de mdpi à xxxhdpi
+  demarrage/                l'icône de démarrage Android 12 (fond à régler sur Nuit #171310) et les écrans iOS et Android
+  play_store/               la bannière 1024 x 500
+
+reseaux/         couvertures, profil, publications, sur le motif africain ton sur ton
+                 (PNG, JPG à mettre en ligne, SVG ; _texte_modifiable.svg pour changer un texte)
+  letou_facebook_couverture_sombre / _clair     1640 x 624 : le texte reste dans la zone centrale
+  letou_whatsapp_couverture_sombre / _clair     1920 x 1080 (WhatsApp Business)
+  letou_photo_de_profil_sombre / _clair         1080 x 1080 : la bille seule, centrée (les réseaux découpent un rond)
+  letou_publication_carree_sombre / _clair      1080 x 1080
+  letou_statut_sombre / _clair                  1080 x 1920 (statuts, Reels, TikTok)
+  Les réseaux changent leurs formats : vérifier les tailles au moment de la mise en ligne.
+
+apercu_de_lien/  l'image affichée quand on partage un lien du site letou (Open Graph)
+  1200x630 (WhatsApp, Facebook, Telegram, LinkedIn) · 1200x600 (X) · 1200x1200 (carré), en sombre et en clair
+  balises.html : les lignes à coller dans le <head> ; remplacer ADRESSE_DU_SITE par l'adresse réelle du site letou.
+
+email/           les e-mails automatiques
+  letou_email_code.html            le code de vérification
+  letou_email_site_en_ligne.html   le site du client est publié
+  Le cadre africain de Wintg, « letou | Wintg » en haut à gauche, la bille et wintg.group en bas à droite.
+  images/                          le logo, le motif, la bille et les deux animations du « o » (GIF) : à mettre en ligne,
+                                   puis remplacer {{URL_IMAGES}} par leur adresse
+  apercus/                         ce que voit le client, sur ordinateur et sur téléphone
+  Valeurs remplies par le serveur : {{URL_IMAGES}} {{PRENOM}} {{CODE}} {{NOM_DU_SITE}} {{ADRESSE_DU_SITE}} {{LIEN_DU_SITE}}
+
+documents/       le cadre africain de Wintg, « letou | Wintg » en haut à gauche, les coordonnées en pied
+  letou_papier_a4              le papier à en-tête vide : .pdf (vectoriel), .png (300 points par pouce), .svg
+                               à poser en fond de page dans Word, Google Docs, Canva
+  letou_document_gabarit.html  pour produire des PDF : ouvrir dans Chrome, Imprimer > Enregistrer au format PDF,
+                               cocher « Graphiques d'arrière-plan »
+  letou_document_exemple.pdf   ce que donne le gabarit (une proposition de site)
+
+elements/        le motif africain de Wintg, la bille à la place de l'étincelle :
+                   letou_motif_vif      orange et crème : rubans et bordures, jamais derrière un texte
+                   letou_motif_sombre   ton sur ton, sur Nuit · letou_motif_sable : sur Sable · letou_motif_orange : sur l'orange
+                   _carreau : 1200 px, se répète sans raccord (en CSS : background: url(...) 0 0 / 600px) · _fond : 2560 x 1440
+                 la bille seule (1024 px), le curseur, deux fonds 2560 x 1440 avec la bille (sombre et clair)
+
+web/             letou-variables.css (couleurs clair et sombre, typographie, formes, mouvement, thème de code),
+                 letou-o.js, et exemple_assistant.html : une fenêtre de discussion où le « o » change d'état
+
+signature/       « Propulsé par Wintg », la signature de Wintg reprise telle quelle, pour le pied de page du site
+
+polices/         JetBrains Mono et Figtree, polices variables, licence libre SIL OFL 1.1 (aussi sur Google Fonts)
+
+animation/       l'animation du logo (v3), 1920 x 1080, 60 images/s, claire et sombre (vidéo : pas de fichier Illustrator)
+                 Le son est un habillage provisoire : à valider à l'écoute avant diffusion.
+
+illustrator/     tout le kit, à retoucher dans Adobe Illustrator
+  logo/ · logo_combine/ · favicon/ · app/ · elements/ (dont le motif) · reseaux/ · apercu_de_lien/ · documents/ · email/ · signature/ · charte/
+  .ai    un PDF vectoriel qu'Illustrator ouvre directement ; les formes sont des tracés modifiables, la bille garde son dégradé
+  .eps   pour les imprimeurs et les anciens logiciels (logos, logos combinés, icônes, bille)
+  Les textes y sont vectorisés. Pour retaper un texte de réseau social, prendre le _texte_modifiable.svg
+  (installer d'abord JetBrains Mono et Figtree, dossier polices/).
+  Le « o » animé n'a pas de fichier Illustrator : c'est une animation (images fixes dans etats/png/).
+
+Le kit est livré dans l'archive Wintg_kits_de_marque, avec les kits Wintg et tchin.
+
+Contact : contact@wintg.group · +228 73 38 49 90 · Lomé – Togo

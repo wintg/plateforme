@@ -1,0 +1,236 @@
+[
+ {
+  "name": "repos",
+  "groupe": "etat",
+  "label": "Repos",
+  "role": "letou est là, disponible. L’état par défaut.",
+  "loop": 5,
+  "still": 0.6,
+  "voix": false
+ },
+ {
+  "name": "salut",
+  "groupe": "etat",
+  "label": "Salut",
+  "role": "Accueil : la première ouverture, un nouveau message de bienvenue.",
+  "loop": 3,
+  "still": 1,
+  "voix": false
+ },
+ {
+  "name": "ecoute",
+  "groupe": "etat",
+  "label": "Écoute",
+  "role": "L’utilisateur parle (micro ouvert) : les yeux s’allongent avec sa voix.",
+  "loop": 3.2,
+  "still": 0.9,
+  "voix": true
+ },
+ {
+  "name": "reflexion",
+  "groupe": "etat",
+  "label": "Réflexion",
+  "role": "letou réfléchit : ses yeux se chargent, comme deux barres de progression.",
+  "loop": 2.4,
+  "still": 0.75,
+  "voix": false
+ },
+ {
+  "name": "recherche",
+  "groupe": "etat",
+  "label": "Recherche",
+  "role": "letou cherche (sur le web, dans un document) : le regard balaie.",
+  "loop": 2.4,
+  "still": 0.3,
+  "voix": false
+ },
+ {
+  "name": "ecrit",
+  "groupe": "etat",
+  "label": "Écrit",
+  "role": "letou rédige sa réponse : une ligne s’écrit, les yeux suivent le curseur.",
+  "loop": 3.4,
+  "still": 1.7,
+  "voix": false
+ },
+ {
+  "name": "parle",
+  "groupe": "etat",
+  "label": "Parle",
+  "role": "letou répond à voix haute : une bouche apparaît et suit sa voix.",
+  "loop": 2.8,
+  "still": 0.52,
+  "voix": true
+ },
+ {
+  "name": "code",
+  "groupe": "etat",
+  "label": "Code",
+  "role": "letou écrit du code (sites, intégrations).",
+  "loop": 3,
+  "still": 0.4,
+  "voix": false
+ },
+ {
+  "name": "chargement",
+  "groupe": "etat",
+  "label": "Chargement",
+  "role": "Connexion, envoi, page qui se construit : une attente courte.",
+  "loop": 1.5,
+  "still": 0.25,
+  "voix": false
+ },
+ {
+  "name": "succes",
+  "groupe": "etat",
+  "label": "Succès",
+  "role": "C’est fait : site publié, paiement reçu, tâche terminée.",
+  "loop": 2.8,
+  "still": 1.1,
+  "voix": false
+ },
+ {
+  "name": "erreur",
+  "groupe": "etat",
+  "label": "Erreur",
+  "role": "Quelque chose a échoué : letou le montre, sans dramatiser.",
+  "loop": 2.8,
+  "still": 1.2,
+  "voix": false
+ },
+ {
+  "name": "incompris",
+  "groupe": "etat",
+  "label": "Incompris",
+  "role": "letou n’a pas compris : il demande de reformuler.",
+  "loop": 3,
+  "still": 1.2,
+  "voix": false
+ },
+ {
+  "name": "attente",
+  "groupe": "etat",
+  "label": "Attente",
+  "role": "letou attend un message : il regarde vers la zone de saisie.",
+  "loop": 4,
+  "still": 0.8,
+  "voix": false
+ },
+ {
+  "name": "hors-ligne",
+  "groupe": "etat",
+  "label": "Hors ligne",
+  "role": "letou n’est pas disponible.",
+  "loop": 4,
+  "still": 1,
+  "voix": false
+ },
+ {
+  "name": "content",
+  "groupe": "humeur",
+  "label": "Content",
+  "role": "",
+  "loop": 2.4,
+  "still": 0.6,
+  "voix": false
+ },
+ {
+  "name": "sourire",
+  "groupe": "humeur",
+  "label": "Sourire",
+  "role": "",
+  "loop": 3,
+  "still": 0.5,
+  "voix": false
+ },
+ {
+  "name": "clin-doeil",
+  "groupe": "humeur",
+  "label": "Clin d’œil",
+  "role": "",
+  "loop": 2.6,
+  "still": 0.85,
+  "voix": false
+ },
+ {
+  "name": "surpris",
+  "groupe": "humeur",
+  "label": "Surpris",
+  "role": "",
+  "loop": 2.6,
+  "still": 0.8,
+  "voix": false
+ },
+ {
+  "name": "triste",
+  "groupe": "humeur",
+  "label": "Triste",
+  "role": "",
+  "loop": 3.4,
+  "still": 1,
+  "voix": false
+ },
+ {
+  "name": "amoureux",
+  "groupe": "humeur",
+  "label": "Amoureux",
+  "role": "",
+  "loop": 2.8,
+  "still": 0.2,
+  "voix": false
+ },
+ {
+  "name": "argent",
+  "groupe": "humeur",
+  "label": "Argent",
+  "role": "",
+  "loop": 2.8,
+  "still": 0.9,
+  "voix": false
+ },
+ {
+  "name": "cool",
+  "groupe": "humeur",
+  "label": "Cool",
+  "role": "",
+  "loop": 3,
+  "still": 1.2,
+  "voix": false
+ },
+ {
+  "name": "colere",
+  "groupe": "humeur",
+  "label": "Colère",
+  "role": "",
+  "loop": 2.8,
+  "still": 1.2,
+  "voix": false
+ },
+ {
+  "name": "gene",
+  "groupe": "humeur",
+  "label": "Gêné",
+  "role": "",
+  "loop": 3,
+  "still": 0.75,
+  "voix": false
+ },
+ {
+  "name": "mdr",
+  "groupe": "humeur",
+  "label": "Mort de rire",
+  "role": "",
+  "loop": 2.4,
+  "still": 0.5,
+  "voix": false
+ },
+ {
+  "name": "motus",
+  "groupe": "humeur",
+  "label": "Motus",
+  "role": "",
+  "loop": 3,
+  "still": 1.3,
+  "voix": false
+ }
+]

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Modèles d'en-tête</title>
+<link rel="stylesheet" href="/static/css/polices.css">
+<link rel="stylesheet" href="/static/css/site.css">
+<style>
+  body { gap: 0; padding: 0; }
+  .modele { padding: 18px 18px 0; background: var(--blanc); }
+  .titre-modele { font: 400 13px/1 var(--petit); letter-spacing: .14em; text-transform: uppercase; color: var(--orange-profond); margin: 0 0 14px 6px; }
+  .bout-heros { height: 230px; border-radius: 0 0 var(--rayon) var(--rayon); }
+  .nav-l { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .nav-l a { display: block; padding: 10px 16px; text-decoration: none; font-size: 17px; border-radius: 999px; }
+  .ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
+  .ico svg { width: 17px; height: 17px; fill: currentColor; }
+  .sep { height: 36px; }
+
+  /* A - dans le bandeau sombre */
+  .a { background: var(--nuit); border-radius: var(--rayon); padding: 22px clamp(24px, 4vw, 72px) 0; position: relative; overflow: hidden; }
+  .a::before { content: ""; position: absolute; inset: 0; background: url("/static/img/motif-trait-blanc.svg") 0 0 / 560px; opacity: .03; }
+  .a .barre { position: relative; display: flex; align-items: center; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--bordure-sombre); }
+  .a img { width: 148px; }
+  .a .nav-l { margin: 0 auto; }
+  .a .nav-l a { color: var(--argile); }
+  .a .nav-l a.actif { color: var(--blanc); background: var(--surface); }
+  .a .heros-txt { position: relative; padding: 56px 0 60px; color: var(--blanc); font-size: 72px; line-height: 1.05; }
+
+  /* B - îlots flottants */
+  .b .barre { display: flex; align-items: center; gap: 12px; }
+  .b .ilot { display: flex; align-items: center; height: 64px; padding: 0 22px; background: var(--blanc-pur); border: 1px solid var(--filet); border-radius: 20px; }
+  .b .ilot img { width: 136px; }
+  .b .ilot--nav { margin: 0 auto; padding: 0 8px; border-radius: 999px; }
+  .b .nav-l a { color: var(--cacao); }
+  .b .nav-l a.actif { background: var(--cacao); color: var(--blanc); }
+  .b .bout-heros { background: var(--nuit); border-radius: var(--rayon); margin-top: 12px; height: 200px; }
+
+  /* C - deux étages, classique */
+  .c .haut { display: flex; align-items: center; gap: 24px; padding: 10px 24px; font: 400 13px/1 var(--petit); color: var(--taupe); }
+  .c .haut .droite { margin-left: auto; display: flex; gap: 6px; color: var(--cacao); }
+  .c .haut .ico { width: 30px; height: 30px; }
+  .c .haut .ico svg { width: 14px; height: 14px; }
+  .c .barre { display: flex; align-items: center; gap: 24px; padding: 14px 14px 14px 28px; background: var(--blanc-pur); border: 1px solid var(--filet); border-radius: 22px; }
+  .c img { width: 148px; }
+  .c .nav-l { margin-left: auto; }
+  .c .nav-l a { color: var(--cacao); position: relative; }
+  .c .nav-l a.actif { color: var(--orange-profond); }
+  .c .nav-l a.actif::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 4px; height: 2px; background: var(--orange); }
+  .c .bout-heros { background: var(--nuit); border-radius: var(--rayon); margin-top: 12px; height: 200px; }
+
+  /* D - logo au centre */
+  .d .barre { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 14px 14px 18px; background: var(--blanc-pur); border: 1px solid var(--filet); border-radius: 22px; }
+  .d .gauche { display: flex; }
+  .d .droite { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+  .d img { width: 150px; }
+  .d .nav-l a { color: var(--cacao); }
+  .d .nav-l a.actif { background: var(--orange-pale); color: var(--orange-profond); }
+  .d .bout-heros { background: var(--nuit); border-radius: var(--rayon); margin-top: 12px; height: 200px; }
+</style>
+</head>
+<body>
+<!-- A -->
+<section class="modele" id="a">
+  <p class="titre-modele">Modèle A · dans le bandeau sombre</p>
+  <div class="a">
+    <div class="barre">
+      <img src="/static/img/wintg_logo_blanc_serre.svg" alt="">
+      <ul class="nav-l"><li><a class="actif" href="#">Qui sommes-nous</a></li><li><a href="#">Nos valeurs</a></li><li><a href="#">L’équipe</a></li><li><a href="#">Partenaires</a></li></ul>
+      <a class="bouton bouton--principal" href="#">Nous écrire →</a>
+    </div>
+    <div class="heros-txt">L’évolution <span class="surligne" style="color:var(--cacao)">africaine</span>…</div>
+  </div>
+  <div class="sep"></div>
+</section>
+<!-- B -->
+<section class="modele" id="b">
+  <p class="titre-modele">Modèle B · trois îlots flottants</p>
+  <div class="b">
+    <div class="barre">
+      <div class="ilot"><img src="/static/img/wintg_logo_orange_serre.svg" alt=""></div>
+      <div class="ilot ilot--nav"><ul class="nav-l"><li><a class="actif" href="#">Qui sommes-nous</a></li><li><a href="#">Nos valeurs</a></li><li><a href="#">L’équipe</a></li><li><a href="#">Partenaires</a></li></ul></div>
+      <a class="bouton bouton--principal" style="min-height:64px;border-radius:20px" href="#">Nous écrire →</a>
+    </div>
+    <div class="bout-heros"></div>
+  </div>
+  <div class="sep"></div>
+</section>
+<!-- C -->
+<section class="modele" id="c">
+  <p class="titre-modele">Modèle C · classique, deux étages</p>
+  <div class="c">
+    <div class="haut"><span>Lomé, Togo</span><span>contact@wintg.group</span><span>WhatsApp : +228 71 23 07 58</span>
+      <span class="droite"><span class="ico"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span><span class="ico"><svg viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></span></span>
+    </div>
+    <div class="barre">
+      <img src="/static/img/wintg_logo_orange_serre.svg" alt="">
+      <ul class="nav-l"><li><a class="actif" href="#">Qui sommes-nous</a></li><li><a href="#">Nos valeurs</a></li><li><a href="#">L’équipe</a></li><li><a href="#">Partenaires</a></li></ul>
+      <a class="bouton bouton--cacao" href="#">Nous écrire →</a>
+    </div>
+    <div class="bout-heros"></div>
+  </div>
+  <div class="sep"></div>
+</section>
+<!-- D -->
+<section class="modele" id="d">
+  <p class="titre-modele">Modèle D · logo au centre</p>
+  <div class="d">
+    <div class="barre">
+      <div class="gauche"><ul class="nav-l"><li><a class="actif" href="#">Qui sommes-nous</a></li><li><a href="#">Nos valeurs</a></li></ul></div>
+      <img src="/static/img/wintg_logo_orange_serre.svg" alt="">
+      <div class="droite"><ul class="nav-l"><li><a href="#">L’équipe</a></li><li><a href="#">Partenaires</a></li></ul><a class="bouton bouton--principal" href="#">Nous écrire →</a></div>
+    </div>
+    <div class="bout-heros"></div>
+  </div>
+  <div class="sep"></div>
+</section>
+</body>
+</html>

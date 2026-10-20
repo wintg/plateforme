@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Proposition — site professionnel avec letou</title>
+<!--
+  letou — gabarit de document A4. On l'ouvre dans Chrome, puis Imprimer > Enregistrer au format PDF
+  (cocher « Graphiques d'arrière-plan », marges « Par défaut »).
+  Le cadre africain de Wintg, l'en-tête « letou | Wintg » et la ligne de coordonnées viennent de letou_papier_a4.png, posé en fond de chaque page.
+  Le numéro de page s'écrit tout seul. On ne change que ce qui est entre <main> et </main>.
+-->
+<style>
+@font-face { font-family: "JetBrains Mono"; src: url("../polices/JetBrainsMono[wght].ttf"); font-weight: 100 800; }
+@font-face { font-family: "Figtree"; src: url("../polices/Figtree[wght].ttf"); font-weight: 300 900; }
+@page {
+  size: A4;
+  margin: 40mm 30mm 34mm 30mm;                      /* le texte reste à l’intérieur du cadre */
+  background: url("letou_papier_a4.png") no-repeat -30mm -40mm / 210mm 297mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 500 8pt/1 "JetBrains Mono", monospace; color: #6E5846; vertical-align: top; padding-top: 6.5mm; }
+}
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 10.8pt/1.5 Figtree, Arial, sans-serif; color: #3A1C0A; }
+h1 { font: 800 21pt/1.12 "JetBrains Mono", monospace; letter-spacing: -.02em; margin: 6mm 0 0; }
+h1::after { content: ""; display: inline-block; width: .47em; height: .128em; border-radius: 1em; background: #E67A1E; margin-left: .09em; }
+h2 { font: 800 12.5pt/1.2 "JetBrains Mono", monospace; letter-spacing: -.01em; margin: 7mm 0 0; break-after: avoid; }
+p { margin: 2.6mm 0 0; }
+.petit { font: 500 8pt/1.5 "JetBrains Mono", monospace; color: #6E5846; letter-spacing: .02em; }
+.adresse { display: flex; justify-content: space-between; gap: 10mm; }
+.adresse div:last-child { text-align: right; }
+table { width: 100%; border-collapse: collapse; margin-top: 4mm; break-inside: avoid; }
+th { font: 700 7.4pt/1.2 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #6E5846; text-align: left; padding: 0 0 2mm; border-bottom: .3mm solid #3A1C0A; }
+td { padding: 2.4mm 0; border-bottom: .2mm solid #E9DCC8; vertical-align: top; }
+td + td, th + th { padding-left: 4mm; }
+td:last-child, th:last-child { text-align: right; white-space: nowrap; }
+tr.total td { border-bottom: .4mm solid #3A1C0A; font-weight: 700; }
+ul { margin: 2.6mm 0 0; padding-left: 5mm; } li { margin-top: 1.4mm; } li::marker { color: #E67A1E; }
+.encadre { background: #FFF4E3; border-radius: 3mm; padding: 4mm 5mm; margin-top: 5mm; break-inside: avoid; }
+</style>
+</head>
+<body>
+<main>
+<div class="adresse">
+  <div class="petit">Proposition n° L-2026-014<br>Lomé, le 12 octobre 2026</div>
+  <div>Pagnes d’Ama<br>À l’attention de Mme Ama K.<br>Lomé – Togo</div>
+</div>
+<h1>Ton site professionnel, en moins d’une heure</h1>
+<p>Bonjour Ama, voici ce que letou prépare pour Pagnes d’Ama : une boutique en ligne claire, à ton nom, où tes clientes choisissent leurs pagnes et paient par Mobile Money.</p>
+<h2>Ce que comprend ton site</h2>
+<ul>
+  <li>Une page d’accueil, tes collections, une page contact avec WhatsApp.</li>
+  <li>Le paiement Mobile Money intégré avec Tchin, sans démarche de ton côté.</li>
+  <li>Ton nom de domaine, le certificat de sécurité et l’hébergement.</li>
+  <li>Des modifications quand tu veux : tu écris à letou ce que tu veux changer.</li>
+</ul>
+<h2>La formule</h2>
+<table>
+  <tr><th>Formule</th><th>Détail</th><th>Prix par mois</th></tr>
+  <tr><td>Pro</td><td>3 sites, boutique avec paiement Tchin, 1 000 demandes à letou</td><td>6 500 F</td></tr>
+  <tr><td>Nom de domaine</td><td>Compris dans la formule</td><td>0 F</td></tr>
+  <tr class="total"><td>Total</td><td></td><td>6 500 F</td></tr>
+</table>
+<div class="encadre">Le paiement se fait par Mobile Money, chaque mois, avec ton code PIN. Tu peux arrêter quand tu veux.</div>
+<p>Pour toute question, notre service client répond à toute heure au +228 73 38 49 90, par appel ou sur WhatsApp.</p>
+<p class="petit" style="margin-top:8mm">L’équipe letou · Wintg</p>
+</main>
+</body>
+</html>

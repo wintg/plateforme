@@ -1,0 +1,13 @@
+[{"url":"https://tchin.tech/storage/confiance/RDR8kwg6LvEGJjTwO9DZJpc7Cx2lb2ZeCRdN1oKw.png","nom":""},{"url":"https://tchin.tech/storage/confiance/hKcIfnXUDPTweEbVtaJ8amh9zIK5QZ7KYqLtD77D.png","nom":""},{"url":"https://tchin.tech/storage/confiance/RK5ekRwTCN4Cd0u9xLZntuVG20oS1aLMiQKDzu62.png","nom":""},{"url":"https://tchin.tech/storage/confiance/a7BOyACFkmaunDqFVrGEu5fdyY2J7XuRbyjDdnio.png","nom":""}]
+Field	Type	Null	Key	Default	Extra
+key	varchar(255)	NO	PRI	NULL	
+value	text	YES		NULL	
+created_at	timestamp	YES		NULL	
+updated_at	timestamp	YES		NULL	
+total 240
+drwxr-xr-x  2 admin admin   4096 Sep 23 23:25 .
+drwxrwxr-x 10 admin admin    165 Sep 24 22:05 ..
+-rw-r--r--  1 admin admin  17759 Sep 23 23:25 a7BOyACFkmaunDqFVrGEu5fdyY2J7XuRbyjDdnio.png
+-rw-r--r--  1 admin admin  66502 Sep 12 10:05 hKcIfnXUDPTweEbVtaJ8amh9zIK5QZ7KYqLtD77D.png
+-rw-r--r--  1 admin admin  23123 Sep 12 10:05 RDR8kwg6LvEGJjTwO9DZJpc7Cx2lb2ZeCRdN1oKw.png
+-rw-r--r--  1 admin admin 125899 Sep 12 10:05 RK5ekRwTCN4Cd0u9xLZntuVG20oS1aLMiQKDzu62.png

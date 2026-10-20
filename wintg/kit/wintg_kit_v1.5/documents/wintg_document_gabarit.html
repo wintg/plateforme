@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Proposition d’accompagnement — Wintg</title>
+<!--
+  Wintg — gabarit de document A4. Il sert à produire des PDF&nbsp;: on l'ouvre dans Chrome, puis Imprimer > Enregistrer au format PDF
+  (cocher « Graphiques d'arrière-plan », marges « Par défaut »), ou on le convertit avec Chrome sans interface, Puppeteer ou Playwright.
+  Le cadre, le logo et la ligne de coordonnées viennent de wintg_papier_a4.png, posé en fond de chaque page.
+  Le numéro de page s'écrit tout seul. Chrome 131 ou plus récent&nbsp;; WeasyPrint lit aussi ces règles.
+  On ne change que ce qui est entre <main> et </main>.
+-->
+<style>
+@font-face { font-family: "Slabo 27px"; src: url("../police/Slabo27px-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Slabo 13px"; src: url("../police/Slabo13px-Regular.ttf") format("truetype"); }
+@page {
+  size: A4;
+  margin: 40mm 30mm 34mm 30mm;                      /* le texte reste à l'intérieur du cadre */
+  background: url("wintg_papier_a4.png") no-repeat -30mm -40mm / 210mm 297mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 9.4pt/1 "Slabo 13px", Georgia, serif; color: #6E5846; vertical-align: top; padding-top: 6.5mm; }
+}
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 11.4pt/1.45 "Slabo 27px", Georgia, serif; font-weight: 400; color: #3A1C0A; }
+h1, h2, b, strong, th { font-weight: 400; }
+h1 { font-size: 21pt; line-height: 1.1; letter-spacing: -.01em; margin: 9mm 0 0; }
+h2 { font-size: 14pt; line-height: 1.2; margin: 8mm 0 0; break-after: avoid; }
+p { margin: 3mm 0 0; }
+b, strong { color: #A84A08; }
+small, .petit { font: 9pt/1.5 "Slabo 13px", Georgia, serif; color: #6E5846; }
+.adresse { display: flex; justify-content: space-between; }
+.adresse div:last-child { text-align: right; }
+table { width: 100%; border-collapse: collapse; margin-top: 5mm; break-inside: avoid; }
+th { font: 8pt/1.2 "Slabo 13px", Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: #6E5846; text-align: left; padding: 0 0 2mm; border-bottom: .3mm solid #3A1C0A; }
+td { padding: 2.4mm 0; border-bottom: .2mm solid #EADFD0; vertical-align: top; }
+td:last-child, th:last-child { text-align: right; white-space: nowrap; }
+tr.total td { border-bottom: .3mm solid #3A1C0A; font-size: 12.5pt; }
+ul { margin: 3mm 0 0; padding: 0 0 0 5mm; }
+li { margin-top: 1.6mm; }
+li::marker { color: #E67A1E; }
+.signature { display: flex; align-items: center; gap: 8mm; margin-top: 6mm; break-inside: avoid; }
+.signature img { width: 34mm; height: 34mm; }
+.precharge { position: absolute; width: 0; height: 0; }        /* fait charger le fond avant l'impression */
+</style>
+</head>
+<body>
+<img class="precharge" src="wintg_papier_a4.png" alt="">
+<main>
+
+<div class="adresse petit">
+  <div>Madame A. Agbéko<br>Directrice, Maison Agbéko<br>Lomé</div>
+  <div>Lomé, le 5 octobre 2026<br>Réf. WG-2026-014</div>
+</div>
+
+<h1>Proposition d’accompagnement</h1>
+<p>Madame,</p>
+<p>Vous trouverez ci-dessous notre proposition pour la mise en ligne de votre service. Elle reprend les trois points arrêtés lors de notre échange&nbsp;: <b>le périmètre, le calendrier et le budget</b>.</p>
+<p>Nous restons à votre disposition pour en parler de vive voix, et pour adapter cette proposition à vos priorités.</p>
+
+<h2>Le périmètre</h2>
+<ul>
+  <li>Un site vitrine en français, lisible sur téléphone comme sur ordinateur.</li>
+  <li>Un espace client&nbsp;: création de compte, suivi des demandes, messages.</li>
+  <li>Un tableau de bord pour votre équipe, avec les chiffres essentiels.</li>
+</ul>
+
+<h2>Le calendrier</h2>
+<table>
+  <tr><th>Étape</th><th>Durée</th></tr>
+  <tr><td>Cadrage et maquettes</td><td>2 semaines</td></tr>
+  <tr><td>Développement</td><td>6 semaines</td></tr>
+  <tr><td>Mise en ligne et suivi</td><td>2 semaines</td></tr>
+</table>
+
+<h2>Le budget</h2>
+<table>
+  <tr><th>Poste</th><th>Montant</th></tr>
+  <tr><td>Cadrage, maquettes et identité des écrans</td><td>450 000 F CFA</td></tr>
+  <tr><td>Développement du site et de l’espace client</td><td>1 600 000 F CFA</td></tr>
+  <tr><td>Tableau de bord</td><td>550 000 F CFA</td></tr>
+  <tr><td>Mise en ligne, formation de votre équipe, un mois de suivi</td><td>300 000 F CFA</td></tr>
+  <tr class="total"><td>Total</td><td>2 900 000 F CFA</td></tr>
+</table>
+<p class="petit">Montants donnés à titre d’exemple. Cette proposition est valable trente jours.</p>
+
+<h2>La suite</h2>
+<p>Si cette proposition vous convient, un simple message suffit pour lancer le cadrage. Nous fixons alors ensemble la date de la première réunion de travail.</p>
+<p>Bien cordialement,</p>
+
+<div class="signature">
+  <img src="../cachet/wintg_cachet_sceau.png" alt="Cachet Wintg">
+  <div>TCHONA Ayéssan Samuel<br><span class="petit">CEO et cofondateur, Wintg</span></div>
+</div>
+
+</main>
+</body>
+</html>

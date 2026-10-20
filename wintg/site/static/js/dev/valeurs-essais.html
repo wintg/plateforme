@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nos valeurs - trois illustrations</title>
+<link rel="stylesheet" href="/static/css/polices.css">
+<link rel="stylesheet" href="/static/css/site.css">
+<style>
+  body { padding: 18px; gap: 18px; }
+  .choix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .modele { position: relative; height: 520px; border-radius: 28px; background: var(--nuit); overflow: hidden; }
+  .modele::before { content: ""; position: absolute; inset: 0; background: url("/static/img/motif-trait-blanc.svg") 0 0 / 560px; opacity: .03; }
+  .modele canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .modele h2 { position: absolute; left: 24px; bottom: 20px; z-index: 3; color: var(--blanc); font-size: 26px; }
+  .modele h2 b { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-right: 10px; border-radius: 50%; background: var(--orange); color: var(--cacao); font-weight: 400; }
+  .modele small { display: block; margin-top: 6px; color: var(--argile); font: 400 14px/1.4 var(--petit); }
+  .modele .curseur span { font-size: 13px; padding: 6px 11px 7px; }
+</style>
+<script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+<div class="choix">
+  <section class="modele"><canvas data-a></canvas><h2><b>A</b>Les cinq piliers<small>Nos valeurs portent l’entreprise ; l’ambition, en orange, monte le plus haut.</small></h2></section>
+  <section class="modele"><canvas data-b></canvas><h2><b>B</b>Le cercle des cinq<small>Cinq anneaux enlacés en cercle : aucune valeur ne tient seule.</small></h2></section>
+  <section class="modele"><canvas data-c></canvas><h2><b>C</b>La fleur<small>Cinq pétales autour d’un cœur orange : ce qui fait grandir Wintg.</small></h2></section>
+</div>
+<script type="module">
+import { piliers, cercle, fleur } from '/static/js/dev/valeurs-essais.js';
+piliers(document.querySelector('[data-a]'));
+cercle(document.querySelector('[data-b]'));
+fleur(document.querySelector('[data-c]'));
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Illustrations - Qui sommes-nous</title>
+<link rel="stylesheet" href="/static/css/polices.css">
+<link rel="stylesheet" href="/static/css/site.css">
+<style>
+  body { gap: 0; padding: 18px; }
+  .modele { margin-bottom: 28px; }
+  .titre-modele { font: 400 13px/1 var(--petit); letter-spacing: .14em; text-transform: uppercase; color: var(--orange-profond); margin: 0 0 12px 6px; }
+  .demo { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: center; height: 460px; padding: 0 64px; background: var(--nuit); border-radius: 28px; overflow: hidden; }
+  .demo::before { content: ""; position: absolute; inset: 0; background: url("/static/img/motif-trait-blanc.svg") 0 0 / 560px; opacity: .03; }
+  .demo h1 { position: relative; color: var(--blanc); font-size: 64px; line-height: 1.04; max-width: 12ch; }
+  .demo canvas { position: absolute; top: 0; right: 0; width: 55%; height: 100%; }
+</style>
+</head>
+<body>
+<section class="modele"><p class="titre-modele">Modèle A · une vague de points qui ondule</p>
+  <div class="demo"><h1>Nous construisons la technologie dont l’Afrique a besoin.</h1><canvas id="a"></canvas></div></section>
+<section class="modele"><p class="titre-modele">Modèle B · des orbites autour de Wintg</p>
+  <div class="demo"><h1>Nous construisons la technologie dont l’Afrique a besoin.</h1><canvas id="b"></canvas></div></section>
+<section class="modele"><p class="titre-modele">Modèle C · un réseau qui se relie</p>
+  <div class="demo"><h1>Nous construisons la technologie dont l’Afrique a besoin.</h1><canvas id="c"></canvas></div></section>
+<script>
+const preparer = (id) => {
+  const c = document.getElementById(id), x = c.getContext('2d'), d = Math.min(devicePixelRatio || 1, 2);
+  const w = c.clientWidth, h = c.clientHeight; c.width = w * d; c.height = h * d; x.setTransform(d, 0, 0, d, 0, 0);
+  return { x, w, h };
+};
+
+// A - vague de points en perspective
+function vague(t) {
+  const { x, w, h } = preparer('a');
+  const NX = 64, NZ = 34;
+  for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) {
+    const gx = (ix / (NX - 1) - 0.5) * 2, gz = iz / (NZ - 1);
+    const y = Math.sin(gx * 4 + t * 1.2 + gz * 3) * 0.18 + Math.cos(gz * 6 - t * 0.8 + gx * 2) * 0.12;
+    const p = 1 / (0.6 + gz * 1.6);
+    const sx = w / 2 + gx * w * 0.62 * p, sy = h * 0.42 + (y * 1.2 + 0.25) * h * p;
+    const crete = Math.max(0, y / 0.3);
+    x.globalAlpha = 0.25 + 0.75 * (1 - gz) ;
+    x.fillStyle = crete > 0.55 ? '#E67A1E' : '#B5A08C';
+    const r = 1.6 * p + 0.3;
+    x.fillRect(sx - r / 2, sy - r / 2, r, r);
+  }
+  x.globalAlpha = 1;
+}
+
+// B - orbites autour du symbole, avec des étiquettes
+const symbole = new Image(); symbole.src = '/static/img/wintg_symbole_blanc.svg';
+function orbites(t) {
+  const { x, w, h } = preparer('b');
+  const cx = w / 2, cy = h / 2;
+  const anneaux = [[110, 0.5, 0.35], [175, 0.5, -0.22], [240, 0.5, 0.14]];
+  const mots = [['Proche', 0, 0.2], ['Utile', 0, 3.4], ['Exigeante', 1, 1.1], ['Sobre', 1, 4.2], ['Lomé', 2, 0.6], ['2026', 2, 2.9], ['Afrique', 2, 4.9]];
+  x.lineWidth = 1;
+  anneaux.forEach(([r, e]) => { x.strokeStyle = 'rgba(181,160,140,.28)'; x.beginPath(); x.ellipse(cx, cy, r, r * e, -0.18, 0, Math.PI * 2); x.stroke(); });
+  if (symbole.complete) x.drawImage(symbole, cx - 44, cy - 32, 88, 64);
+  x.font = '14px "Slabo 13px", Georgia, serif';
+  mots.forEach(([mot, i, a0]) => {
+    const [r, e, v] = anneaux[i];
+    const a = a0 + t * v;
+    const px = cx + Math.cos(a) * r * Math.cos(-0.18) - Math.sin(a) * r * e * Math.sin(-0.18);
+    const py = cy + Math.cos(a) * r * Math.sin(-0.18) + Math.sin(a) * r * e * Math.cos(-0.18);
+    x.fillStyle = '#E67A1E'; x.beginPath(); x.arc(px, py, 4, 0, Math.PI * 2); x.fill();
+    const lw = x.measureText(mot).width + 22;
+    x.fillStyle = i === 2 ? '#FFF8EF' : '#221A14'; x.strokeStyle = '#3B2F26';
+    x.beginPath(); x.roundRect(px + 10, py - 13, lw, 26, 13); x.fill(); x.stroke();
+    x.fillStyle = i === 2 ? '#3A1C0A' : '#FFF8EF'; x.fillText(mot, px + 21, py + 5);
+  });
+}
+
+// C - réseau de points reliés
+const noeuds = Array.from({ length: 70 }, (_, i) => ({ x: Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, y: Math.abs(Math.sin(i * 78.233) * 12345.678) % 1, vx: (Math.sin(i) * 0.0006), vy: (Math.cos(i * 1.7) * 0.0006), o: i % 7 === 0 }));
+function reseau(t) {
+  const { x, w, h } = preparer('c');
+  noeuds.forEach((n) => { n.x = (n.x + n.vx + 1) % 1; n.y = (n.y + n.vy + 1) % 1; });
+  for (let i = 0; i < noeuds.length; i++) for (let j = i + 1; j < noeuds.length; j++) {
+    const a = noeuds[i], b = noeuds[j];
+    const dx = (a.x - b.x) * w, dy = (a.y - b.y) * h, d = Math.hypot(dx, dy);
+    if (d > 130) continue;
+    x.strokeStyle = a.o || b.o ? 'rgba(230,122,30,' + (1 - d / 130) * 0.7 + ')' : 'rgba(181,160,140,' + (1 - d / 130) * 0.35 + ')';
+    x.beginPath(); x.moveTo(a.x * w, a.y * h); x.lineTo(b.x * w, b.y * h); x.stroke();
+  }
+  noeuds.forEach((n) => { x.fillStyle = n.o ? '#E67A1E' : '#B5A08C'; x.beginPath(); x.arc(n.x * w, n.y * h, n.o ? 4 : 2, 0, Math.PI * 2); x.fill(); });
+}
+
+const tout = (ms) => { const t = ms / 1000; vague(t); orbites(t); reseau(t); };
+document.fonts.ready.then(() => { tout(1500); requestAnimationFrame(function b(ms) { tout(ms); requestAnimationFrame(b); }); });
+symbole.onload = () => tout(1500);
+</script>
+</body>
+</html>

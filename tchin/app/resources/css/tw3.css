@@ -1,0 +1,234 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===== Slabo, servie par nous =====
+   Deux tailles optiques dessinees separement : la coupe 27px pour les titres
+   et le texte courant, la 13px pour le petit texte. Une seule graisse dans les
+   deux cas — la maquette ne repose donc sur aucun gras reel.
+   Hebergees ici plutot que chez un tiers : sur une connexion lente, l'aller
+   simple vers un autre domaine retarde l'affichage du premier mot. */
+@font-face {
+    font-family: 'Slabo 27px';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('/fonts/slabo-27px.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+        U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191,
+        U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: 'Slabo 13px';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('/fonts/slabo-13px.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+        U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191,
+        U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ===== Slabo : deux tailles optiques =====
+   Slabo est dessinee pour des corps precis. La 27px porte les titres et le
+   texte courant ; la 13px, plus ouverte, reprend la main sur le petit texte,
+   ou la 27px se resserre et devient penible a lire.
+
+   Le site a `html { font-size: clamp(13px, 4vw, 16px) }` : `text-sm` descend
+   donc a 11,4 px sur telephone. C'est exactement le terrain de la 13px.
+
+   Ces regles sont placees APRES `@tailwind utilities` : a specificite egale
+   c'est l'ordre du fichier qui tranche, et elles doivent l'emporter sur
+   `font-sans` / `font-display` portes par le meme element. */
+.text-sm,
+.text-xs,
+.text-\[13px\],
+.text-\[11px\],
+.text-\[10px\],
+.text-\[9px\],
+.text-\[8px\],
+/* Les mêmes tailles écrites en rem (pages rendues proportionnelles le 25 sept.
+   2026 : valeur en px / 16,5) : 13, 11, 10, 9 et 8 px à 375 px de large. */
+.text-\[0\.7879rem\],
+.text-\[0\.6667rem\],
+.text-\[0\.6061rem\],
+.text-\[0\.5455rem\],
+.text-\[0\.4848rem\] {
+    font-family: 'Slabo 13px', ui-serif, Georgia, serif;
+}
+
+/* Les rares bascules responsives : la police ne doit changer qu'au moment ou
+   la taille change reellement, pas avant. */
+@media (min-width: 640px) {
+    .sm\:text-sm { font-family: 'Slabo 13px', ui-serif, Georgia, serif; }
+}
+
+/* L'exception : le code, les jetons et les cles gardent une chasse fixe. Un
+   JSON perd son alignement en proportionnelle, et un identifiant s'y relit mal.
+   Ecrite APRES les regles optiques, elle l'emporte a specificite egale. */
+.font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+/* ===== Personnalisations reprises de base.blade.php <style> ===== */
+:root { color-scheme: light; }
+[x-cloak] { display: none !important; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+::selection { background:#F2A949; color:#161616; }
+.text-balance { text-wrap: balance; }
+.doodle-card { border: 2px solid #161616; }
+.grad-warm { background:linear-gradient(100deg,#E17A21,#F2A949 55%,#F7BF67); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+/* ===== Le motif de la marque, pose sur le creme =====
+   La tuile est deja aplatie a 6 % sur #FDF6EC : rien a superposer, aucune
+   couche translucide a composer. `fixed` ancre le motif au cadre de la
+   fenetre, ce qui le fait coincider entre la barre du haut, la page et les
+   panneaux — sans quoi une couture apparaitrait au defilement.
+   Le numero de version force le navigateur a reprendre la tuile si elle
+   change : sans lui, il garderait l'ancienne. */
+.motif {
+    /* Le motif du kit Tchin v1.0 (version claire, adoucie), sur le Blanc Wintg : 17 oct. 2026. */
+    background-color: #FFF8EF;
+    background-image: url(/images/motif-tchin.jpg?v=1);
+    background-image: image-set(url("/images/motif-tchin.webp?v=1") type("image/webp"), url("/images/motif-tchin.jpg?v=1") type("image/jpeg"));
+    background-repeat: repeat;
+    background-size: 30rem 30rem;
+    background-attachment: fixed;
+}
+
+/* ===== La carte de couverture =====
+   Le decor reste en retrait : c'est un reperage, pas le sujet. Les sept pays
+   portent la couleur de la marque, et celui qu'on regarde passe a l'orange
+   soutenu — une difference de valeur, pas seulement de teinte, pour rester
+   lisible sur un ecran pale en plein soleil. */
+/* Le decor est pose sur l'encre : rempli tres faiblement, mais chaque pays
+   garde son contour — c'est lui qui donne la carte, pas le remplissage. */
+.carte-fond  {
+    fill: rgba(253,246,236,.07);
+    stroke: rgba(253,246,236,.22);
+    stroke-width: 1;
+}
+
+.carte-pays  {
+    fill: #F2A949;
+    stroke: #161616;
+    stroke-width: 1;
+    cursor: pointer;
+    transition: fill .18s ease;
+}
+.carte-pays:hover { fill: #F7BF67; }
+
+/* Le pays regarde passe au creme : une difference de VALEUR, pas seulement de
+   teinte — c'est ce qui reste lisible sur un ecran pale en plein soleil, et ce
+   qui le distingue des six autres, deja ambres. */
+.carte-pays.actif {
+    fill: #FDF6EC;
+}
+
+/* Aucune pastille : le pays choisi est deja le seul en creme, et un point
+   pose dessus ne ferait que cacher ce qu'il designe. */
+.carte-point { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .carte-pays, .carte-point { transition: none; }
+}
+
+/* ===== Bandeau qui defile sans fin =====
+   La piste contient deux moities identiques ; on la deplace d'exactement une
+   moitie, puis on recommence. Le raccord tombe donc sur une image identique a
+   celle qu'on vient de quitter : la boucle ne se voit pas. */
+.defile { animation: defile 38s linear infinite; }
+
+@keyframes defile {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+}
+
+/* Les deux bords s'estompent : le bandeau traverse tout l'ecran, les logos
+   doivent entrer et sortir en fondu plutot que d'apparaitre net sur l'arete. */
+.defile-cadre {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 4rem, #000 calc(100% - 4rem), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 4rem, #000 calc(100% - 4rem), transparent 100%);
+}
+
+/* Au survol on retient le defile, le temps de lire un logo. */
+.defile-cadre:hover .defile { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) { .defile { animation: none; } }
+
+/* ===== Barres de défilement masquées PARTOUT (scroll conservé) ===== */
+html { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+* { scrollbar-width: none; -ms-overflow-style: none; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Le curseur de l'editeur de la page d'accueil : un bloc pose apres le dernier
+   caractere tape. Il clignote par paliers, pas en fondu — un curseur de
+   terminal ne s'estompe pas. Immobile si l'on demande moins d'animations. */
+.caret {
+    display: inline-block;
+    width: .5em;
+    height: 1em;
+    margin-left: .08em;
+    vertical-align: -.15em;
+    background: #F2A949;
+    animation: caret 1.05s steps(1) infinite;
+}
+
+@keyframes caret {
+    0%, 50%      { opacity: 1 }
+    50.01%, 100% { opacity: 0 }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .caret { animation: none }
+}
+
+/* ===== L'anneau de l'IA (bouton Letou de la barre du bas) =====
+   Repris de Kiakou (section « assistants » de son accueil) : un dégradé
+   conique tourne derrière la pastille, le disque intérieur en masque le
+   centre, seul le liseré reste visible. La couleur en mouvement dit « IA »
+   sans qu'on ait à l'écrire. `rotate` et `translate` restent deux propriétés
+   distinctes : réunies dans un `transform`, l'animation écraserait le centrage. */
+.anneau-ia {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 2px;
+    overflow: hidden;
+    border-radius: 9999px;
+    isolation: isolate;
+}
+
+.anneau-ia::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 200%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: conic-gradient(from 0deg, #F2A949, #FFFFFF, #E17A21, #FFFFFF, #F2A949);
+    animation: anneau-ia 4s linear infinite;
+}
+
+.anneau-ia-interieur {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 9999px;
+}
+
+@keyframes anneau-ia {
+    to { rotate: 1turn; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .anneau-ia::before { animation: none; }
+}

@@ -1,0 +1,12 @@
+node_modules/
+.next/
+vendor/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-journal
+*.log
+__pycache__/
+.venv/
+.DS_Store

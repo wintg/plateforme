@@ -1,0 +1,70 @@
+Wintg — e-mail : la signature et l'e-mail type
+==============================================
+
+Comment ça marche
+  Une signature, c'est un petit bloc que la messagerie colle toute seule en bas de chaque message.
+  On la règle une seule fois, dans les paramètres de la messagerie, de préférence depuis un ordinateur.
+
+Dans ce dossier
+  image/   la signature de TCHONA Ayéssan Samuel, en image
+      wintg_signature_tchona_samuel_440.png   taille normale
+      wintg_signature_tchona_samuel_880.png   deux fois plus nette ; à afficher à 440 px de large
+  texte/   la même signature en vrai texte, avec des liens cliquables
+      wintg_signature_tchona_samuel.html
+      wintg_symbole_signature.png             le symbole, à mettre en ligne (voir plus bas)
+  gabarit/ l'e-mail type, avec le cadre de motif (voir tout en bas)
+Le gabarit de la signature à ouvrir dans Illustrator est dans illustrator/email/ (wintg_signature_gabarit.svg).
+
+Faire la signature d'un autre membre, dans Illustrator
+  1. Installer les polices Slabo 27px et Slabo 13px (dossier police/). Sans elles, Illustrator remplace la police.
+  2. Ouvrir illustrator/email/wintg_signature_gabarit.svg.
+  3. Dans le groupe « texte », retaper quatre choses : le nom, la fonction, le courriel, le téléphone.
+     Le site, les réseaux et la devise ne changent pas.
+  4. Ne toucher ni au symbole, ni au filet orange, ni aux couleurs, ni aux tailles.
+  5. Exporter en PNG, deux fois : à 440 px de large, puis à 880 px.
+  Le nom s'écrit NOM en capitales, puis les prénoms. Si une ligne dépasse à droite, on élargit le plan de travail.
+
+Les deux formes
+  Texte   liens cliquables ; se lit même quand la messagerie bloque les images ; suit le mode sombre.
+          Police : Georgia (Slabo ne se charge pas dans la plupart des messageries).
+  Image   exactement le dessin, en Slabo ; mais rien n'est cliquable, on ne peut pas copier le numéro,
+          un cadre blanc apparaît en mode sombre, et rien ne s'affiche si les images sont bloquées.
+  Conseil : la version texte pour envoyer ; l'image quand la messagerie n'accepte pas le texte mis en forme.
+
+Installer la version image
+  Dans la messagerie : Paramètres > Signature > insérer une image > choisir le fichier _440.png > enregistrer.
+
+Installer la version texte
+  1. Mettre wintg_symbole_signature.png en ligne, à cette adresse exacte :
+     https://wintg.group/signature/wintg_symbole_signature.png
+  2. Ouvrir wintg_signature_tchona_samuel.html dans un navigateur, tout sélectionner, copier.
+  3. Dans la messagerie : Paramètres > Signature > coller > enregistrer.
+
+Version courte, pour les réponses (à taper telle quelle)
+  TCHONA Ayéssan Samuel
+  Wintg · wintg.group
+
+À vérifier avant d'installer
+  Le lien LinkedIn de la version texte : https://www.linkedin.com/company/wintgofficiel
+  Le lien X : https://x.com/wintg_officiel
+
+
+L'e-mail type (dossier gabarit/)
+================================
+  wintg_email_gabarit.html   l'e-mail lui-même : le cadre de motif, le logo, un message d'exemple, l'adresse du site
+  images/                    ses trois images : le logo, le carreau de motif, l'étincelle
+  wintg_email_apercu.png     ce que cela donne
+  wintg_email_maquette.svg   le même dessin en image vectorielle (version à retoucher : illustrator/email/gabarit/)
+
+Pour s'en servir
+  1. Mettre les trois images en ligne à l'adresse https://wintg.group/email/ (ou corriger les adresses dans le fichier).
+  2. Remplacer le texte entre « DÉBUT DU MESSAGE » et « FIN DU MESSAGE ».
+  3. Garder une seule action principale : un seul bouton orange par message.
+  4. Envoyer le fichier HTML depuis l'outil d'envoi (celui du site, ou un service d'e-mails).
+
+À savoir
+  La mise en page est en tableaux et en styles en ligne : c'est ce que lisent les messageries.
+  Police : Slabo quand la messagerie la charge, sinon Georgia.
+  Si une messagerie n'affiche pas les images de fond (Outlook sur Windows, surtout), les rubans restent orange, sans le motif.
+  Sur téléphone, le logo passe à 190 px et le cadre suit la largeur de l'écran.
+  Ce gabarit a été vérifié dans un navigateur, à 600 px et à 375 px de large ; il reste à le tester dans de vraies messageries.

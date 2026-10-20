@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>Paiement reçu — Tchin</title>
+<!--
+  Tchin — e-mail automatique (même cadre que Wintg). Avant d'envoyer&nbsp;:
+  1. mettre en ligne les trois images du dossier images/ à l'adresse https://tchin.tech/email/
+     (tchin_email_logo.png, tchin_email_motif.png, tchin_email_pile.png), ou corriger les adresses ci-dessous&nbsp;;
+  2. remplacer le texte entre « DÉBUT DU MESSAGE » et « FIN DU MESSAGE »&nbsp;;
+  3. garder une seule action principale (un seul bouton orange).
+  Mise en page en tableaux et styles en ligne&nbsp;: c'est ce que lisent les messageries. Police&nbsp;: Slabo si la messagerie la charge, sinon Georgia.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Slabo+27px&amp;display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; background:#FFF8EF; }
+  img { border:0; display:block; }
+  a { color:#A84A08; }
+  @media (max-width:480px) {
+    .wg-out { padding:12px !important; }
+    .wg-logo-c { width:220px !important; }
+    .wg-logo { width:220px !important; height:auto !important; }
+    .wg-pad { padding:22px 18px 18px 18px !important; }
+    .wg-h1 { font-size:26px !important; line-height:30px !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#FFF8EF">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#FFF8EF">Vous avez reçu {{MONTANT}} F CFA de {{PAYEUR}}.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF8EF" style="background:#FFF8EF">
+<tr><td class="wg-out" align="center" style="padding:18px">
+<table role="presentation" width="564" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:564px">
+
+  <!-- le logo, le ruban du haut&nbsp;; à droite, le ruban qui descend -->
+  <tr>
+    <td colspan="2" valign="top" style="padding:0">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td class="wg-logo-c" width="300" valign="top" style="width:300px"><a href="https://tchin.tech" style="text-decoration:none"><img class="wg-logo" src="https://tchin.tech/email/tchin_email_logo.png" width="300" height="45" alt="tchin | Wintg" style="display:block;border:0"></a></td>
+        <td width="14" style="width:14px;font-size:0;line-height:0">&nbsp;</td>
+        <td valign="top"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" bgcolor="#E67A1E" style="background-color:#E67A1E;background-image:url(https://tchin.tech/email/tchin_email_motif.png);background-repeat:repeat;background-position:right top;background-size:176px 176px;border-radius:8px 0 0 8px;font-size:0;line-height:0;height:24px">&nbsp;</td></tr></table></td>
+      </tr></table>
+    </td>
+    <td rowspan="3" width="24" valign="top" bgcolor="#E67A1E" style="background-color:#E67A1E;background-image:url(https://tchin.tech/email/tchin_email_motif.png);background-repeat:repeat;background-position:left top;background-size:176px 176px;border-radius:0 8px 8px 8px;font-size:0;line-height:0;width:24px">&nbsp;</td>
+  </tr>
+  <tr><td colspan="2" height="14" style="height:14px;font-size:0;line-height:0">&nbsp;</td></tr>
+
+  <!-- le ruban de gauche, et le message -->
+  <tr>
+    <td rowspan="2" width="24" valign="top" bgcolor="#E67A1E" style="background-color:#E67A1E;background-image:url(https://tchin.tech/email/tchin_email_motif.png);background-repeat:repeat;background-position:left bottom;background-size:176px 176px;border-radius:8px 8px 0 0;font-size:0;line-height:0;width:24px">&nbsp;</td>
+    <td class="wg-pad" valign="top" style="padding:28px 30px 20px 30px;font-family:'Slabo 27px', Georgia, 'Times New Roman', serif;font-size:16px;line-height:25px;color:#3A1C0A">
+
+      <!-- DÉBUT DU MESSAGE -->
+      <div class="wg-h1" style="font-size:30px;line-height:34px;letter-spacing:-.3px;color:#3A1C0A">Paiement reçu.</div>
+      <p style="margin:16px 0 0">Bonjour {{PRENOM}},</p>
+      <p style="margin:10px 0 0">Vous avez reçu <b style="font-weight:400;color:#A84A08">{{MONTANT}} F CFA</b> de {{PAYEUR}}, par {{MOYEN}}, le {{DATE}}.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px"><tr>
+        <td bgcolor="#E67A1E" style="background:#E67A1E;border-radius:999px"><a href="https://tchin.tech" style="display:inline-block;padding:12px 28px;font-family:'Slabo 27px', Georgia, 'Times New Roman', serif;font-size:16px;line-height:20px;color:#3A1C0A;text-decoration:none">Voir le paiement</a></td>
+      </tr></table>
+      <p style="margin:24px 0 0;font-size:14px;line-height:21px;color:#6E5846">Référence&nbsp;: {{REFERENCE}}</p>
+      <p style="margin:18px 0 0">L’équipe Tchin</p>
+      <!-- FIN DU MESSAGE -->
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:34px"><tr><td style="border-top:1px solid #EADFD0;padding-top:12px;font-family:Georgia,'Times New Roman',serif;font-size:12.5px;line-height:20px;color:#6E5846">Tchin, une solution Wintg · Lomé – Togo · <a href="mailto:contact@wintg.group" style="color:#6E5846;text-decoration:none">contact@wintg.group</a><br>Vous recevez ce message car vous avez un compte sur tchin.tech.</td></tr></table>
+    </td>
+  </tr>
+  <tr><td height="14" style="height:14px;font-size:0;line-height:0">&nbsp;</td><td height="14" style="height:14px;font-size:0;line-height:0">&nbsp;</td></tr>
+
+  <!-- le ruban du bas, puis l'adresse du site -->
+  <tr>
+    <td colspan="3" style="padding:0">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td height="24" bgcolor="#E67A1E" style="background-color:#E67A1E;background-image:url(https://tchin.tech/email/tchin_email_motif.png);background-repeat:repeat;background-position:left top;background-size:176px 176px;border-radius:0 8px 8px 8px;font-size:0;line-height:0;height:24px">&nbsp;</td>
+        <td width="14" style="width:14px;font-size:0;line-height:0">&nbsp;</td>
+        <td width="124" align="right" valign="middle" style="width:124px;white-space:nowrap;font-family:'Slabo 27px', Georgia, 'Times New Roman', serif;font-size:15px;line-height:24px"><a href="https://tchin.tech" style="color:#A84A08;text-decoration:none"><img src="https://tchin.tech/email/tchin_email_pile.png" width="22" height="14" alt="" style="display:inline-block;vertical-align:-1px;border:0;margin-right:6px">tchin.tech</a></td>
+      </tr></table>
+    </td>
+  </tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

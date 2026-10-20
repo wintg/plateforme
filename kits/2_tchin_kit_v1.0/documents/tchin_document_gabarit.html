@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Encaisser avec Tchin — Tchin</title>
+<!--
+  Tchin — gabarit de document A4 (cadre et coordonnées de Wintg, logo « tchin | Wintg »). Il sert à produire des PDF&nbsp;: on l'ouvre dans Chrome, puis Imprimer > Enregistrer au format PDF
+  (cocher « Graphiques d'arrière-plan », marges « Par défaut »), ou on le convertit avec Chrome sans interface, Puppeteer ou Playwright.
+  Le cadre, le logo et la ligne de coordonnées viennent de tchin_papier_a4.png, posé en fond de chaque page.
+  Le numéro de page s'écrit tout seul. Chrome 131 ou plus récent&nbsp;; WeasyPrint lit aussi ces règles.
+  On ne change que ce qui est entre <main>
+
+<div class="adresse petit">
+  <div>Madame A. Agbéko<br>Boutique Afi<br>Lomé</div>
+  <div>Lomé, le 10 octobre 2026<br>Réf. TC-2026-031</div>
+</div>
+
+<h1>Encaisser avec Tchin</h1>
+<p>Madame,</p>
+<p>Suite à notre échange, voici comment votre boutique peut encaisser ses clients avec Tchin&nbsp;: <b>un seul compte pour le Mobile Money du Togo, du Bénin et du Burkina Faso</b>.</p>
+<p>Nous restons à votre disposition pour vous accompagner pas à pas.</p>
+
+<h2>Ce que vous recevez</h2>
+<ul>
+  <li>Un compte Tchin pour votre boutique, ouvert en quelques minutes.</li>
+  <li>Des liens de paiement à envoyer sur WhatsApp, et un QR code pour la caisse.</li>
+  <li>Le suivi de chaque paiement, en temps réel, depuis votre téléphone.</li>
+</ul>
+
+<h2>Les frais</h2>
+<table>
+  <tr><th>Opération</th><th>Frais</th></tr>
+  <tr><td>Paiement reçu en Mobile Money</td><td>selon la grille en vigueur</td></tr>
+  <tr><td>Retrait vers votre compte</td><td>selon la grille en vigueur</td></tr>
+  <tr class="total"><td>Ouverture du compte</td><td>selon la grille en vigueur</td></tr>
+</table>
+<p class="petit">Document d’exemple&nbsp;: les frais réels sont ceux de la grille publiée sur tchin.tech.</p>
+
+<p>Si cette proposition vous convient, répondez simplement à ce courrier&nbsp;: nous fixons ensemble la date de votre premier encaissement.</p>
+<p>Bien cordialement,</p>
+
+<div class="signature">
+  <div>L’équipe Tchin<br><span class="petit">Tchin, une solution Wintg</span></div>
+</div>
+
+</main>.
+-->
+<style>
+@font-face { font-family: "Slabo 27px"; src: url("../police/Slabo27px-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Slabo 13px"; src: url("../police/Slabo13px-Regular.ttf") format("truetype"); }
+@page {
+  size: A4;
+  margin: 40mm 30mm 34mm 30mm;                      /* le texte reste à l'intérieur du cadre */
+  background: url("tchin_papier_a4.png") no-repeat -30mm -40mm / 210mm 297mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 9.4pt/1 "Slabo 13px", Georgia, serif; color: #6E5846; vertical-align: top; padding-top: 6.5mm; }
+}
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 11.4pt/1.45 "Slabo 27px", Georgia, serif; font-weight: 400; color: #3A1C0A; }
+h1, h2, b, strong, th { font-weight: 400; }
+h1 { font-size: 21pt; line-height: 1.1; letter-spacing: -.01em; margin: 9mm 0 0; }
+h2 { font-size: 14pt; line-height: 1.2; margin: 8mm 0 0; break-after: avoid; }
+p { margin: 3mm 0 0; }
+b, strong { color: #A84A08; }
+small, .petit { font: 9pt/1.5 "Slabo 13px", Georgia, serif; color: #6E5846; }
+.adresse { display: flex; justify-content: space-between; }
+.adresse div:last-child { text-align: right; }
+table { width: 100%; border-collapse: collapse; margin-top: 5mm; break-inside: avoid; }
+th { font: 8pt/1.2 "Slabo 13px", Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: #6E5846; text-align: left; padding: 0 0 2mm; border-bottom: .3mm solid #3A1C0A; }
+td { padding: 2.4mm 0; border-bottom: .2mm solid #EADFD0; vertical-align: top; }
+td:last-child, th:last-child { text-align: right; white-space: nowrap; }
+tr.total td { border-bottom: .3mm solid #3A1C0A; font-size: 12.5pt; }
+ul { margin: 3mm 0 0; padding: 0 0 0 5mm; }
+li { margin-top: 1.6mm; }
+li::marker { color: #E67A1E; }
+.signature { display: flex; align-items: center; gap: 8mm; margin-top: 6mm; break-inside: avoid; }
+.signature img { width: 34mm; height: 34mm; }
+.precharge { position: absolute; width: 0; height: 0; }        /* fait charger le fond avant l'impression */
+</style>
+</head>
+<body>
+<img class="precharge" src="tchin_papier_a4.png" alt="">
+<main>
+
+<div class="adresse petit">
+  <div>Madame A. Agbéko<br>Boutique Afi<br>Lomé</div>
+  <div>Lomé, le 10 octobre 2026<br>Réf. TC-2026-031</div>
+</div>
+
+<h1>Encaisser avec Tchin</h1>
+<p>Madame,</p>
+<p>Suite à notre échange, voici comment votre boutique peut encaisser ses clients avec Tchin&nbsp;: <b>un seul compte pour le Mobile Money du Togo, du Bénin et du Burkina Faso</b>.</p>
+<p>Nous restons à votre disposition pour vous accompagner pas à pas.</p>
+
+<h2>Ce que vous recevez</h2>
+<ul>
+  <li>Un compte Tchin pour votre boutique, ouvert en quelques minutes.</li>
+  <li>Des liens de paiement à envoyer sur WhatsApp, et un QR code pour la caisse.</li>
+  <li>Le suivi de chaque paiement, en temps réel, depuis votre téléphone.</li>
+</ul>
+
+<h2>Les frais</h2>
+<table>
+  <tr><th>Opération</th><th>Frais</th></tr>
+  <tr><td>Paiement reçu en Mobile Money</td><td>selon la grille en vigueur</td></tr>
+  <tr><td>Retrait vers votre compte</td><td>selon la grille en vigueur</td></tr>
+  <tr class="total"><td>Ouverture du compte</td><td>selon la grille en vigueur</td></tr>
+</table>
+<p class="petit">Document d’exemple&nbsp;: les frais réels sont ceux de la grille publiée sur tchin.tech.</p>
+
+<p>Si cette proposition vous convient, répondez simplement à ce courrier&nbsp;: nous fixons ensemble la date de votre premier encaissement.</p>
+<p>Bien cordialement,</p>
+
+<div class="signature">
+  <div>L’équipe Tchin<br><span class="petit">Tchin, une solution Wintg</span></div>
+</div>
+
+</main>
+</body>
+</html>

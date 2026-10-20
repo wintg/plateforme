@@ -1,0 +1,1290 @@
+=== page 1
+IDENTITÉ VISUELLE VERSION 1.5 · OCTOBRE 2026
+Charte graphique
+Comment Wintg se montre, s’écrit, se colore et s’anime.
+MARQUE · LOGO · COULEURS · TYPOGRAPHIE · ÉLÉMENTS GRAPHIQUES
+INTERFACE · MOUVEMENT · APPLICATIONS · FICHIERS LOMÉ · TOGO
+=== page 2
+SOMMAIRE
+Sommaire
+Ce document ﬁxe les règles d’usage de la
+marque Wintg. Il s’adresse à toute personne qui
+la manipule : équipe, développeurs,
+graphistes, imprimeurs, partenaires.
+MODE D’EMPLOI
+01 La marque
+Wintg en bref · Nos valeurs · Personnalité et ton · Le nom et le slogan
+03
+02 Le logo
+Le logo · Ce qu’il raconte · Construction · Zone de protection · Tailles
+minimales · Couleurs et fonds · Le symbole · Favicon et avatar · Les interdits
+08
+03 Couleurs
+La palette · Couleurs d’appui · Couleurs d’état · Mode sombre · Contrastes ·
+Proportions
+18
+04 Typographie
+Slabo · Hiérarchie · Composer un texte · Sur le web
+25
+05 Éléments graphiques
+L’étincelle · Le motif
+30
+06 Interface
+Clair et sombre · Composants · Formes et espacements
+33
+07 Mouvement
+Le logo animé · Principes de mouvement
+37
+08 Applications
+Réseaux sociaux · Propulsé par · Coordonnées · Le cachet · Le cadre
+40
+09 Fichiers
+Le kit · Avant de publier
+46
+Chaque partie s’ouvre sur une page orange qui
+résume l’essentiel en trois règles.
+Les valeurs chiﬀrées (couleurs, tailles, marges)
+se reprennent telles quelles.
+On part toujours des ﬁchiers fournis (partie 09),
+jamais d’une capture d’écran.
+Un cas non prévu ? On choisit la solution la plus
+simple, puis on demande.
+CHARTE GRAPHIQUE · V1.5 02 / 48
+=== page 3
+CHARTE GRAPHIQUE
+01
+La marque
+Wintg développe des solutions technologiques au
+service de l’évolution du continent. Avant les règles,
+voici qui parle.
+À RETENIR
+Le nom s’écrit Wintg : une capitale, quatre minuscules.
+Une promesse : L’évolution africaine entre nos mains.
+Wintg vouvoie, parle simplement et tient ce qu’elle
+annonce.
+CHARTE GRAPHIQUE · V1.5 03 / 48
+=== page 4
+01 LA MARQUE
+Wintg en bref
+Une entreprise togolaise de technologie, fondée à Lomé en 2026.
+NOTRE MISSION
+Mettre la technologie
+au service de l’évolution
+du continent.
+De l’éducation à la ﬁnance, des médias à
+l’entrepreneuriat : des solutions concrètes,
+utiles et inclusives, pensées pour l’humain.
+LOMÉ · DEPUIS 2026
+CE QUE NOUS FAISONS
+Wintg développe des solutions
+technologiques.
+OÙ NOUS ALLONS
+Devenir un pilier de l’évolution
+technologique en Afrique, et
+d’abord au Togo.
+À QUI NOUS PARLONS
+Aux particuliers et aux étudiants, aux entreprises, aux institutions et aux
+investisseurs. La même marque pour tous, et le même respect.
+FICHE D’IDENTITÉ
+NOM
+Wintg
+STATUT
+Entreprise individuelle
+SIÈGE
+Lomé, Togo
+CRÉATION
+2026
+LANGUE
+Français
+SITE
+wintg.group
+CHARTE GRAPHIQUE · V1.5 04 / 48
+=== page 5
+01 LA MARQUE
+Nos valeurs
+Cinq engagements. Ils guident l’entreprise, et donc sa manière de se présenter.
+CE QUE NOS VALEURS DONNENT À L’IMAGE
+FAMILLE
+un blanc chaud, un orange
+franc
+COLLABORATION
+des règles simples, faciles à
+partager
+NORMES AMBITIEUSES
+un lettrage dessiné, des
+mesures précises
+CLIENT D’ABORD
+des textes lisibles, des
+contrastes vériﬁés
+FRUGALITÉ
+deux couleurs, une seule
+police
+01
+Nous formons une
+famille
+Chez Wintg, chacun compte vraiment. Nous
+avançons ensemble, nous nous soutenons
+dans les moments diﬃciles et nous célébrons
+chaque réussite collectivement. La conﬁance,
+l’entraide et le respect mutuel sont le socle de
+tout ce que nous entreprenons, parce qu’on ne
+construit rien de grand seul.
+02
+Nous encourageons la
+collaboration
+Les meilleures idées naissent quand on
+les partage. Nous travaillons à
+découvert, entre nous comme avec nos
+partenaires, et nous disons les choses
+clairement.
+03
+Nous avons des normes
+ambitieuses
+Nous visons haut, y compris dans les
+détails que personne ne remarque. Ce
+qui porte le nom Wintg doit être ﬁable,
+soigné et durable.
+04
+Nous privilégions le client
+Tout part de la personne qui utilise nos
+solutions. Avant de construire, nous
+écoutons ; après avoir livré, nous
+restons là.
+05
+Nous sommes frugaux
+Chaque ressource compte. Nous faisons
+simple, nous dépensons là où cela sert
+vraiment, et la contrainte nous rend
+inventifs.
+CHARTE GRAPHIQUE · V1.5 05 / 48
+=== page 6
+01 LA MARQUE
+Personnalité et ton
+Une proposition de voix, tirée des valeurs. Elle vaut pour tout ce que Wintg publie.
+QUATRE TRAITS
+Proche
+Wintg parle comme une
+personne, pas comme une
+institution. Elle est
+chaleureuse sans être
+familière.
+Exigeante
+Elle soigne chaque détail et
+n’annonce que ce qu’elle
+peut tenir.
+Utile
+Elle va droit à ce qui sert : un
+fait, un chiﬀre, une marche à
+suivre.
+Sobre
+Peu de mots, peu d’eﬀets. La
+simplicité est une marque de
+respect.
+JAMAIS
+Arrogante, froide, tape-à-l’œil, jargonneuse.
+SA MANIÈRE D’ÉCRIRE
+Elle vouvoie, toujours et partout : sites, applications, courriels, réseaux.
+Des phrases courtes, un verbe d’action, une idée par phrase.
+Des mots de tous les jours. Un terme technique s’explique ou se remplace.
+Elle dit ce qui s’est passé, puis ce que l’on peut faire.
+Pas de superlatifs ni de points d’exclamation en série.
+ON ÉCRIT ON N’ÉCRIT PAS
+« Votre compte est prêt. Vous pouvez
+commencer. »
+« Bravo !!! Ton compte a été créé avec
+succès !!! »
+« Le paiement n’est pas passé.
+Vériﬁez votre solde, puis réessayez. »
+« Une erreur inattendue est survenue
+(code 500). »
+« Nous développons des solutions
+utiles, pensées pour celles et ceux qui
+les utilisent. »
+« Leader disruptif de l’innovation
+digitale à 360° en Afrique. »
+CHARTE GRAPHIQUE · V1.5 06 / 48
+=== page 7
+01 LA MARQUE
+Le nom et le slogan
+Cinq lettres et une phrase. Les deux s’écrivent toujours de la même façon.
+LE NOM, DANS UN TEXTE
+Wintg
+Wintg OUI dans tous les textes
+WINTG NON pas tout en capitales
+wintg NON sauf adresses et identiﬁants
+WinTG NON pas de capitale intérieure
+Win-tg NON pas de trait d’union
+Dans une phrase, le nom s’écrit dans la police du texte. Le logo, lui,
+ne se retape jamais : c’est un dessin.
+LE SLOGAN
+L’évolution africaine entre nos
+mains.
+POUR UN PUBLIC ANGLOPHONE, DANS UN TEXTE SEULEMENT
+Africa’s evolution, in our hands.
+Il s’écrit tel quel : une capitale au début, un point à la ﬁn, une
+apostrophe courbe.
+Il est en français, la langue de Wintg. C’est la seule version qui
+ﬁgure dans le logo.
+On ne le raccourcit pas, on ne le reformule pas, on ne le met
+pas en capitales.
+Seul, hors du logo, il se compose en Slabo : en Cacao sur fond
+clair, en Blanc Wintg sur fond sombre.
+CHARTE GRAPHIQUE · V1.5 07 / 48
+=== page 8
+CHARTE GRAPHIQUE
+02
+Le logo
+Cinq lettres dessinées sur mesure, une étincelle, un
+slogan. Le logo ne se retape pas et ne se redessine pas :
+il se pose.
+À RETENIR
+Le logo porte toujours son slogan. Sans lui, ce n’est pas
+notre logo.
+Deux versions, orange et blanche. On prend celle qui se
+détache le mieux du fond.
+Trop petit pour lire le slogan ? On passe au symbole.
+CHARTE GRAPHIQUE · V1.5 08 / 48
+=== page 9
+02 LE LOGO
+Le logo
+Un lettrage sur mesure
+Chaque lettre est dessinée. Aucune police ne
+permet de le retaper.
+Une seule couleur
+À plat, sans dégradé ni eﬀet. Il tient en broderie,
+en tampon et en icône.
+Toujours avec son slogan
+« L’évolution africaine entre nos mains. » fait
+partie du dessin.
+CHARTE GRAPHIQUE · V1.5 09 / 48
+=== page 10
+02 LE LOGO
+Ce qu’il raconte
+Quatre idées dans un seul dessin. Aucune n’est décorative.
+1 Le lien
+Le W s’écrit d’un seul geste et se noue en son
+centre. La boucle, c’est le lien : ce que l’on tient
+ensemble, entre nos mains.
+2 L’étincelle
+Le point du i devient une étincelle : l’idée, la
+technologie, ce qui s’allume. C’est aussi le
+« win » que porte le nom.
+3 L’élan
+Tout le mot penche de 10° vers l’avant. Wintg
+avance : c’est l’évolution.
+4 La promesse
+Le slogan est composé en Slabo, la police de la
+marque. Il fait partie du logo et ne le quitte
+jamais.
+1 2 3
+4
+CHARTE GRAPHIQUE · V1.5 10 / 48
+=== page 11
+02 LE LOGO
+Construction
+Tout se mesure avec une seule unité : t, l’épaisseur d’un trait.
+PROPORTIONS VALEUR
+Trait t l’unité
+Hauteur d’x 4,4 t
+Capitale 6,1 t
+Descendante 2 t celle du g
+Pente 10° vers la droite
+Boucle du W 3,4 t diamètre
+Étincelle 1,9 t pointe à pointe
+Slogan 0,7 t capitale
+Largeur 21,4 t
+Ces proportions sont ﬁgées dans les ﬁchiers.
+Elles servent à vériﬁer, jamais à redessiner.
+capitale
+hauteur d’x
+ligne de base
+descendante
+10°
+t
+CHARTE GRAPHIQUE · V1.5 11 / 48
+=== page 12
+02 LE LOGO
+Zone de protection
+Le logo a besoin d’air. Cette marge lui appartient.
+2 t 2 t
+2 t 2 t
+Autour du logo, on laisse libre une marge
+égale à deux épaisseurs de trait (2 t).
+Rien n’entre dans cette zone : ni texte, ni
+image, ni autre logo, ni bord de page.
+C’est un minimum. Plus le logo respire,
+mieux il se lit.
+La règle est la même pour le symbole
+seul.
+DÉJÀ DANS LES FICHIERS
+Chaque ﬁchier du kit contient cette
+marge. Posé tel quel, bord à bord, le logo
+respecte sa zone de protection.
+CHARTE GRAPHIQUE · V1.5 12 / 48
+=== page 13
+02 LE LOGO
+Tailles minimales
+À 45 mm de large, le slogan fait encore 6 points. En dessous, il devient illisible.
+LARGEUR MINIMALE IMPRESSION ÉCRAN
+Logo 45 mm 250 px
+Symbole 6 mm 48 px
+W seul (favicon) sans objet 16 px
+Les minimums de broderie et de sérigraphie
+dépendent du support : à conﬁrmer sur un essai
+avec le prestataire.
+LOGO · TAILLE RÉELLE À L’IMPRESSION
+45 mm · minimum 70 mm · confortable
+SYMBOLE · TAILLE RÉELLE À L’IMPRESSION
+6 mm ·
+minimum
+10 mm · pied de
+page
+18 mm ·
+avatar
+30 mm ·
+couverture
+Sous 45 mm, le slogan ne se lit plus : on utilise le
+symbole.
+On ne retire jamais le slogan pour gagner de la
+place.
+Sous 48 px à l’écran, l’étincelle se bouche : le
+favicon montre le W seul.
+Pas de taille maximale : le logo est vectoriel.
+CHARTE GRAPHIQUE · V1.5 13 / 48
+=== page 14
+02 LE LOGO
+Couleurs et fonds
+Deux versions, l’orange et la blanche. On prend celle qui se détache nettement du fond.
+Blanc Wintg OUI Orange Wintg OUI Nuit OUI Cacao OUI Une autre couleur OUI
+Image sombre OUI Image claire OUI Image chargée OUI Zone chargée NON Couleur trop proche NON
+Le logo orange va sur les fonds clairs et sur les
+fonds très sombres.
+Le logo blanc va sur l’orange et sur toute
+couleur soutenue ou sombre.
+Sur une image, il se pose directement, dans
+une zone calme. Le cartouche ne sert que si
+l’image est trop chargée.
+CHARTE GRAPHIQUE · V1.5 14 / 48
+=== page 15
+02 LE LOGO
+Le symbole
+Quand le logo ne tient pas, le symbole prend le relais.
+Le W et son étincelle, sans le reste du mot.
+C’est la forme courte de la marque, pour les
+petits espaces.
+OÙ L’UTILISER
+Photo de proﬁl réseaux sociaux,
+messageries
+Favicon et
+icône
+onglet, écran d’accueil
+Objets badge, autocollant,
+broderie
+Petit format sous 45 mm de large
+Vidéo en coin d’image
+ORANGE SUR BLANC BLANC SUR ORANGE ORANGE SUR SOMBRE
+Il suit les mêmes règles de couleur que le
+logo.
+Il ne remplace pas le logo quand la place
+suﬃt : au premier contact, on montre le
+logo entier.
+CHARTE GRAPHIQUE · V1.5 15 / 48
+=== page 16
+02 LE LOGO
+Favicon et avatar
+Dans un onglet ou sur un écran d’accueil, la marque tient en un carré.
+FAVICON BLANC · CONSEILLÉ POUR LES SITES
+512 px 48 px 32 px 16 px
+FAVICON ORANGE
+512 px 48 px 32 px 16 px
+PHOTO DE PROFIL
+Le symbole occupe les deux tiers du cercle. La
+version blanche sur orange se repère le mieux
+dans un ﬁl.
+En 16 et 32 px, le favicon montre le W seul, plus
+gros.
+À partir de 48 px, l’étincelle revient.
+Les icônes pour téléphone sont livrées carrées : le
+système arrondit lui-même les angles.
+On ne met jamais le logo entier dans une icône.
+CHARTE GRAPHIQUE · V1.5 16 / 48
+=== page 17
+02 LE LOGO
+Les interdits
+Le logo ne se modiﬁe pas. Voici les dix erreurs les plus courantes.
+Sans slogan NON Redressé NON Étiré NON Autre couleur NON Deux couleurs NON
+En contour NON Ombre, dégradé NON Retapé NON Incliné NON Autre slogan NON
+Wintg
+L’évolution africaine entre nos mains.
+LA TECH AFRICAINE
+CHARTE GRAPHIQUE · V1.5 17 / 48
+=== page 18
+CHARTE GRAPHIQUE
+03
+Couleurs
+Deux couleurs font la marque : l’orange et le blanc. Une
+troisième, le cacao, porte les textes.
+À RETENIR
+Orange Wintg et Blanc Wintg : c’est la marque. Le blanc est
+chaud, jamais froid.
+Les textes sont en Cacao. L’orange ne sert pas aux petits
+textes.
+Le vert, le rouge, l’ambre et le bleu ne servent qu’à informer.
+CHARTE GRAPHIQUE · V1.5 18 / 48
+=== page 19
+03 COULEURS
+La palette
+Un orange franc, un blanc qui tire légèrement vers le beige, un brun profond pour écrire.
+Orange Wintg
+La couleur de la marque : le logo,
+les aplats, les boutons, les
+accents.
+#E67A1E
+230 · 122 · 30
+1 · 59 · 94 · 7
+28° · 80 % · 51 %
+Blanc Wintg
+Le fond de la marque. Un
+blanc chaud, avec une
+pointe de beige.
+#FFF8EF
+255 · 248 · 239
+2 · 3 · 7 · 0
+34° · 100 % · 97 %
+Cacao
+La couleur de l’écrit. Tous
+les textes sur fond clair.
+#3A1C0A
+58 · 28 · 10
+25 · 71 · 85 · 86
+22° · 71 % · 13 %
+CMJN calculé pour une impression
+oﬀset sur papier couché (proﬁl
+FOGRA39) : à valider sur une
+épreuve. Pas de référence Pantone à
+ce jour.
+H E X
+R V B
+C M J N
+T S L
+H E X
+R V B
+C M J N
+T S L
+H E X
+R V B
+C M J N
+T S L
+L’orange et le blanc se suﬃsent :
+une page Wintg se reconnaît
+sans son logo.
+Le Blanc Wintg remplace le
+blanc pur partout où la marque
+s’exprime.
+Le Cacao remplace le noir. Pas
+de noir pur, pas de gris froid.
+CHARTE GRAPHIQUE · V1.5 19 / 48
+=== page 20
+03 COULEURS
+Couleurs d’appui
+Six nuances de service. Elles découlent des trois couleurs de marque et ne les remplacent jamais.
+Orange profond
+Liens et mots en couleur dans un texte.
+Bouton survolé.
+#A84A08
+168 · 74 · 8
+4 · 71 · 96 · 36
+Orange pâle
+Fonds doux, encadrés, élément
+sélectionné.
+#FDE8D4
+253 · 232 · 212
+4 · 10 · 18 · 0
+Taupe
+Texte secondaire, légendes.
+#6E5846
+110 · 88 · 70
+53 · 57 · 69 · 33
+Argile
+Texte désactivé. Texte secondaire sur fond
+sombre.
+#B5A08C
+181 · 160 · 140
+32 · 35 · 44 · 5
+Filet
+Traits ﬁns, bordures, séparateurs.
+#EADFD0
+234 · 223 · 208
+11 · 12 · 20 · 0
+Blanc pur
+Cartes posées sur le Blanc Wintg.
+#FFFFFF
+255 · 255 · 255
+0 · 0 · 0 · 0
+H E X
+R V B
+C M J N
+H E X
+R V B
+C M J N
+H E X
+R V B
+C M J N
+H E X
+R V B
+C M J N
+H E X
+R V B
+C M J N
+H E X
+R V B
+C M J N
+CHARTE GRAPHIQUE · V1.5 20 / 48
+=== page 21
+03 COULEURS
+Couleurs d’état
+Quatre couleurs pour dire ce qui se passe. Elles n’appartiennent pas à la marque : elles informent.
+COULEUR SUR FOND CLAIR · TEINTE PÂLE SUR FOND SOMBRE · TEINTE CLAIRE
+Succès
+#1B7340
+CMJN 83 · 20 · 87 · 31
+Votre paiement est enregistré. Votre paiement est enregistré.
+Erreur
+#B32E1A
+CMJN 1 · 90 · 88 · 29
+Le paiement n’est pas passé. Le paiement n’est pas passé.
+Alerte
+#8A5A00
+CMJN 12 · 48 · 98 · 49
+Votre session expire dans 5 minutes. Votre session expire dans 5 minutes.
+Info
+#1D66A8
+CMJN 85 · 51 · 0 · 13
+Une mise à jour est disponible. Une mise à jour est disponible.
+Une couleur d’état ne s’utilise jamais seule : elle s’accompagne toujours
+d’un pictogramme et d’un texte.
+L’ambre de l’alerte est plus jaune et plus sombre que l’orange de la
+marque : on ne les confond pas.
+CHARTE GRAPHIQUE · V1.5 21 / 48
+=== page 22
+03 COULEURS
+Mode sombre
+Pour les applications, qui proposent un thème clair et un thème sombre.
+Nuit
+Le fond des
+applications en mode
+sombre.
+#171310
+23 · 19 · 16
+Surface
+Cartes et panneaux
+posés sur la Nuit.
+#221A14
+34 · 26 · 20
+Surfacehaute
+Menus, fenêtres,
+éléments survolés.
+#2E241C
+46 · 36 · 28
+SUR LA NUIT RÔLE CONTRASTE
+Blanc Wintg Textes et titres 17,5 : 1
+Argile Texte secondaire 7,4 : 1
+Orange
+Wintg
+Logo, liens,
+accents
+6,3 : 1
+H E X
+R V B
+H E X
+R V B
+H E X
+R V B
+Le sombre de Wintg est un brun très profond, pas
+un noir : il reste de la famille du Cacao.
+Sur fond sombre, le logo est orange ou blanc : les
+deux se lisent.
+Les aplats orange restent orange, avec leur texte
+en Cacao.
+Les bordures sont en #3B2F26, à peine visibles.
+CHARTE GRAPHIQUE · V1.5 22 / 48
+=== page 23
+03 COULEURS
+Contrastes
+Chaque couple est mesuré. Ce qui ne passe pas le seuil ne porte pas de texte.
+APERÇU COUPLE CONTRASTE USAGE
+Wintg écrit ainsi Cacao sur Blanc 14,8 : 1 Texte courant TOUT TEXTE
+Wintg écrit ainsi Taupe sur Blanc 6,3 : 1 Texte
+secondaire
+TOUT TEXTE
+Wintg écrit ainsi Orange profond sur Blanc 5,5 : 1 Liens, mots en
+couleur
+TOUT TEXTE
+Wintg écrit ainsi Cacao sur Orange 5,3 : 1 Texte et boutons
+sur orange
+TOUT TEXTE
+Wintg écrit ainsi Blanc sur Nuit 17,5 : 1 Texte sur fond
+sombre
+TOUT TEXTE
+Wintg écrit ainsi Orange sur Nuit 6,3 : 1 Logo et liens sur
+sombre
+TOUT TEXTE
+Wintg écrit ainsi Orange sur Blanc 2,8 : 1 Logo et grands
+aplats
+PAS DE TEXTE
+Wintg écrit ainsi Blanc sur Orange 2,8 : 1 Logo blanc sur
+orange
+PAS DE TEXTE
+LA RÈGLE À RETENIR
+Un bouton orange porte
+un texte Cacao, jamais un
+texte blanc.
+Le seuil est de 4,5 : 1 pour un texte
+(norme WCAG 2, niveau AA).
+L’orange sur blanc et le blanc sur
+orange restent sous ce seuil : ils sont
+réservés au logo et aux très grands
+titres, comme dans ce document.
+Pour un mot orange dans un texte, on
+prend l’Orange profond.
+CHARTE GRAPHIQUE · V1.5 23 / 48
+=== page 24
+03 COULEURS
+Proportions
+Les mêmes couleurs, dosées autrement selon le support. L’orange n’est jamais dilué en demi-teinte.
+PAGE CLAIRE · LE CAS GÉNÉRAL
+75 % 15 % 10 %
+Des solutions utiles, pensées pour
+l’humain.
+Découvrir
+Le blanc domine, l’orange attire l’œil sur un seul
+élément, le Cacao écrit.
+PAGE ORANGE · COUVERTURES, ANNONCES
+80 % 15 % 5 %
+L’orange couvre tout. Le logo et les titres sont en
+blanc, le texte courant en Cacao.
+PAGE SOMBRE · APPLICATIONS
+80 % 12 % 8 %
+Votre espace, de jour comme de
+nuit.
+Continuer
+La Nuit domine. L’orange reste rare : il signale
+l’action principale.
+CHARTE GRAPHIQUE · V1.5 24 / 48
+=== page 25
+CHARTE GRAPHIQUE
+04
+Typographie
+Une seule police : Slabo. Elle est dans le logo par son
+slogan, et dans tout ce que Wintg écrit.
+À RETENIR
+Slabo, et elle seule, pour les titres comme pour les textes.
+Elle n’a qu’une graisse : la hiérarchie se fait par la taille et la
+couleur.
+Des textes alignés à gauche, en Cacao, avec de l’air entre les
+lignes.
+CHARTE GRAPHIQUE · V1.5 25 / 48
+=== page 26
+04 TYPOGRAPHIE
+Slabo
+La police de Wintg. Une seule famille, une seule graisse, pour tout.
+Une police à empattements rectangulaires,
+compacte et très lisible à l’écran. Dessinée par
+John Hudson (Tiro Typeworks) en 2013.
+DESSIN USAGE
+Slabo 27px Titres et textes, à partir de 18 px
+(13 pt).
+Slabo 13px Petits textes : légendes, étiquettes,
+mentions.
+Les ﬁchiers sont dans le kit (dossier police) et sur
+Google Fonts.
+AaL’évolution africaine
+entre nos mains.
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz
+0123456789 · é è ê à ç ù œ · « » ’ ? ! & @ €
+Les deux dessins forment une seule police :
+chacun est réglé pour sa taille.
+Elle est libre et gratuite (licence SIL OFL 1.1), y
+compris pour un usage commercial.
+Elle n’existe ni en gras ni en italique. C’est
+voulu : on n’en fabrique pas.
+CHARTE GRAPHIQUE · V1.5 26 / 48
+=== page 27
+04 TYPOGRAPHIE
+Hiérarchie
+Sept niveaux, du titre à l’étiquette. On les distingue par la taille, jamais par la graisse.
+NIVEAU APERÇU ÉCRAN ·
+IMPRESSION INTERLIGNE
+TITRE 1
+Wintg avance. 48 px · 36 pt 1,05
+TITRE 2 Des solutions concrètes 32 px · 24 pt 1,1
+TITRE 3 Pensées pour l’humain 24 px · 18 pt 1,2
+CHAPEAU Une phrase qui résume la page avant le
+texte.
+20 px · 15 pt 1,35
+TEXTE Le texte courant, en Cacao, sur des lignes de 50 à 75
+signes.
+18 px · 13 pt 1,45
+LÉGENDE Légendes, mentions, notes de bas de page. 13 px · 9,5 pt 1,4
+ÉTIQUETTE CAPITALES ESPACÉES 11 px · 8 pt 1,3
+Trois tailles par page suﬃsent
+presque toujours.
+Un titre est plus gros, pas plus
+gras.
+Du Titre 1 à la Légende, tout est en
+Cacao. Le Taupe sert au texte
+secondaire.
+Sous 18 px, on passe au dessin
+Slabo 13px.
+L’étiquette est le seul texte en
+capitales : espacée de 0,14 em,
+jamais plus de quelques mots.
+CHARTE GRAPHIQUE · V1.5 27 / 48
+=== page 28
+04 TYPOGRAPHIE
+Composer un texte
+Slabo n’a qu’une voix. Ces quelques règles suﬃsent à la faire bien parler.
+ALIGNÉ À GAUCHE, AÉRÉ, EMPHASE PAR LA COULEUR OUI
+Wintg développe des solutions concrètes, utiles et inclusives. Chaque solution
+part d’un besoin réel, se construit avec celles et ceux qui l’utilisent, et se mesure à
+ce qu’il change pour eux.
+JUSTIFIÉ, SERRÉ, FAUX GRAS, FAUSSE ITALIQUE, CAPITALES NON
+WINTG développe des solutions concrètes, utiles et inclusivesconcrètes, utiles et inclusives. Chaque solution
+part d’un , se construit avec celles et ceux qui l’utilisent, et se mesure à
+ce qu’il change pour eux.
+besoin réel
+Pour insister, on change la couleur (Orange profond) ou la taille. Rien d’autre.
+Un texte long se compose à gauche, en drapeau. On ne centre que quelques mots.
+Interligne de 1,4 à 1,45 pour le texte, de 1,05 à 1,2 pour les titres.
+TYPOGRAPHIE FRANÇAISE
+Espace avant : ; ? ! Qui parle ? Wintg.
+Guillemets français « Entre nos mains »
+Apostrophe courbe l’évolution, pas
+l'évolution
+Milliers séparés 1 500 F CFA
+Capitales
+accentuées
+À Lomé, État, Éducation
+SI SLABO NE PEUT PAS SE CHARGER
+Dans un courriel ou un document partagé, la
+police de secours est Georgia, puis la police à
+empattements du système. Jamais une police sans
+empattements.
+CHARTE GRAPHIQUE · V1.5 28 / 48
+=== page 29
+04 TYPOGRAPHIE
+Sur le web
+Deux lignes pour charger Slabo, une dizaine de variables pour toute la marque.
+DANS LE <HEAD> DE LA PAGE
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Slabo+13px&family=Slabo+27px&display=swap" r
+el="stylesheet">
+LES VARIABLES DE LA MARQUE
+:root {
+  --orange: #E67A1E;   --blanc: #FFF8EF;   --cacao: #3A1C0A;
+  --orange-profond: #A84A08;   --orange-pale: #FDE8D4;
+  --taupe: #6E5846;   --argile: #B5A08C;   --filet: #EADFD0;
+  --titre: "Slabo 27px", Georgia, serif;
+  --petit: "Slabo 13px", Georgia, serif;
+}
+body  { font: 18px/1.45 var(--titre); color: var(--cacao); background: var(--blanc); }
+h1    { font-size: 48px; line-height: 1.05; font-weight: 400; }
+small { font: 13px/1.4 var(--petit); }
+a     { color: var(--orange-profond); }
+b, strong { font-weight: 400; color: var(--orange-profond); } Pour ne dépendre d’aucun service
+extérieur, on peut héberger soi-même les
+ﬁchiers du dossier police : la licence le
+permet.
+Les deux dessins se chargent ensemble :
+deux petits ﬁchiers.
+font-weight: 400 partout. Sans cela, le
+navigateur fabrique un faux gras sur les
+titres.
+Le nom des polices contient « px », mais
+elles s’emploient à toutes les tailles.
+Le ﬁchier wintg-variables.css du kit
+contient toutes les couleurs, clair et
+sombre.
+CHARTE GRAPHIQUE · V1.5 29 / 48
+=== page 30
+CHARTE GRAPHIQUE
+05
+Éléments graphiques
+Autour du logo, deux formes seulement : l’étincelle, qui
+ponctue, et le motif, qui habille les surfaces.
+À RETENIR
+L’étincelle ponctue : une puce, un accent. Jamais une pluie
+d’étoiles.
+Le motif est un pavage géométrique : ton sur ton en fond, vif
+en ruban.
+En fond, il ne parle jamais plus fort que ce qu’il porte.
+CHARTE GRAPHIQUE · V1.5 30 / 48
+=== page 31
+05 ÉLÉMENTS GRAPHIQUES
+L’étincelle
+Le point du i, sorti du logo. C’est le plus petit signe de la marque.
+En semis décoratif NON Tournée NON Avec lueur ou dégradé NON
+QUATRE BRANCHES · CÔTÉS
+CREUSÉS
+EN FIN DE TITRE
+Nosservices
+Comme dans ce
+document : une seule, à
+droite du dernier mot.
+EN PUCE DE LISTE
+Éducation
+Finance
+Médias
+À la hauteur des
+minuscules du texte.
+POUR SIGNALER UNE
+NOUVEAUTÉ
+Nouveau
+Dans une étiquette, à
+gauche du mot.
+Elle reste droite et à plat, dans la couleur du logo qu’elle accompagne.
+Une par titre, une par ligne : elle ponctue, elle ne décore pas.
+CHARTE GRAPHIQUE · V1.5 31 / 48
+=== page 32
+05 ÉLÉMENTS GRAPHIQUES
+Le motif
+Un pavage géométrique, dans l’esprit des tissus d’Afrique de l’Ouest. Le seul décor de la marque.
+VERSION FOND DES CASES TRAITS
+CLAIR Orange pâle Blanc Wintg
+ORANGE Orange Wintg Un ton dessous · #D96F14
+SOMBRE Nuit Surface haute
+VIF Orange Wintg Blanc Wintg
+CLAIR VIF · RUBANS ET BORDURES
+ORANGE SOMBRE
+Des cases irrégulières, chacune remplie d’un dessin
+simple : triangles emboîtés, rayures, zigzags, dents,
+points, chevrons.
+Par endroits, une case porte l’étincelle. C’est elle qui signe
+le motif.
+En fond, il est ton sur ton : on y pose le logo ou un titre,
+pas un texte long.
+La version vive, orange et blanc, sert aux rubans et aux
+bordures. Rien ne s’écrit dessus.
+Le carreau se répète sans raccord visible. On le cadre, on
+ne le déforme pas.
+CHARTE GRAPHIQUE · V1.5 32 / 48
+=== page 33
+CHARTE GRAPHIQUE
+06
+Interface
+Sites et applications parlent la même langue : un fond
+blanc chaud, un texte Cacao, une seule action en
+orange. Et la même chose en sombre.
+À RETENIR
+Une seule action principale par écran, en orange.
+Le clair et le sombre utilisent les mêmes composants.
+Des angles arrondis, pas d’ombre, pas de dégradé.
+CHARTE GRAPHIQUE · V1.5 33 / 48
+=== page 34
+06 INTERFACE
+Clair et sombre
+Le même écran, deux thèmes. On passe de l’un à l’autre sans rien redessiner.
+ÉLÉMENT THÈME CLAIR THÈME SOMBRE
+FOND Blanc Wintg Nuit
+CARTE Blanc pur Surface
+TEXTE Cacao Blanc Wintg
+TEXTE
+SECONDAIRE
+Taupe Argile
+BORDURE Filet #3B2F26
+ACTION
+PRINCIPALE
+Orange · texte
+Cacao
+Orange · texte
+Cacao
+LOGO Orange Orange ou blanc
+9:41
+A
+BONJOUR
+Que voulez-vous
+faire aujourd’hui ?
+VOS SERVICES
+Apprendre
+3 cours en cours
+Gérer mon argent
+Solde à jour
+Lancer un projet
+1 brouillon
+Commencer Plus tard
+Accueil Explorer Alertes Compte
+9:41
+A
+BONJOUR
+Que voulez-vous
+faire aujourd’hui ?
+VOS SERVICES
+Apprendre
+3 cours en cours
+Gérer mon argent
+Solde à jour
+Lancer un projet
+1 brouillon
+Commencer Plus tard
+Accueil Explorer Alertes Compte
+Les deux thèmes ont la même mise en page : seules les
+couleurs changent.
+L’orange ne change pas d’un thème à l’autre. C’est le repère.
+Écran de démonstration : il illustre les règles, pas une
+application existante.
+CHARTE GRAPHIQUE · V1.5 34 / 48
+=== page 35
+06 INTERFACE
+Composants
+Les briques de base. Elles suﬃsent à construire la plupart des écrans.
+THÈME CLAIR
+Continuer Annuler
+Indisponible En savoir plus
+ADRESSE E-MAIL
+aﬁ@exemple.tg
+Champ actif : bordure
+orange
+TÉLÉPHONE
++228 71 23
+Numéro incomplet
+Votre demande est enregistrée.
+Une carte
+Fond uni, bordure
+ﬁne, pas d’ombre.
+Nouveau
+THÈME SOMBRE
+Continuer Annuler
+Indisponible En savoir plus
+ADRESSE E-MAIL
+aﬁ@exemple.tg
+Champ actif : bordure
+orange
+TÉLÉPHONE
++228 71 23
+Numéro incomplet
+Votre demande est enregistrée.
+Une carte
+Fond uni, bordure
+ﬁne, pas d’ombre.
+Nouveau
+Bouton principal : fond Orange,
+texte Cacao, forme de pilule. Un
+seul par écran.
+Bouton secondaire : contour,
+sans fond.
+Lien : Orange profond, souligné.
+Champ : bordure Filet ; Orange
+quand il est actif ; rouge en cas
+d’erreur, avec un message.
+Carte : fond uni et bordure ﬁne.
+CHARTE GRAPHIQUE · V1.5 35 / 48
+=== page 36
+06 INTERFACE
+Formes et espacements
+Des angles ronds, de l’espace régulier, aucune ombre.
+Fond uni, bordure ﬁne OUI Ombre portée NON
+Moins il y a de règles, mieux elles sont suivies.
+C’est aussi cela, être frugal.
+RAYONS DES ANGLES
+Bouton, étiquette
+pilule
+Carte, panneau
+16 px
+Champ, message
+12 px
+Pastille de
+pictogramme
+10 px
+ESPACEMENTS · EN PIXELS, MULTIPLES DE 4
+4 8 16 24 32 48
+Tout est arrondi, comme les bouts du logo.
+Aucun angle vif.
+Pas d’ombre portée : la profondeur se lit par la
+couleur du fond et une bordure ﬁne.
+Les espacements suivent une échelle : 4, 8, 16,
+24, 32, 48. On ne s’en écarte pas.
+Une zone à toucher fait 44 px au minimum.
+Les marges d’un écran de téléphone : 16 px ;
+d’une page large : 24 px ou plus.
+CHARTE GRAPHIQUE · V1.5 36 / 48
+=== page 37
+CHARTE GRAPHIQUE
+07
+Mouvement
+Wintg bouge comme elle s’écrit : d’un seul geste, vers
+l’avant.
+À RETENIR
+Le logo animé dure 6,4 secondes. On ne le remonte pas
+autrement.
+Dans une interface, un mouvement dure moins d’une demi-
+seconde.
+Seule l’étincelle a le droit de scintiller.
+CHARTE GRAPHIQUE · V1.5 37 / 48
+=== page 38
+07 MOUVEMENT
+Le logo animé
+Le logo s’écrit sous nos yeux, en partant du W. Six instants.
+0,4 s Une goutte se pose.
+ 1,2 s Le W s’écrit d’un seul
+geste.
+1,8 s Le nœud se serre.
+2,1 s L’étincelle éclot.
+ 3,5 s Le mot s’écrit.
+ 4,7 s Le slogan se pose.
+CHRONOLOGIE · EN SECONDES
+le W l’étincelle le mot le slogan le logo reste
+DURÉE 6,4 s · 60 images par seconde
+FORMATS 16:9 (1920 × 1080) · 9:16 (1080 ×
+1920)
+COULEURS Orange sur Blanc Wintg
+SON inclus, facultatif
+0 0,6 1,8 3 4,4 5,2 6,4
+En ouverture ou en ﬁn de vidéo, à l’écran de
+lancement d’une application, à la ﬁn d’une
+présentation.
+On ne l’accélère pas, on ne le recadre pas,
+on ne change pas son fond.
+Il se joue une fois. Il ne tourne pas en
+boucle.
+Sans le son, il reste complet.
+CHARTE GRAPHIQUE · V1.5 38 / 48
+=== page 39
+07 MOUVEMENT
+Principes de mouvement
+Trois gestes tirés du logo animé. Ils donnent le même caractère à toutes les interfaces.
+MOUVEMENT DURÉE EXEMPLE
+Retour au toucher 120 ms un bouton qui s’enfonce
+Transition d’un élément 240 ms une carte, un menu, un message
+Changement d’écran 360 ms d’une page à l’autre
+Scintillement 500 ms l’étincelle, une seule fois
+S’écrire
+Les formes apparaissent
+en se traçant, de gauche à
+droite, comme le W.
+Se nouer
+À l’arrivée, un léger
+rebond, puis l’élément se
+ﬁxe. Jamais deux rebonds.
+Scintiller
+L’étincelle grossit, fait un
+quart de tour et revient.
+Pour une réussite, une
+nouveauté.
+Un mouvement part vite et ralentit à
+l’arrivée.
+Il sert à comprendre : d’où vient un
+élément, où il va. Il ne décore pas.
+Un seul mouvement à la fois attire l’œil.
+Si la personne a demandé à son
+appareil de réduire les animations, on
+les coupe.
+LA COURBE, POUR LES
+DÉVELOPPEURS
+cubic-bezier(.2, .8, .2, 1)
+CHARTE GRAPHIQUE · V1.5 39 / 48
+=== page 40
+CHARTE GRAPHIQUE
+08
+Applications
+La marque posée sur ses premiers supports : les
+réseaux, la signature, les coordonnées, le cachet, les
+documents.
+À RETENIR
+Sur les réseaux, la photo de proﬁl est le symbole blanc sur
+orange.
+Sur ce que Wintg développe, on lit « Propulsé par », puis le
+logo.
+Les coordonnées s’écrivent toujours dans le même ordre.
+CHARTE GRAPHIQUE · V1.5 40 / 48
+=== page 41
+08 APPLICATIONS
+Réseaux sociaux
+Une phrase, et toutes les mains qui la portent. Les deux comptes sont habillés de la même façon.
+RÉSEAU IMAGE TAILLE
+X Photo de proﬁl 400 × 400 px ronde
+X Bannière 1500 × 500 px
+LINKEDIN Logo de la page 400 × 400 px carré
+LINKEDIN Couverture 1128 × 191 px
+Une version claire est dans le kit. Les réseaux changent
+leurs formats : vériﬁer les tailles au moment de la mise en
+ligne.
+Wintg @wintg_oﬃciel X
+Wintg wintgoﬃciel LINKEDIN
+Bannière : le slogan, en très grand. Rien d’autre à lire.
+« africaine » est surligné en orange ; « entre nos mains. »
+est pris dans un cadre de sélection, comme un objet que
+l’on tient.
+Autour, des curseurs portent des prénoms : ce sont les
+mains. Leurs étiquettes restent hors du texte.
+Le fond porte le motif, un ton plus bas que d’habitude.
+Le bas à gauche reste vide : la photo de proﬁl, le symbole
+blanc sur orange, le recouvre.
+CHARTE GRAPHIQUE · V1.5 41 / 48
+=== page 42
+08 APPLICATIONS
+Propulsé par
+La signature de Wintg sur ce qu’elle développe.
+SUR CLAIR · SUR SOMBRE · SUR ORANGE · EN BLANC SUR UNE COULEUR
+Aide Conditions Conﬁdentialité C’est une signature, pas une publicité : elle
+reste plus discrète que ce qu’elle signe.
+EN PIED DE PAGE · LE LETTRAGE SEUL
+1,7 tSlabo, corps 3,9 t même ligne de base
+EN GRAND, DÈS 250 PX DE LOGO · LE LOGO ENTIER, AVEC SON SLOGAN
+On écrit « Propulsé par », puis vient le logo.
+Le nom ne se retape pas : c’est le logo qui se
+lit.
+Tout tient sur une ligne ; le texte se pose sur
+la ligne de base du lettrage.
+En pied de page, le slogan serait illisible : la
+mention porte le lettrage seul. C’est la seule
+exception à la règle du slogan.
+Dès que le logo atteint 250 px de large
+(45 mm), on reprend le logo entier.
+Hauteur minimale : 24 px. La mention
+renvoie vers wintg.group.
+Le ﬁchier est d’un seul bloc, texte compris :
+on ne recompose rien.
+CHARTE GRAPHIQUE · V1.5 42 / 48
+=== page 43
+08 APPLICATIONS
+Coordonnées
+Les mêmes informations, écrites partout de la même manière.
+ÉLÉMENT FORME
+TÉLÉPHONE +228 71 23 07 58 indicatif, puis les chiﬀres par paires
+COURRIEL contact@wintg.group tout en minuscules
+SITE wintg.group sans « www » ni « https:// »
+RÉSEAUX @wintg_oﬃciel sur X ; wintgoﬃciel sur LinkedIn
+LE BLOC COMPLET · DOCUMENTS, PAGES DE
+CONTACT
+Wintg
+Lomé, Togo
+contact@wintg.group
+wintg.group
++228 71 23 07 58
++228 93 78 66 94
+X @wintg_oﬃciel LinkedIn wintgoﬃciel
+SUR UNE LIGNE · PIEDS DE PAGE
+Wintg Lomé, Togo contact@wintg.group
+wintg.group +228 71 23 07 58
+L’ordre ne change pas : nom, ville, courriel, site, téléphone, réseaux.
+Sur une ligne, les éléments sont séparés par une étincelle ou un point médian.
+Les pictogrammes sont en Orange, le texte en Cacao.
+On ne donne que les coordonnées utiles au lecteur : un numéro suﬃt souvent.
+CHARTE GRAPHIQUE · V1.5 43 / 48
+=== page 44
+08 APPLICATIONS
+Le cachet
+La marque à l’encre, pour les documents signés.
+Les ﬁchiers du fabricant sont en noir et en
+tracés (dossier cachet). Le RCCM et le NIF
+ne ﬁgurent pas sur le cartouche : ils
+s’ajouteront sur demande.
+Le sceau Ø 40 MM Le cartouche 60 × 30 MM
+TAILLE RÉELLE
+ENCRE NOIRE
+Deux cachets, deux usages : le sceau valide
+une signature ; le cartouche donne les
+coordonnées.
+Les deux portent la devise.
+Une seule encre. Le noir est conseillé : c’est
+l’encre courante la plus proche du Cacao.
+L’orange pâlit à la photocopie.
+Le cachet se pose droit, sur une zone vide
+du papier. Jamais sur le logo ni sur un texte.
+On ne le réduit pas : sous ces tailles, la
+devise ne se lit plus.
+CHARTE GRAPHIQUE · V1.5 44 / 48
+=== page 45
+08 APPLICATIONS
+Le cadre
+Deux rubans de motif encadrent les documents et les e-mails. Le logo ouvre, l’adresse du site ferme.
+DOCUMENT · PAGE A4
+E-MAIL · 600 PX DE LARGE
+COTE A4 E-MAIL
+Marge au bord 9 mm 18 px
+Épaisseur du ruban 9 mm 24 px
+Largeur du logo 54 mm 250 px
+Écart aux ouvertures 5 mm 14 px
+Deux rubans de motif vif : le haut et la droite
+d’un côté, la gauche et le bas de l’autre.
+Le logo occupe l’ouverture en haut à gauche ;
+l’adresse du site, celle d’en bas à droite.
+Le cadre reste en retrait du bord : il s’imprime
+sur n’importe quelle imprimante.
+Le texte reste à l’intérieur, sur fond uni. Rien
+ne s’écrit sur les rubans.
+CHARTE GRAPHIQUE · V1.5 45 / 48
+=== page 46
+CHARTE GRAPHIQUE
+09
+Fichiers
+Tout ce qu’il faut pour utiliser la marque sans la
+redessiner.
+À RETENIR
+On part toujours d’un ﬁchier du kit, jamais d’une capture
+d’écran.
+Le SVG pour le web, le PNG pour les documents, le .ai pour
+l’imprimeur.
+Un doute ? On demande au référent de la marque.
+CHARTE GRAPHIQUE · V1.5 46 / 48
+=== page 47
+09 FICHIERS
+Le kit
+Quatorze dossiers. Chaque ﬁchier porte un nom qui dit ce qu’il contient.
+DOSSIER CONTENU
+charte/ ce document
+logo/ logo et symbole, orange et blanc, en SVG et en PNG
+favicon/ orange et blanc : .ico, .svg, 16 à 512 px, icône pour iPhone
+signature/ « Propulsé par » et le logo : clair, sombre, orange, blanc
+reseaux/ bannières et photo de proﬁl pour X et LinkedIn
+apercu_de_lien/ l’image d’un lien partagé, en trois formats, et ses balises
+email/ la signature d’e-mail et l’e-mail type
+documents/ le papier à en-tête A4 et le gabarit des PDF
+cachet/ le sceau et le cartouche, en noir, pour le fabricant
+elements/ l’étincelle et le motif, en quatre versions
+web/ wintg-variables.css : couleurs et polices, clair et sombre
+police/ Slabo 27px, Slabo 13px et leur licence
+animation/ le logo animé, en 16:9 et en 9:16
+illustrator/ tout le kit en .ai, à retoucher dans Illustrator ; .eps du logo
+POUR… ON PREND
+Site, application logo/ · SVG
+Document, présentation logo/ · PNG
+Imprimeur, enseigne illustrator/logo/ · .ai ou .pdf
+Pied de page d’un site signature/ · SVG
+Proﬁl, bannière reseaux/
+Lien partagé apercu_de_lien/ · .jpg
+Courrier, proposition documents/
+Fabricant de tampons cachet/ · .pdf
+Onglet du navigateur favicon/blanc/ · favicon.ico
+Retouche illustrator/ · .ai
+Le blanc des ﬁchiers est le Blanc Wintg, pas un blanc pur.
+Dans illustrator/, le texte reste du texte : installer Slabo
+d’abord.
+CHARTE GRAPHIQUE · V1.5 47 / 48
+=== page 48
+09 FICHIERS
+Avant de publier
+Huit vériﬁcations. Si l’une échoue, on corrige avant d’envoyer.
+Le logo vient d’un ﬁchier du kit.
+Il porte son slogan, et le slogan se lit.
+Il est orange ou blanc, et il se détache nettement du fond.
+Sa zone de protection est libre.
+Les textes sont en Slabo, en Cacao, alignés à gauche.
+Aucun texte courant n’est en orange sur blanc, ni en blanc sur orange.
+Il n’y a ni faux gras, ni dégradé, ni ombre.
+Le texte vouvoie, et le nom s’écrit Wintg.
+RÉFÉRENT DE LA MARQUE
+TCHONA Ayéssan Samuel
+samueltchona@wintg.group
+CE DOCUMENT
+Charte graphique Wintg, version 1.5,
+octobre 2026.
+Toute version plus récente remplace celle-
+ci.
+MARQUE NON DÉPOSÉE
+Le nom et le logo ne sont pas encore
+déposés : on n’ajoute ni ® ni ™. Un dépôt
+auprès de l’OAPI est à prévoir.
+CHARTE GRAPHIQUE · V1.5 48 / 48

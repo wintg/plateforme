@@ -1,0 +1,52 @@
+/* Wintg — variables de la marque (charte graphique v1.5)
+   Polices : <link href="https://fonts.googleapis.com/css2?family=Slabo+13px&family=Slabo+27px&display=swap" rel="stylesheet"> */
+:root {
+  /* marque */
+  --orange: #E67A1E;
+  --blanc: #FFF8EF;            /* Blanc Wintg : un blanc chaud */
+  --cacao: #3A1C0A;
+  /* appui */
+  --orange-profond: #A84A08;   /* liens, mots en couleur */
+  --orange-pale: #FDE8D4;
+  --taupe: #6E5846;            /* texte secondaire */
+  --argile: #B5A08C;
+  --filet: #EADFD0;            /* bordures */
+  --blanc-pur: #FFFFFF;        /* cartes */
+  /* états */
+  --succes: #1B7340;  --succes-pale: #E2F1E6;
+  --erreur: #B32E1A;  --erreur-pale: #FBE2DC;
+  --alerte: #8A5A00;  --alerte-pale: #FAEFD0;
+  --info: #1D66A8;    --info-pale: #E0EDF8;
+  /* rôles (thème clair) */
+  --fond: var(--blanc);
+  --carte: var(--blanc-pur);
+  --texte: var(--cacao);
+  --texte-secondaire: var(--taupe);
+  --bordure: var(--filet);
+  --action: var(--orange);
+  --action-texte: var(--cacao);   /* un bouton orange porte un texte Cacao */
+  --lien: var(--orange-profond);
+  /* typographie */
+  --titre: "Slabo 27px", Georgia, serif;
+  --petit: "Slabo 13px", Georgia, serif;
+  /* formes */
+  --rayon-carte: 16px;  --rayon-champ: 12px;  --rayon-pastille: 10px;  --rayon-pilule: 999px;
+  --mouvement: cubic-bezier(.2, .8, .2, 1);
+}
+/* thème sombre : mêmes rôles, autres couleurs */
+[data-theme="dark"] {
+  --fond: #171310;
+  --carte: #221A14;
+  --carte-haute: #2E241C;
+  --texte: var(--blanc);
+  --texte-secondaire: var(--argile);
+  --bordure: #3B2F26;
+  --lien: var(--orange);
+  --succes: #6FCF97;  --erreur: #FF8A75;  --alerte: #F2C14E;  --info: #7CC4F5;
+  --succes-pale: var(--carte);  --erreur-pale: var(--carte);  --alerte-pale: var(--carte);  --info-pale: var(--carte);
+}
+body { font: 18px/1.45 var(--titre); font-weight: 400; color: var(--texte); background: var(--fond); }
+h1, h2, h3, b, strong { font-weight: 400; }
+b, strong, a { color: var(--lien); }
+small { font: 13px/1.4 var(--petit); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

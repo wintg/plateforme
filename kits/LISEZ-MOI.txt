@@ -1,0 +1,14 @@
+Wintg — kits de marque (octobre 2026)
+=====================================
+
+Trois dossiers, un par marque :
+
+  1_Wintg_kit_v1.5     la marque mère : logo, charte, documents, e-mails, réseaux, cachet
+  2_tchin_kit_v1.0     la solution de paiement : logo, charte, supports marchands, réseaux, application
+  3_letou_kit_v2.0     l'assistant IA : logo, charte, états animés du « o », réseaux, application
+
+Dans chaque dossier, le fichier LISEZ-MOI.txt explique chaque sous-dossier.
+Les fichiers à diffuser (SVG, PNG, JPG, PDF) sont rangés par usage (logo, reseaux, documents...).
+Les fichiers à retoucher dans Adobe Illustrator sont dans le sous-dossier illustrator/ de chaque kit.
+
+Contact : contact@wintg.group · +228 73 38 49 90 · Lomé – Togo

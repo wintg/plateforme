@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\LetouDiscussion;
+use App\Models\LetouMessage;
+use App\Models\LetouRessource;
+use App\Models\Setting;
+use App\Services\LetouAgent;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Letou dans l'administration (21 oct. 2026) : ses ressources d'étude (données par l'admin : texte, PDF,
+ * Word, Excel… ; ou apprises des discussions, à garder ou retirer) et ses réglages (modèles, voix).
+ * Le modèle n'est jamais dit au marchand : Letou est Letou.
+ */
+class LetouController extends Controller
+{
+    public function index(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $origine = in_array($request->query('origine'), ['admin', 'appris'], true) ? $request->query('origine') : null;
+        $ressources = LetouRessource::query()
+            ->when($origine, fn ($x) => $x->where('origine', $origine))
+            ->when($q !== '', fn ($x) => $x->where(fn ($y) => $y->where('titre', 'like', '%'.$q.'%')->orWhere('contenu', 'like', '%'.$q.'%')))
+            ->latest()->paginate(30)->withQueryString();
+
+        return view('admin.letou', [
+            'ressources' => $ressources, 'q' => $q, 'origine' => $origine,
+            'compte' => ['admin' => LetouRessource::where('origine', 'admin')->count(), 'appris' => LetouRessource::where('origine', 'appris')->count()],
+            'stats' => ['discussions' => LetouDiscussion::count(), 'messages' => LetouMessage::count(), 'marchands' => LetouDiscussion::distinct('user_id')->count('user_id')],
+            'reglages' => ['chat' => LetouAgent::modeleChat(), 'live' => LetouAgent::modeleLive(), 'transcription' => LetouAgent::modeleVoix(), 'voix' => LetouAgent::voix()],
+            'pret' => LetouAgent::pret(),
+        ]);
+    }
+
+    public function reglages(Request $request)
+    {
+        $d = $request->validate([
+            'chat' => 'nullable|string|max:60', 'live' => 'nullable|string|max:60', 'transcription' => 'nullable|string|max:60',
+            'voix' => 'nullable|in:alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar',
+        ]);
+        Setting::put('letou_modele_chat', trim((string) ($d['chat'] ?? '')) ?: null);
+        Setting::put('letou_modele_live', trim((string) ($d['live'] ?? '')) ?: null);
+        Setting::put('letou_modele_transcription', trim((string) ($d['transcription'] ?? '')) ?: null);
+        Setting::put('letou_voix', $d['voix'] ?? null);
+
+        return back()->with('ok', 'Réglages de Letou enregistrés.');
+    }
+
+    public function ajouter(Request $request)
+    {
+        $d = $request->validate([
+            'titre' => 'required|string|max:160', 'contenu' => 'nullable|string|max:200000',
+            'fichier' => 'nullable|file|max:30720|mimes:pdf,doc,docx,xls,xlsx,csv,txt,md,ppt,pptx,odt,ods,odp,rtf,json',
+        ]);
+        $contenu = trim((string) ($d['contenu'] ?? ''));
+        $chemin = null;
+        if ($request->hasFile('fichier')) {
+            $f = $request->file('fichier');
+            $ext = strtolower($f->getClientOriginalExtension());
+            $chemin = $f->storeAs('letou-ressources', Str::random(24).'.'.$ext, 'local');
+            // Un PDF est lu par la tâche letou:apprendre (pdftotext, qui ne tourne pas dans le site) ; le reste tout de suite.
+            if ($ext !== 'pdf') {
+                $lu = LetouAgent::lireDocument(Storage::disk('local')->path($chemin), $ext);
+                $contenu = trim($contenu."\n\n".(string) $lu);
+            }
+        }
+        if ($contenu === '' && ! $chemin) {
+            return back()->withErrors(['contenu' => 'Écrivez le contenu ou joignez un fichier.'])->withInput();
+        }
+        LetouRessource::create(['titre' => trim($d['titre']), 'contenu' => $contenu, 'origine' => 'admin', 'fichier' => $chemin, 'actif' => true]);
+
+        return back()->with('ok', $chemin && $contenu === '' ? 'Ressource ajoutée : le PDF sera lu dans quelques minutes.' : 'Ressource ajoutée.');
+    }
+
+    public function modifier(Request $request, LetouRessource $r)
+    {
+        $d = $request->validate(['titre' => 'required|string|max:160', 'contenu' => 'nullable|string|max:200000', 'actif' => 'nullable|boolean']);
+        $r->update(['titre' => trim($d['titre']), 'contenu' => trim((string) ($d['contenu'] ?? $r->contenu)), 'actif' => $request->boolean('actif')]);
+
+        return back()->with('ok', 'Ressource enregistrée.');
+    }
+
+    public function supprimer(LetouRessource $r)
+    {
+        if ($r->fichier) {
+            Storage::disk('local')->delete($r->fichier);
+        }
+        $r->delete();
+
+        return back()->with('ok', 'Ressource supprimée.');
+    }
+}

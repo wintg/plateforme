@@ -1,0 +1,123 @@
+Tchin — kit de la marque, version 1.0
+=====================================
+
+Tchin est une solution Wintg. La marque partage tout avec Wintg : les couleurs, la police (Slabo),
+le motif, les documents et les e-mails. Seuls le logo et la voix changent.
+Tout part de la charte graphique : charte/Tchin_charte_graphique_v1.0.pdf (52 pages).
+
+Les couleurs (celles de Wintg, qui gardent leur nom)
+  Orange Wintg   #E67A1E   le logo, les aplats, les boutons
+  Blanc Wintg    #FFF8EF   le fond de la marque : un blanc chaud, avec une pointe de beige
+  Cacao          #3A1C0A   tous les textes
+  Un bouton orange porte un texte Cacao, jamais un texte blanc.
+
+Le logo : une pile de trois pièces au trait, et « tchin » dans les lettres de Wintg.
+  La pile et le mot vont toujours ensemble. La pile peut voyager seule ; le mot seul ne sert que dans l'application.
+  Deux versions, orange et blanche : on prend celle qui se détache le mieux du fond.
+  Le noir ne sert qu'à l'impression en une couleur (cachet, fax, gravure).
+  Sous 25 mm de large (120 px), on utilise la pile seule. Sous 48 px, la pile passe à deux pièces (favicon).
+
+Deux sortes de fichiers
+  À diffuser      dans chaque dossier : SVG, PNG, JPG, PDF. Tout le texte y est en tracés : rien à installer.
+  À retoucher     dans illustrator/ : un fichier .ai par élément, à ouvrir dans Adobe Illustrator.
+
+charte/          la charte graphique, en PDF
+logo/            SVG (vectoriel) et PNG à fond transparent
+  tchin_logo_orange / _blanc / _noir       le logo
+  tchin_symbole_orange / _blanc / _noir    la pile seule, pour les petits espaces
+  tchin_mot_orange / _blanc / _noir        le mot seul : dans l'application seulement
+  apercus/                                 trois images pour voir le rendu sur blanc, sur orange et sur sombre
+logo_combine/    Tchin et Wintg ensemble (jamais d'autre montage)
+  tchin_wintg_...                 « tchin | Wintg » : en-tête des documents et des e-mails, cachet, contrats, factures
+  tchin_une_solution_wintg_...    « tchin, une solution Wintg » : écran de démarrage, fin de vidéo, couverture de dossier
+signature/       « Propulsé par Wintg » : la signature de Wintg, reprise telle quelle, pour le pied de page de tchin.tech
+  Hauteur minimale : 24 px. Lien : https://wintg.group
+favicon/
+  blanc/    pile blanche sur carré orange   (conseillé pour les sites)
+  orange/   pile orange sur carré Blanc Wintg
+            favicon.ico (16, 32, 48 px) · favicon.svg · favicon-16/-32/-48.png
+            apple-touch-icon.png (180 px) · icon-192.png · icon-512.png
+  a_coller_dans_le_head.html   les trois lignes à coller dans le <head> du site
+reseaux/         couvertures et photo de profil (PNG et JPG à la bonne taille, SVG)
+  tchin_facebook_couverture_sombre / _clair     1640 x 624 : le texte reste dans la zone centrale (Facebook recadre sur téléphone)
+  tchin_whatsapp_couverture_sombre / _clair     1920 x 1080 : WhatsApp Business ; le texte est en haut, la photo de profil couvre le bas
+  tchin_photo_de_profil / _sombre               1080 x 1080 : la pile blanche sur orange, pour tous les comptes
+                                                (page Facebook, WhatsApp Business, chaîne WhatsApp, Telegram, Instagram)
+  Les réseaux changent leurs formats : vérifier les tailles au moment de la mise en ligne.
+apercu_de_lien/  l'image qui s'affiche quand on partage un lien de tchin.tech (Open Graph)
+  tchin_apercu_1200x630    le format général : WhatsApp, Facebook, Telegram, LinkedIn
+  tchin_apercu_1200x600    X (Twitter), grande carte
+  tchin_apercu_1200x1200   carré : vignettes de certaines messageries
+  .jpg   à mettre en ligne (léger) · .png   la même image, sans perte · .svg   vectoriel
+  balises.html   les lignes à coller dans le <head> ; les adresses des images sont à adapter
+  Après la mise en ligne, tester un lien dans une conversation : les messageries gardent l'ancienne image quelque temps.
+sondage/         la bannière du sondage « Votre avis sur Tchin », 1600 x 900 : _sombre (conseillée) et _clair
+                 .jpg   à mettre en ligne · .png   sans perte · .svg   vectoriel
+                 Le bouton « Je donne mon avis » n'est pas cliquable : mettre le lien du sondage dans le texte du message.
+                 Pour changer un texte : illustrator/sondage/..._texte_modifiable.svg (Slabo à installer).
+annonces/        les publications carrées, 1080 x 1080, sur le modèle des annonces déjà publiées (« Alerte de Sécurité »)
+  tchin_compte_suspendu_1080     comptes suspendus : écrire à contact@wintg.group, avec le numéro, l'activité, les justificatifs
+  police/                        les polices du modèle : Inspiration (le titre manuscrit) et Amarante (le texte), licence libre SIL OFL
+                                 Le fond (le motif, le personnage, les logos des opérateurs) est l'image du modèle : il reste une image.
+email/           les e-mails automatiques (Tchin n'envoie que ceux-là : personne n'écrit en son nom, donc pas de signature)
+  tchin_email_otp.html            le code de vérification
+  tchin_email_notification.html   le paiement reçu
+  images/                         le logo, le motif et la pile : à mettre en ligne sur https://tchin.tech/email/
+  _apercu.png / _apercu_telephone.png   ce que voit le client, sur ordinateur et sur téléphone
+  Les valeurs entre doubles accolades sont remplies par le serveur :
+    {{CODE}} {{PRENOM}} {{MONTANT}} {{PAYEUR}} {{MOYEN}} {{DATE}} {{REFERENCE}}
+documents/       le cadre de Wintg, avec « tchin | Wintg » en tête
+  tchin_papier_a4              le papier à en-tête, vide : .pdf (vectoriel), .png (300 points par pouce), .svg
+                               à poser en fond de page dans Word, Google Docs, Canva ou tout autre outil
+  tchin_document_gabarit.html  pour produire des PDF : ouvrir dans Chrome, puis Imprimer > Enregistrer au format PDF,
+                               en cochant « Graphiques d'arrière-plan »
+  tchin_document_exemple.pdf   ce que donne le gabarit
+  Dès que la société est immatriculée, le pied des factures et des contrats ajoute le RCCM et le NIF.
+cachet/          les deux cachets, en noir pur, à la taille réelle : à remettre tels quels au fabricant de tampons
+  tchin_cachet_sceau       rond, 40 mm : « tchin | Wintg » au centre, « Paiement Mobile Money », tchin.tech, Lomé – Togo, le slogan
+  tchin_cachet_cartouche   rectangle, 60 x 30 mm : « tchin | Wintg », la ville, le site, le courriel, le téléphone, le slogan
+  .pdf et .eps   vectoriels, tout en tracés · .svg   cotes en millimètres · .png   1200 points par pouce, noir sur blanc
+  La couleur de l'encre se choisit avec le tampon (noir conseillé). Ne pas réduire : le slogan ne se lirait plus.
+elements/        la pile et le motif (celui de Wintg, la pile à la place de l'étincelle)
+  tchin_pile_orange / _blanc
+  tchin_motif_clair / _orange / _sombre   ton sur ton : pour les fonds
+  tchin_motif_vif                         orange et blanc : pour les rubans et les bordures, jamais derrière un texte
+    _carreau   un carreau de 1200 px qui se répète sans raccord (SVG et PNG) ; en CSS : background: url(...) 0 0 / 600px
+    _fond      un fond prêt à l'emploi, 2560 x 1440 (PNG)
+app/             l'application
+  ios/tchin_ios_1024                       l'icône iOS, carrée, sans transparence (iOS arrondit lui-même)
+  android/tchin_play_store_512.png         l'icône du Play Store
+  android/adaptative/                      avant-plan (la pile), arrière-plan (orange), version monochrome : 108 dp = 432 px
+  android/notification/                    ic_stat_tchin : la pile à deux pièces, en blanc, de mdpi à xxxhdpi
+  demarrage/                               l'icône de démarrage Android 12 (fond à régler en orange), les écrans iOS et Android
+  play_store/                              la bannière 1024 x 500
+marchand/        le point de vente
+  autocollants/    « Payez ici avec Tchin » : vitrine 120 x 80 mm et rond 80 mm (PDF avec 3 mm de fond perdu, pour l'imprimeur)
+  affichette_qr/   « Scannez pour payer », A5 : _vide (le QR du commerçant se pose dans le carré) et _exemple
+  bouton_payer/    le bouton « Payer avec Tchin » pour les sites : orange (conseillé), sombre, clair ;
+                   a_coller_dans_la_page.html : le code, dont l'adresse du lien est à remplacer
+web/             tchin-variables.css : couleurs, polices et formes (celles de Wintg), thème clair et thème sombre
+police/          Slabo 27px et Slabo 13px (licence libre SIL OFL 1.1)
+animation/       le logo animé « Pile ou face », 4 s, avec le son (vidéo : pas de fichier Illustrator)
+  tchin_logo_animation_16x9.mp4   1920 x 1080
+  tchin_logo_animation_9x16.mp4   1080 x 1920 (statuts, Reels, TikTok)
+  Une pièce lancée retombe : TCHIN ; deux autres tombent dessus : tchin, tchin ; le mot sort de terre ; le point du i : tchin-tchin.
+
+illustrator/     tout le kit, à retoucher dans Adobe Illustrator
+  Avant tout : installer Slabo 27px et Slabo 13px (dossier police/). Sans elles, Illustrator remplace la police.
+  logo/ · logo_combine/    .ai, .eps, .pdf
+  favicon/ · elements/ · signature/ · reseaux/ · sondage/ · annonces/ · apercu_de_lien/ · email/ · documents/ · cachet/ · app/ · marchand/
+  charte/                  la charte : Fichier > Ouvrir, puis choisir la page ou toutes les pages
+  .ai    un PDF vectoriel qu'Illustrator ouvre directement (ce n'est pas un fichier enregistré depuis Illustrator).
+         Les formes sont des tracés modifiables ; 1 pixel du dessin = 1 point dans Illustrator.
+  .svg   présent à côté du .ai quand l'élément porte du texte à retaper (cachet, signature, bouton « Payer », sondage, annonces) :
+         le texte y reste du texte. Pour le reste, le .ai.
+  Le logo lui-même n'est jamais du texte : il est dessiné, on ne le retape pas.
+
+À savoir
+  Chaque fichier du logo contient déjà sa zone de protection (trois quarts de la hauteur d'x).
+  Le blanc des fichiers est le Blanc Wintg (#FFF8EF), pas un blanc pur.
+  Couleurs en RVB. Valeurs CMJN dans la charte (partie 03), à valider sur une épreuve.
+  Pour une question sur Tchin : contact@wintg.group · +228 73 38 49 90 · tchin.tech
+  Référent de la marque : TCHONA Ayéssan Samuel · samueltchona@wintg.group
+  Le dépôt du nom et du logo auprès de l'OAPI est en préparation : d'ici là, on n'ajoute ni ® ni ™.

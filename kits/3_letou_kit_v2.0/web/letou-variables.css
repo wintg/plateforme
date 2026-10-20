@@ -1,0 +1,74 @@
+/* letou — variables de la charte graphique v1.0 (octobre 2026)
+   Polices : JetBrains Mono et Figtree (SIL OFL 1.1), à charger depuis Google Fonts ou depuis le dossier polices/. */
+
+:root {
+  /* couleurs — thème clair */
+  --bg: #F2E8D9;          /* Sable */
+  --surface: #FFF4E3;     /* Crème */
+  --ink: #3A1C0A;         /* Cacao */
+  --muted: #6E5846;       /* Taupe */
+  --line: #D9C9B3;
+  --disabled: #E9DCC8;    /* Dune */
+  --accent: #E67A1E;      /* Orange letou */
+  --accent-hover: #F2902F;/* Mangue */
+  --on-accent: #3A1C0A;   /* Cacao : jamais de blanc ni de crème sur l'orange */
+  --accent-ink: #A84A08;  /* Terre cuite : texte d'accent et liens */
+  --success: #1B7340;  --success-vivid: #2FB463;  --success-bg: #D9EEDD;
+  --danger: #B32E1A;   --danger-vivid: #E5432B;   --danger-bg: #F8D9D0;
+  --warning: #8A5A00;  --warning-vivid: #EE9F33;  --warning-bg: #FBE6C2;
+  --info: #1D66A8;     --info-vivid: #62B4EE;     --info-bg: #D9EAF7;
+
+  /* la bille (réservé au symbole) */
+  --ball: radial-gradient(ellipse 86% 86% at 29% 25%, #FFC764 0%, #F2902F 50%, #D55C0B 100%);
+
+  /* thème de code */
+  --code-bg: #FFF4E3;
+  --code-text: #3A1C0A;
+  --code-keyword: #A84A08;
+  --code-function: #1D66A8;
+  --code-string: #1B7340;
+  --code-number: #8E3A80;
+  --code-type: #0B6E6E;
+  --code-comment: #6E5846;
+  --diff-add-bg: #D9EEDD;  --diff-del-bg: #F8D9D0;
+
+  /* typographie */
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-display: 56px;  --fs-h1: 36px;  --fs-h2: 22px;  --fs-h3: 16px;
+  --fs-lead: 20px;     --fs-body: 16px;  --fs-small: 14px;  --fs-label: 12px;  --fs-code: 14px;
+
+  /* formes */
+  --radius-s: 8px;  --radius-m: 12px;  --radius-l: 16px;  --radius-xl: 24px;  --radius-pill: 999px;
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;  --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px;  --space-8: 64px;
+  --shadow: 0 8px 24px rgba(58, 28, 10, .12);
+
+  /* mouvement */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --dur-fast: 160ms;  --dur-base: 300ms;  --dur-slow: 500ms;
+}
+
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #171310;  --surface: #221A14;  --ink: #FFF4E3;  --muted: #B5A08C;
+  --line: #3B2F26;  --disabled: #3B2F26;  --accent-ink: #F2902F;
+  --success: #8ED6A0;  --success-bg: #16351F;  --danger: #FF9C88;  --danger-bg: #44190F;
+  --warning: #FFC764;  --warning-bg: #3D2A08;  --info: #9CCFF5;  --info-bg: #10283B;
+  --code-bg: #171310;  --code-text: #FFF4E3;  --code-keyword: #F2902F;  --code-function: #7CC4F5;
+  --code-string: #8ED6A0;  --code-number: #F2A0C8;  --code-type: #6FD6CC;  --code-comment: #A39080;
+  --diff-add-bg: #16351F;  --diff-del-bg: #44190F;  --shadow: none;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #171310;  --surface: #221A14;  --ink: #FFF4E3;  --muted: #B5A08C;
+  --line: #3B2F26;  --disabled: #3B2F26;  --accent-ink: #F2902F;
+  --success: #8ED6A0;  --success-bg: #16351F;  --danger: #FF9C88;  --danger-bg: #44190F;
+  --warning: #FFC764;  --warning-bg: #3D2A08;  --info: #9CCFF5;  --info-bg: #10283B;
+  --code-bg: #171310;  --code-text: #FFF4E3;  --code-keyword: #F2902F;  --code-function: #7CC4F5;
+  --code-string: #8ED6A0;  --code-number: #F2A0C8;  --code-type: #6FD6CC;  --code-comment: #A39080;
+  --diff-add-bg: #16351F;  --diff-del-bg: #44190F;  --shadow: none;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

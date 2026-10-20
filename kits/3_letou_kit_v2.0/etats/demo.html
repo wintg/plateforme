@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>letou — les états du « o »</title>
+<style>
+@font-face{font-family:'JetBrains Mono';src:url('../polices/JetBrainsMono[wght].ttf');font-weight:100 800}@font-face{font-family:'Figtree';src:url('../polices/Figtree[wght].ttf');font-weight:300 900}
+:root{--sable:#F2E8D9;--creme:#FFF4E3;--cacao:#3A1C0A;--taupe:#6E5846;--terre:#A84A08;--nuit:#171310;--orange:#E67A1E;--ligne:#D9C9B3}
+*{box-sizing:border-box}body{margin:0;background:var(--sable);color:var(--cacao);font:16px/1.5 Figtree,system-ui,sans-serif;padding:32px 16px}
+.w{max-width:1080px;margin:0 auto}h1{font:800 30px/1.1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:-.02em;margin:0}
+h1:after{content:'';display:inline-block;width:.47em;height:.128em;border-radius:1em;background:var(--orange);margin-left:.09em}
+p.l{color:var(--taupe);max-width:640px}
+.stage{display:flex;gap:28px;align-items:center;background:var(--creme);border-radius:20px;padding:24px;margin:24px 0;flex-wrap:wrap}
+.stage .t{flex:1;min-width:240px}.stage h2{font:800 22px 'JetBrains Mono',monospace;margin:0 0 6px}
+code{font:14px 'JetBrains Mono',monospace;background:#E9DCC8;border-radius:6px;padding:2px 6px}
+label{display:block;margin-top:14px;font:600 13px 'JetBrains Mono',monospace;color:var(--taupe)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+button{all:unset;cursor:pointer;background:var(--creme);border-radius:16px;padding:16px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;font:700 14px 'JetBrains Mono',monospace;border:2px solid transparent}
+button:hover{border-color:var(--ligne)}button.on{border-color:var(--cacao)}
+h3{font:800 15px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--terre);margin:32px 0 12px}
+</style></head><body><div class="w">
+<h1>Les états du « o »</h1>
+<p class="l">Le « o » de letou montre ce qu’il fait. Tout se passe dans le cercle : le cercle ne bouge pas, ne sort pas, ne grossit pas. Clique sur un état pour le voir en grand.</p>
+<div class="stage"><letou-o id="big" etat="repos" size="180"></letou-o>
+<div class="t"><h2 id="nm">repos</h2><div id="rl"></div><div style="margin-top:10px"><code id="cd">&lt;letou-o etat="repos"&gt;&lt;/letou-o&gt;</code></div>
+<label>niveau de la voix (pour « parle » et « écoute ») : <span id="lv">automatique</span></label>
+<input id="r" type="range" min="0" max="100" value="0" style="width:100%"><label><input id="auto" type="checkbox" checked> automatique</label></div></div>
+<h3>États (le produit)</h3><div class="g" id="ge"></div><h3>Humeurs (les conversations)</h3><div class="g" id="gh"></div>
+</div>
+<script src="letou-o.js"></script>
+<script>
+const big=document.getElementById('big');
+function pick(e,b){big.etat=e.name;document.getElementById('nm').textContent=e.label;document.getElementById('rl').textContent=e.role||'Réaction dans une conversation.';
+ document.getElementById('cd').textContent=`<letou-o etat="${e.name}"></letou-o>`;document.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');}
+for(const e of LetouO.etats){const b=document.createElement('button');b.innerHTML=`<letou-o etat="${e.name}" size="72"></letou-o>${e.label.toLowerCase()}`;b.onclick=()=>pick(e,b);document.getElementById(e.groupe==='etat'?'ge':'gh').appendChild(b);}
+const r=document.getElementById('r'),a=document.getElementById('auto');
+function lv(){if(a.checked){big.niveau=null;document.getElementById('lv').textContent='automatique';}else{big.niveau=r.value/100;document.getElementById('lv').textContent=r.value+' %';}}
+r.oninput=()=>{a.checked=false;lv()};a.onchange=lv;
+</script></body></html>

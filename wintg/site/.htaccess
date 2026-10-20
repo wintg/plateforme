@@ -1,0 +1,59 @@
+# wintg.group - racine web
+# OpenLiteSpeed ne lit ici que les règles de réécriture ; les autres directives
+# servent si le site passe un jour sous Apache. tools/routeur.php reproduit ces règles en local.
+
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+
+# www.wintg.group → https://wintg.group (301)
+RewriteCond %{HTTP_HOST} ^www\.wintg\.group$ [NC]
+RewriteRule ^ https://wintg.group%{REQUEST_URI} [R=301,L]
+
+# http → https (301), y compris derrière un mandataire qui annonce le protocole
+RewriteCond %{HTTP_HOST} ^wintg\.group$ [NC]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !^https$ [NC]
+RewriteRule ^ https://wintg.group%{REQUEST_URI} [R=301,L]
+
+# Fichiers et dossiers cachés (.env, .git, .htaccess…) : refusés, sauf .well-known (certificats)
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule (^|/)\. - [F,L]
+
+# Anciennes pages de l'ancien site, et adresses avec une barre finale
+RewriteRule ^carriere/?$ /carrieres [R=301,L]
+RewriteRule ^investisseur/?$ /investisseurs [R=301,L]
+RewriteRule ^actionnaire/?$ /actionnaires [R=301,L]
+RewriteRule ^a-propos/?$ /qui-sommes-nous [R=301,L]
+RewriteRule ^solution/?$ / [R=301,L]
+RewriteRule ^legal/?$ /mentions-legales [R=301,L]
+RewriteRule ^(qui-sommes-nous|valeurs|equipe|partenaires|contact|mentions-legales|confidentialite|compte|carrieres|investisseurs|actionnaires)/$ /$1 [R=301,L]
+
+# Logos partenaires et pages
+# Liens courts des messages WhatsApp (chaîne, partage)
+RewriteRule ^(chaine|partager)/?$ aller.php?vers=$1 [L]
+RewriteRule ^partenaires\.json$ api/partenaires.php [L]
+RewriteRule ^partenaires/logo/([0-9]+)$ api/logo.php?i=$1 [QSA,L]
+RewriteRule ^(qui-sommes-nous|valeurs|equipe|partenaires|contact|mentions-legales|confidentialite|compte|carrieres|investisseurs|actionnaires)$ $1.php [L]
+RewriteRule ^carrieres/([0-9]+)(-[a-z0-9-]*)?$ poste.php?id=$1 [QSA,L]
+RewriteRule ^abonnement$ api/abonnement.php [L]
+RewriteRule ^programmes/subventions/?$ subventions.php [L]
+RewriteRule ^programmes/etudiants/?$ etudiants.php [L]
+RewriteRule ^programmes/(startups|concours)/?$ / [R=302,L]
+RewriteRule ^rapports/rapport-annuel-([0-9]{4})\.pdf$ api/rapport.php?annee=$1 [L]
+
+# Dossier sans page d'index : pas de liste des fichiers (OpenLiteSpeed ignore Options -Indexes)
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteCond %{REQUEST_FILENAME}/index.php !-f
+RewriteCond %{REQUEST_FILENAME}/index.html !-f
+RewriteRule ^ 404.php [L]
+
+# Tout le reste qui n'existe pas (ni fichier ni dossier) → page 404
+# (assets/ et storage/ de l'ancien site existent : ils restent servis tels quels)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ 404.php [L]
+</IfModule>
