@@ -37,6 +37,11 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   ordinateur, feuille en bas sur téléphone. Elle passe d'abord par `tchin.tech/sso` avec la même adresse de retour
   qu'avant (`/connexion/retour`) ; le cookie `letou_depuis` (5 min) ramène sur `/?connexion=email`. Le ton : letou
   tutoie et dit « je ». Sur téléphone, rien ne doit dépasser en largeur (sinon le navigateur dézoome la page).
+- **Haut de l'accueil** (façon bolt.new) : `letou/src/components/site/Createur.tsx` (styles `cr-*`). Connecté : images,
+  dictée, offre + niveau, mode Auto / Plan / Demander, types (seul « Site web » est prêt, les autres « Bientôt »).
+  Sans compte : chat seul (`/api/discussion`, offre « chat sans compte », limité par IP). Listes faites main : `Choix.tsx`.
+- **Offres letou** (nos noms de modèles, table `Offre`) : `letou/src/lib/ai/offres.ts`, gérées dans `/admin/modeles`
+  (rôle ADMIN ou `ADMIN_EMAILS` dans le .env). Une offre n'apparaît que si la clé d'API de son fournisseur est configurée.
 - **Ne pas modifier Tchin depuis ici** : la copie `tchin/` n'est pas la dernière version du serveur. letou doit marcher
   avec Tchin tel qu'il est en ligne. Les PR #1 (API partenaire) et #2 (e-mail au gabarit letou, session Tchin ouverte
   depuis letou) attendent une mise à jour de Tchin faite par l'utilisateur ; elles ne sont pas en ligne.

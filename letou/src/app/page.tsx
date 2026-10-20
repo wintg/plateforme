@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { RoundFlag } from "@/components/Flag";
 import { BoutonConnexion, Connexion } from "@/components/site/Connexion";
+import { Createur } from "@/components/site/Createur";
 import { Entete } from "@/components/site/Entete";
 import { Icone, IconeWhatsApp, type NomIcone } from "@/components/site/Icone";
 import { LetouO } from "@/components/site/LetouO";
 import { PiedDePage } from "@/components/site/PiedDePage";
 import { Toasts } from "@/components/site/Toasts";
+import { offresPubliques } from "@/lib/ai/offres";
 import { getCurrentUser } from "@/lib/auth";
-import { COUNTRIES, COUNTRY_CODES } from "@/lib/countries";
+import { COUNTRIES } from "@/lib/countries";
 import { CREDIT_PACKS } from "@/lib/credits";
 import { env } from "@/lib/env";
 import { formatCredits } from "@/lib/format";
@@ -76,12 +77,14 @@ function Commencer({ connecte, className, children }: { connecte: boolean; class
 export default async function Accueil({ searchParams }: PageProps<"/">) {
   const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
   const connecte = Boolean(user);
+  // Les offres letou (choix du modèle) : seulement pour les comptes connectés ; une base en panne ne casse pas l'accueil.
+  const offres = connecte ? await offresPubliques().catch(() => []) : [];
   const communaute = env.whatsappUrl ?? "/#communaute";
 
   return (
     <div className="lt">
       <Toasts />
-      <Entete connecte={connecte} communaute={communaute} />
+      <Entete connecte={connecte} communaute={communaute} sombreSur="accueil-haut" />
       {!connecte && (
         <Connexion
           depart={params.connexion === "email" ? "email" : null}
@@ -90,93 +93,19 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
       )}
 
       <main>
-        {/* ---------- Le début ---------- */}
-        <section className="lt-hero">
-          <div className="lt-conteneur lt-hero-grille">
-            <div>
-              <p className="lt-label">letou, une solution Wintg</p>
-              <h1 className="lt-titre lt-titre-1">
-                Décris ton activité. letou crée ton site
-                <span className="lt-curseur" aria-hidden="true" />
-              </h1>
-              <p className="lt-chapo">
-                Un site professionnel en moins d&apos;une heure, avec les paiements Mobile Money déjà branchés grâce à
-                Tchin.
-              </p>
-              <div className="lt-hero-actions">
-                <Commencer connecte={connecte} className="lt-bouton lt-bouton-principal lt-bouton-grand">
-                  Créer mon site
-                  <Icone nom="fleche" />
-                </Commencer>
-                <Link href="/#comment" className="lt-bouton lt-bouton-secondaire lt-bouton-grand">
-                  Comment ça marche
-                </Link>
-              </div>
-              <div className="lt-pays">
-                <span className="lt-pays-drapeaux">
-                  {COUNTRY_CODES.map((c) => (
-                    <RoundFlag key={c} country={c} />
-                  ))}
-                </span>
-                {COUNTRY_CODES.length} pays · {formatCredits(env.signupBonusCredits)} crédits offerts
-              </div>
+        {/* ---------- Le début : « Que vas-tu créer aujourd'hui ? » ---------- */}
+        <div id="accueil-haut" className="cr-haut">
+          <section className="cr-hero">
+            <div className="cr-decor" aria-hidden="true">
+              <span className="cr-lueur cr-lueur-1" />
+              <span className="cr-lueur cr-lueur-2" />
+              <span className="cr-lueur cr-lueur-3" />
+              <span className="cr-motif" />
+              <span className="cr-points" />
             </div>
-
-            <div className="lt-demo" aria-label="Exemple de conversation avec letou">
-              <div className="lt-demo-barre">
-                <LetouO etat="ecrit" taille={1.9} />
-                <strong>letou</strong>
-                <span className="cv-statut" style={{ marginLeft: "auto" }}>
-                  <i aria-hidden="true" />
-                  en ligne
-                </span>
-              </div>
-              <div className="lt-demo-corps">
-                <p className="cv-moi">Un site pour mon salon de coiffure à Lomé, avec mes prix et la réservation.</p>
-                <div className="cv-letou">
-                  <span className="cv-avatar" aria-hidden="true">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/kit/letou_symbole.svg" alt="" width={22} height={22} style={{ width: "1.35rem", height: "auto" }} />
-                  </span>
-                  <p>Je crée ta page d&apos;accueil, tes prestations en F CFA et la réservation avec acompte par Tchin.</p>
-                </div>
-                <div className="lt-apercu" aria-hidden="true">
-                  <div className="lt-apercu-nav">
-                    <b>Salon Afi</b>
-                    <span>
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </div>
-                  <div className="lt-apercu-heros">
-                    <b>Tresses, tissages et soins</b>
-                    <span>Bè Kpota, Lomé · ouvert du mardi au samedi</span>
-                  </div>
-                  <div className="lt-apercu-prix">
-                    <div>
-                      <b>3 500 F</b>Tresses
-                    </div>
-                    <div>
-                      <b>8 000 F</b>Tissage
-                    </div>
-                    <div>
-                      <b>2 000 F</b>Soin
-                    </div>
-                  </div>
-                  <div className="lt-apercu-payer">
-                    Réserver, acompte 1 000 F
-                    <span>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="/kit/tchin_symbole_orange.svg" alt="" />
-                      Tchin
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+            <Createur connecte={connecte} offres={offres} />
+          </section>
+        </div>
 
         {/* ---------- Les métiers ---------- */}
         <div className="lt-metiers" aria-label="Pour tous les métiers">

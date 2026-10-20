@@ -159,3 +159,23 @@ model Payment {
 
   @@index([userId, createdAt])
 }
+
+/// Les offres letou (nos noms de modèles) : chacune pointe vers un modèle du catalogue
+/// (src/lib/ai/models.ts). Gérées dans /admin/modeles.
+model Offre {
+  id           String   @id @default(cuid())
+  /// Nom public, ex. « Conte »
+  nom          String
+  description  String   @default("")
+  /// Identifiant du modèle dans le catalogue (MODELS)
+  modeleId     String
+  /// Niveaux de réflexion proposés : low, medium, high (vide = pas de choix)
+  niveaux      String[] @default([])
+  niveauDefaut String?
+  /// Le modèle du chat sans compte (un seul à la fois)
+  invite       Boolean  @default(false)
+  actif        Boolean  @default(true)
+  ordre        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

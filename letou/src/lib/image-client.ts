@@ -55,7 +55,8 @@ export function imageFilesFrom(list: DataTransfer | null): File[] {
 // On évite l'URL : un long texte dépasserait la taille maximale des en-têtes HTTP.
 const storageKey = (projectId: string) => `letou:start:${projectId}`;
 
-export type StartRequest = { prompt: string; images: AttachedImage[] };
+/** modeleId et niveau : choisis sur l'accueil (offre letou et niveau de réflexion). */
+export type StartRequest = { prompt: string; images: AttachedImage[]; modeleId?: string; niveau?: string };
 
 export function stashStart(projectId: string, start: StartRequest) {
   try {

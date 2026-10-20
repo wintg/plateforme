@@ -73,7 +73,7 @@ export function Editor(props: Props) {
   }, [liveCode]);
 
   const generate = useCallback(
-    async (prompt: string, model: string, images: AttachedImage[] = []) => {
+    async (prompt: string, model: string, images: AttachedImage[] = [], niveau?: string) => {
       if (!prompt.trim() || generating) return;
       setError(null);
       setGenerating(true);
@@ -98,6 +98,7 @@ export function Editor(props: Props) {
           body: JSON.stringify({
             prompt,
             modelId: model,
+            niveau,
             images: images.map((img) => ({ mediaType: img.mediaType, data: img.data })),
           }),
         });
@@ -162,10 +163,13 @@ export function Editor(props: Props) {
       autoStarted.current = true;
       router.replace(`/projets/${props.project.id}`, { scroll: false });
       const start = takeStart(props.project.id);
-      if (start?.prompt) void generate(start.prompt, model, start.images);
+      // L'offre et le niveau choisis sur l'accueil, s'ils sont toujours proposés.
+      const choisi = start?.modeleId && props.models.some((m) => m.id === start.modeleId) ? start.modeleId : model;
+      if (choisi !== model) setModelId(choisi);
+      if (start?.prompt) void generate(start.prompt, choisi, start.images, start.niveau);
     }, 0);
     return () => clearTimeout(timer);
-  }, [generate, props.autoStart, props.defaultModelId, props.project.id, router]);
+  }, [generate, props.autoStart, props.defaultModelId, props.models, props.project.id, router]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
