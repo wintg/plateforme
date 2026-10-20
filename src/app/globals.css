@@ -114,3 +114,47 @@ body {
 .hljs-letou .hljs-comment,
 .hljs-letou .hljs-meta { color: #6f6a63; font-style: italic; }
 .hljs-letou .hljs-meta .hljs-keyword { color: #c6a0f6; }
+
+/* ===== Connexion par le compte Tchin : kit letou v2.0 =====
+   Sable #F2E8D9 · Crème #FFF4E3 · Cacao #3A1C0A · Orange letou #E67A1E · Terre cuite #A84A08
+   Sur l'orange, le texte est Cacao ; pas de texte orange sur fond clair. */
+.connexion-letou {
+  --cx-sable: #f2e8d9; --cx-creme: #fff4e3; --cx-cacao: #3a1c0a; --cx-taupe: #6e5846;
+  --cx-ligne: #d9c9b3; --cx-orange: #e67a1e; --cx-mangue: #f2902f; --cx-terre: #a84a08; --cx-rouge: #b32e1a;
+  font-family: var(--font-figtree), system-ui, sans-serif;
+  color: var(--cx-cacao);
+  background: var(--cx-sable) url("/kit/letou_motif_sable_carreau.png") 0 0 / 30rem repeat;
+  min-height: 100dvh;
+}
+.cx-page { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; padding: 2.5rem 1rem; }
+.cx-logo img { height: 2.4rem; width: auto; display: block; }
+.cx-carte { width: 100%; max-width: 26rem; background: var(--cx-creme); border: 0.0625rem solid var(--cx-ligne); border-radius: 1.5rem; padding: 1.75rem 1.5rem 1.25rem; box-shadow: 0 0.5rem 1.5rem rgba(58, 28, 10, 0.12); }
+.cx-label { font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cx-terre); }
+.cx-titre { font-family: var(--font-jetbrains), ui-monospace, monospace; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; margin-top: 0.4rem; }
+.cx-texte { margin-top: 0.6rem; font-size: 0.95rem; line-height: 1.55; color: var(--cx-taupe); }
+.cx-texte strong { color: var(--cx-cacao); font-weight: 600; }
+.cx-centre { text-align: center; }
+.cx-champ { margin-top: 1.25rem; width: 100%; border: 0.0625rem solid var(--cx-ligne); background: #fff; border-radius: 0.75rem; padding: 0.8rem 1rem; font-size: 1rem; color: var(--cx-cacao); outline: none; transition: border-color 0.16s, box-shadow 0.16s; }
+.cx-champ:focus { border-color: var(--cx-orange); box-shadow: 0 0 0 0.25rem rgba(230, 122, 30, 0.18); }
+.cx-champ-code { position: relative; }
+.cx-code { font-family: var(--font-jetbrains), ui-monospace, monospace; text-align: center; font-size: 1.5rem; letter-spacing: 0.45em; padding-right: 5.5rem; padding-left: 5.5rem; }
+.cx-renvoyer { position: absolute; right: 0.5rem; top: calc(50% + 0.625rem); transform: translateY(-50%); font-size: 0.85rem; color: var(--cx-terre); padding: 0.4rem 0.7rem; border-radius: 999rem; }
+.cx-renvoyer:hover:not(:disabled) { background: var(--cx-sable); }
+.cx-renvoyer:disabled { color: var(--cx-taupe); opacity: 0.6; }
+.cx-bouton { margin-top: 0.9rem; width: 100%; border-radius: 0.75rem; padding: 0.85rem 1rem; background: var(--cx-orange); color: var(--cx-cacao); font-weight: 700; font-size: 1rem; transition: background 0.16s; }
+.cx-bouton:hover:not(:disabled) { background: var(--cx-mangue); }
+.cx-bouton:disabled { opacity: 0.55; cursor: not-allowed; }
+.cx-retour { font-size: 0.85rem; color: var(--cx-taupe); }
+.cx-retour:hover { color: var(--cx-cacao); }
+.cx-erreur { margin-top: 0.6rem; font-size: 0.875rem; color: var(--cx-rouge); }
+.cx-attente { padding: 1rem 0 0.5rem; }
+.cx-pont { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+.cx-tuile { width: 4.4rem; height: 4.4rem; display: grid; place-items: center; border-radius: 1.1rem; background: var(--cx-sable); }
+.cx-tchin { width: 2.6rem; height: auto; }
+.cx-points { display: flex; gap: 0.35rem; }
+.cx-points i { width: 0.4rem; height: 0.4rem; border-radius: 999rem; background: var(--cx-orange); animation: cx-point 1.2s ease-in-out infinite; }
+.cx-points i:nth-child(2) { animation-delay: 0.2s; }
+.cx-points i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes cx-point { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-0.2rem); } }
+.cx-pied { margin-top: 1.5rem; padding-top: 1rem; border-top: 0.0625rem solid var(--cx-ligne); display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-size: 0.8rem; color: var(--cx-taupe); text-align: center; }
+.cx-pied img { width: 1rem; height: auto; }

@@ -120,7 +120,7 @@ async function getStats() {
 
 export default async function Home() {
   const [user, stats] = await Promise.all([getCurrentUser(), getStats()]);
-  const startHref = user ? "/tableau-de-bord" : "/inscription";
+  const startHref = user ? "/tableau-de-bord" : "/connexion";
   const providers = new Set(MODELS.filter((m) => m.provider !== "mock").map((m) => m.provider)).size;
   const showRealStats = stats !== null && stats.sites >= STATS_THRESHOLD;
 

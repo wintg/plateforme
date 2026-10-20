@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Kits de marque et fichiers du kit copiés tels quels
+    "kits/**",
+    "public/kit/**",
   ]),
 ]);
 

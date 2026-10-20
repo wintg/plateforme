@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@prisma/client";
 import { db } from "./db";
 import { env } from "./env";
+import type { TchinAccount } from "./tchin";
 
 const COOKIE_NAME = "letou_session";
 const SESSION_DAYS = 30;
@@ -13,14 +13,6 @@ export type SafeUser = Omit<User, "passwordHash">;
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
-}
-
-export function hashPassword(password: string) {
-  return bcrypt.hash(password, 12);
-}
-
-export function verifyPassword(password: string, hash: string) {
-  return bcrypt.compare(password, hash);
 }
 
 export async function createSession(userId: string) {
@@ -68,5 +60,46 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
 export async function requireUser(): Promise<SafeUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/connexion");
+  return user;
+}
+
+/**
+ * Ouvre la session d'un compte Tchin. On retrouve le compte letou par son
+ * identifiant Tchin, sinon par l'adresse (comptes créés avant la connexion Tchin),
+ * sinon on le crée avec les crédits de bienvenue.
+ */
+export async function signInWithTchin(account: TchinAccount) {
+  const name = account.nom.trim() || account.email.split("@")[0];
+
+  let user = await db.user.findUnique({ where: { tchinId: account.id } });
+  if (user) {
+    if (user.email !== account.email) {
+      // L'adresse a changé chez Tchin : on suit, sauf si un autre compte letou la porte déjà.
+      const taken = await db.user.findUnique({ where: { email: account.email } });
+      if (!taken) user = await db.user.update({ where: { id: user.id }, data: { email: account.email } });
+    }
+  } else {
+    const byEmail = await db.user.findUnique({ where: { email: account.email } });
+    if (byEmail && byEmail.tchinId === null) {
+      user = await db.user.update({ where: { id: byEmail.id }, data: { tchinId: account.id } });
+    } else if (byEmail) {
+      throw new Error("Cette adresse est déjà reliée à un autre compte Tchin.");
+    } else {
+      user = await db.user.create({
+        data: {
+          tchinId: account.id,
+          email: account.email,
+          name,
+          credits: env.signupBonusCredits,
+          transactions:
+            env.signupBonusCredits > 0
+              ? { create: { amount: env.signupBonusCredits, reason: "SIGNUP_BONUS" } }
+              : undefined,
+        },
+      });
+    }
+  }
+
+  await createSession(user.id);
   return user;
 }

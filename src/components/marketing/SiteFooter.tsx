@@ -7,8 +7,7 @@ const LINKS = [
   { href: "/#exemples", label: "Exemples" },
   { href: "/#comment", label: "Comment ça marche" },
   { href: "/#faq", label: "Questions" },
-  { href: "/inscription", label: "Créer un compte" },
-  { href: "/connexion", label: "Connexion" },
+  { href: "/connexion", label: "Connexion / Inscription" },
 ];
 
 export function SiteFooter({ whatsappUrl }: { whatsappUrl?: string | null }) {

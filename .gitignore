@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Réponses IA inexploitables (développement)
 /.letou-debug/
+
+# Kits de marque Wintg / Tchin / letou (203 Mo, sources Illustrator) : gardés en local, pas dans git
+/kits/

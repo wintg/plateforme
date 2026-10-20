@@ -6,7 +6,7 @@ import { NAV_LINKS } from "./nav-links";
 export function SiteHeader({ loggedIn }: { loggedIn: boolean }) {
   const cta = loggedIn
     ? { href: "/tableau-de-bord", label: "Mes sites" }
-    : { href: "/inscription", label: "Connexion / Inscription" };
+    : { href: "/connexion", label: "Connexion / Inscription" };
 
   return (
     <header className="motif sticky top-0 z-50 shrink-0">
@@ -42,7 +42,7 @@ export function SiteHeader({ loggedIn }: { loggedIn: boolean }) {
           >
             {loggedIn ? "Mes sites" : "Connexion"}
           </Link>
-          <MobileMenu cta={{ href: loggedIn ? cta.href : "/inscription", label: loggedIn ? "Mes sites" : "Créer mon compte" }} />
+          <MobileMenu cta={{ href: loggedIn ? cta.href : "/connexion", label: loggedIn ? "Mes sites" : "Créer mon compte" }} />
         </div>
       </div>
     </header>

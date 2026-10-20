@@ -16,6 +16,11 @@ export const env = {
   openaiApiKey: process.env.OPENAI_API_KEY,
   geminiApiKey: process.env.GEMINI_API_KEY,
 
+  /** Tchin : les comptes letou sont des comptes Tchin (connexion via tchin.tech/sso). */
+  tchinUrl: (process.env.TCHIN_URL ?? "https://tchin.tech").replace(/\/$/, ""),
+  /** Clé partagée avec Tchin (PARTNER_KEY côté Tchin). Ne quitte jamais le serveur. */
+  tchinPartnerKey: process.env.TCHIN_PARTNER_KEY ?? "",
+
   cinetpayApiKey: process.env.CINETPAY_API_KEY,
   cinetpaySiteId: process.env.CINETPAY_SITE_ID,
   allowMockPayments: process.env.ALLOW_MOCK_PAYMENTS === "true",

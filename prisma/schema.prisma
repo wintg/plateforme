@@ -47,8 +47,11 @@ model User {
   id           String   @id @default(cuid())
   email        String   @unique
   name         String
-  passwordHash String
-  country      Country
+  /// Vide pour les comptes ouverts par Tchin : letou ne garde pas de mot de passe.
+  passwordHash String?
+  country      Country?
+  /// Identifiant du compte Tchin (la connexion passe par tchin.tech/sso).
+  tchinId      Int?     @unique
   phone        String?
   role         Role     @default(USER)
   /// Solde de crédits. 1 crédit = 1 FCFA de valeur.
