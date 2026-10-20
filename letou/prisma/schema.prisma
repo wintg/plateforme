@@ -52,6 +52,8 @@ model User {
   country      Country?
   /// Identifiant du compte Tchin (la connexion passe par tchin.tech/sso).
   tchinId      Int?     @unique
+  /// Accès de letou au compte Tchin (jeton « tpa_… », chiffré AES-256-GCM). Voir src/lib/tchin.ts.
+  tchinAcces   String?
   phone        String?
   role         Role     @default(USER)
   /// Solde de crédits. 1 crédit = 1 FCFA de valeur.

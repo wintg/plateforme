@@ -31,8 +31,16 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
 - **Compte letou = compte Tchin** : `/connexion` → `tchin.tech/sso` (jeton HMAC signé avec la clé partagée) → `/connexion/retour`,
   sinon e-mail + code à 6 chiffres envoyé par Tchin (`/api/auth/tchin/*` → `api/partner/otp/*`). Code : `letou/src/lib/tchin.ts`,
   `signInWithTchin` dans `letou/src/lib/auth.ts`. Plus de mot de passe.
-- Prochaine étape voulue : letou agit sur le compte Tchin de l'utilisateur pour lui créer son site (paiements, etc.),
-  puis refaire tout le site au kit letou v2.0.
+- **API partenaire** (22 oct. 2026) : letou agit sur le compte Tchin de l'utilisateur. À la connexion, le jeton signé
+  est échangé (`POST tchin.tech/api/partner/acces`) contre un accès `tpa_…` propre à l'utilisateur, gardé chiffré dans
+  `User.tchinAcces`. Appels : `callTchinTool(user, outil, args)` (`letou/src/lib/tchin.ts`), ou depuis le navigateur
+  `POST /api/tchin/<outil>` ; liste des outils (format MCP, prêts pour une IA) : `GET /api/tchin`. Côté Tchin :
+  `Api\PartenaireController`, `AccesPartenaires`, outils dans `OutilsMarchand::definitionsPartenaire()` (liens et
+  formulaires : créer, lire, modifier, activer, supprimer ; ventes, rapport, paiements, abonnements, retraits, réponses
+  aux formulaires). Jamais de retrait ni d'envoi d'argent. L'utilisateur coupe l'accès sur Tchin › API.
+  Tests : `tchin/app/tests/Feature/PartenaireApiTest.php` (base MySQL/MariaDB, les migrations ne passent pas sur SQLite).
+- Prochaine étape voulue : l'IA de letou utilise ces outils pour créer le site (paiements intégrés), puis refaire tout
+  le site au kit letou v2.0.
 
 ## Règles de l'utilisateur (tous les sites Wintg)
 

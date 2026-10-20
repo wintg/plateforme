@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PaymentLink;
+use App\Models\ReponseFormulaire;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\FormulairePaiement;
@@ -42,6 +43,7 @@ class OutilsMarchand
                     'description' => ['type' => 'string', 'maxLength' => 255, 'description' => 'Facultatif : détails affichés sur la page.'],
                     'moyens' => $moyens,
                     'test' => ['type' => 'boolean', 'description' => 'true = lien de test (aucun argent réel). Par défaut : false.'],
+                    'url_retour' => ['type' => 'string', 'maxLength' => 500, 'description' => 'Facultatif : adresse https où le client revient après avoir payé (ex. le site du marchand).'],
                 ], 'required' => ['titre'], 'additionalProperties' => false],
                 'annotations' => ['title' => 'Créer un lien de paiement'] + $ecriture,
             ],
@@ -116,20 +118,80 @@ class OutilsMarchand
         ];
     }
 
-    /** Exécute un outil pour ce marchand. Lève \DomainException (message lisible). */
+    /**
+     * Les outils des plateformes du groupe (letou, Kiakou) : ceux du MCP, plus modifier et supprimer (l'agent
+     * Letou de Tchin exécuterait sans confirmation un outil d'écriture qu'il ne connaît pas) et ceux qui
+     * touchent aux données des clients du marchand (réponses aux formulaires), que l'on ne donne pas à une IA tierce.
+     */
+    public static function definitionsPartenaire(): array
+    {
+        $lecture = ['readOnlyHint' => true, 'destructiveHint' => false, 'openWorldHint' => false];
+        $moyens = ['type' => 'string', 'enum' => ['momo', 'crypto', 'both'], 'description' => 'momo (Mobile Money), crypto, ou both (les deux).'];
+
+        return array_merge(self::definitions(), [
+            [
+                'name' => 'modifier_lien', 'title' => 'Modifier un lien',
+                'description' => 'Modifie un lien de paiement ou un formulaire du marchand : titre, description, montant (null = montant libre, pas pour un formulaire), moyens, adresse de retour. Seuls les champs donnés changent.',
+                'inputSchema' => ['type' => 'object', 'properties' => [
+                    'lien' => ['type' => 'string', 'description' => 'L’adresse ou le code du lien.'],
+                    'titre' => ['type' => 'string', 'maxLength' => 80],
+                    'description' => ['type' => ['string', 'null'], 'maxLength' => 255],
+                    'montant' => ['type' => ['integer', 'null'], 'minimum' => 100, 'maximum' => 100000000, 'description' => 'F CFA ; null = montant libre.'],
+                    'moyens' => $moyens,
+                    'url_retour' => ['type' => ['string', 'null'], 'maxLength' => 500, 'description' => 'Adresse https où le client revient après avoir payé ; null pour l’enlever.'],
+                ], 'required' => ['lien'], 'additionalProperties' => false],
+                'annotations' => ['title' => 'Modifier un lien', 'readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'supprimer_lien', 'title' => 'Supprimer un lien',
+                'description' => 'Supprime un lien de paiement ou un formulaire du marchand. Un lien qui a déjà reçu des paiements n’est pas supprimé (l’historique doit rester) : il est désactivé à la place.',
+                'inputSchema' => ['type' => 'object', 'properties' => [
+                    'lien' => ['type' => 'string', 'description' => 'L’adresse ou le code du lien.'],
+                ], 'required' => ['lien'], 'additionalProperties' => false],
+                'annotations' => ['title' => 'Supprimer un lien', 'readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
+            ],
+            [
+                'name' => 'detail_lien', 'title' => 'Détail d’un lien',
+                'description' => 'Un lien ou formulaire du marchand : réglages, questions du formulaire, ventes et total encaissé.',
+                'inputSchema' => ['type' => 'object', 'properties' => [
+                    'lien' => ['type' => 'string', 'description' => 'L’adresse ou le code du lien.'],
+                ], 'required' => ['lien'], 'additionalProperties' => false],
+                'annotations' => ['title' => 'Détail d’un lien'] + $lecture,
+            ],
+            [
+                'name' => 'reponses_formulaire', 'title' => 'Réponses à un formulaire',
+                'description' => 'Les réponses des clients à un formulaire de paiement du marchand, les plus récentes d’abord, avec l’état du paiement (paye, en_attente, echoue, sans_paiement).',
+                'inputSchema' => ['type' => 'object', 'properties' => [
+                    'lien' => ['type' => 'string', 'description' => 'L’adresse ou le code du formulaire.'],
+                    'limite' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200],
+                ], 'required' => ['lien'], 'additionalProperties' => false],
+                'annotations' => ['title' => 'Réponses à un formulaire'] + $lecture,
+            ],
+        ]);
+    }
+
     /** Les outils qui changent quelque chose (refusés à un accès « lecture seule »). */
-    public const ECRITURE = ['creer_lien_paiement', 'creer_formulaire', 'activer_lien'];
+    public const ECRITURE = ['creer_lien_paiement', 'creer_formulaire', 'activer_lien', 'modifier_lien', 'supprimer_lien'];
+
+    /** Réservés aux plateformes du groupe (portée « partenaire »). */
+    public const PARTENAIRE = ['modifier_lien', 'supprimer_lien', 'detail_lien', 'reponses_formulaire'];
 
     public static function noms(): array
     {
         return array_column(self::definitions(), 'name');
     }
 
+    /** Exécute un outil pour ce marchand. Lève \DomainException (message lisible). */
+
     public static function appeler(User $u, string $nom, array $a, string $portee = 'marchand'): array
     {
         Log::info('mcp.marchand.outil', ['user' => $u->id, 'outil' => $nom, 'portee' => $portee]);
-        if ($portee !== 'marchand' && in_array($nom, self::ECRITURE, true)) {
+        if (! in_array($portee, ['marchand', 'partenaire'], true) && in_array($nom, self::ECRITURE, true)) {
             throw new \DomainException('Votre IA est branchée en lecture seule : elle peut lire votre compte, pas le modifier. Pour lui permettre d’agir, rebranchez Tchin sans cocher « lecture seule ».');
+        }
+
+        if ($portee !== 'partenaire' && in_array($nom, self::PARTENAIRE, true)) {
+            throw new \DomainException('Outil inconnu : '.$nom);
         }
 
         return match ($nom) {
@@ -143,6 +205,10 @@ class OutilsMarchand
             'detail_paiement'     => self::detail($u, (string) ($a['reference'] ?? '')),
             'mes_abonnements'     => self::abonnements($u, $a['statut'] ?? null, (int) ($a['limite'] ?? 20)),
             'mes_retraits'        => self::retraits($u, (int) ($a['limite'] ?? 20)),
+            'modifier_lien'       => self::modifier($u, $a),
+            'supprimer_lien'      => self::supprimer($u, (string) ($a['lien'] ?? '')),
+            'detail_lien'         => self::detailLien($u, (string) ($a['lien'] ?? '')),
+            'reponses_formulaire' => self::reponses($u, (string) ($a['lien'] ?? ''), (int) ($a['limite'] ?? 50)),
             default               => throw new \DomainException('Outil inconnu : '.$nom),
         };
     }
@@ -186,6 +252,7 @@ class OutilsMarchand
             'is_fixed' => $montant !== null, 'amount' => $montant, 'fees_on_customer' => true,
             'payment_methods' => in_array($a['moyens'] ?? 'both', ['momo', 'crypto', 'both'], true) ? ($a['moyens'] ?? 'both') : 'both',
             'env' => ! empty($a['test']) ? 'sandbox' : 'live', 'active' => true, 'referer' => 'ia',
+            'return_url' => self::urlRetour($a['url_retour'] ?? null),
         ]);
 
         return self::fiche($l) + ['message' => 'Lien créé. Partagez cette adresse avec vos clients.'];
@@ -329,6 +396,107 @@ class OutilsMarchand
         return ['retraits' => $q->map(fn ($t) => [
             'date' => $t->created_at?->toIso8601String(), 'montant_xof' => (int) $t->amount, 'frais_xof' => (int) $t->fee,
             'moyen' => $t->method_name ?: $t->method, 'pays' => $t->country, 'statut' => $t->status,
+        ])->all()];
+    }
+
+    /** Un lien du marchand (hors liens d'applications API), par adresse ou code. */
+    private static function lienDe(User $u, string $saisie): PaymentLink
+    {
+        $t = PaiementsConversation::tokenDe($saisie);
+        $l = $t ? $u->paymentLinks()->where('token', $t)->whereNull('api_app_id')->first() : null;
+
+        return $l ?? throw new \DomainException('Ce lien n’existe pas dans votre compte.');
+    }
+
+    /** Adresse https seulement : jamais javascript:, data:… ni http en clair. */
+    private static function urlRetour(?string $u): ?string
+    {
+        $u = trim((string) $u);
+        if ($u === '') {
+            return null;
+        }
+        if (strlen($u) > 500 || parse_url($u, PHP_URL_SCHEME) !== 'https' || ! parse_url($u, PHP_URL_HOST)) {
+            throw new \DomainException('L’adresse de retour doit commencer par https://.');
+        }
+
+        return $u;
+    }
+
+    private static function modifier(User $u, array $a): array
+    {
+        $l = self::lienDe($u, (string) ($a['lien'] ?? ''));
+        if (array_key_exists('titre', $a)) {
+            $l->title = self::texte($a['titre'], 80) ?? throw new \DomainException('Le titre ne peut pas être vide.');
+        }
+        if (array_key_exists('description', $a)) {
+            $l->description = self::texte($a['description'], 255);
+        }
+        if (array_key_exists('montant', $a)) {
+            $montant = $a['montant'] === null ? null : (int) $a['montant'];
+            if ($montant === null && $l->kind === 'formulaire') {
+                throw new \DomainException('Un formulaire garde un prix fixe.');
+            }
+            if ($montant !== null && ($montant < 100 || $montant > 100_000_000)) {
+                throw new \DomainException('Le montant doit être entre 100 F et 100 000 000 F.');
+            }
+            $l->is_fixed = $montant !== null;
+            $l->amount = $montant;
+        }
+        if (array_key_exists('moyens', $a)) {
+            $l->payment_methods = in_array($a['moyens'], ['momo', 'crypto', 'both'], true) ? $a['moyens'] : throw new \DomainException('Moyens : momo, crypto ou both.');
+        }
+        if (array_key_exists('url_retour', $a)) {
+            $l->return_url = self::urlRetour($a['url_retour']);
+        }
+        $l->save();
+
+        return self::fiche($l) + ['message' => 'Lien modifié.'];
+    }
+
+    private static function supprimer(User $u, string $saisie): array
+    {
+        $l = self::lienDe($u, $saisie);
+        // Les paiements reçus doivent rester rattachés à leur lien (relevés, litiges) : on désactive.
+        if ($l->transactions()->exists() || ReponseFormulaire::where('payment_link_id', $l->id)->exists()) {
+            $l->update(['active' => false]);
+
+            return self::fiche($l) + ['supprime' => false, 'message' => 'Ce lien a déjà servi : il est désactivé (plus aucun paiement possible) et garde son historique.'];
+        }
+        if ($l->logo) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($l->logo);
+        }
+        $fiche = self::fiche($l);
+        $l->delete();
+
+        return ['code' => $fiche['code'], 'titre' => $fiche['titre'], 'supprime' => true, 'message' => 'Lien supprimé.'];
+    }
+
+    private static function detailLien(User $u, string $saisie): array
+    {
+        $l = self::lienDe($u, $saisie);
+        $ok = $l->transactions()->where('status', 'completed')->where('env', 'live');
+
+        return self::fiche($l) + [
+            'description' => $l->description, 'url_retour' => $l->return_url,
+            'cree_le' => $l->created_at?->toIso8601String(),
+            'ventes' => (clone $ok)->count(), 'encaisse_xof' => (int) (clone $ok)->sum('amount'),
+            'questions' => $l->kind === 'formulaire' ? collect((array) $l->formulaire)->map(fn ($q) => [
+                'type' => $q['type'] ?? null, 'label' => $q['label'] ?? null, 'requis' => (bool) ($q['requis'] ?? false),
+                'options' => array_values(array_filter(array_map(fn ($o) => is_array($o) ? ($o['label'] ?? null) : $o, (array) ($q['options'] ?? [])))),
+            ])->values()->all() : null,
+        ];
+    }
+
+    private static function reponses(User $u, string $saisie, int $limite): array
+    {
+        $l = self::lienDe($u, $saisie);
+        if ($l->kind !== 'formulaire') {
+            throw new \DomainException('Ce lien n’est pas un formulaire.');
+        }
+        $r = ReponseFormulaire::where('payment_link_id', $l->id)->latest('id')->take(max(1, min(200, $limite)))->get();
+
+        return ['formulaire' => $l->title, 'code' => $l->token, 'reponses' => $r->map(fn ($x) => [
+            'date' => $x->created_at?->toIso8601String(), 'paiement' => $x->statut(), 'reponses' => $x->reponses,
         ])->all()];
     }
 

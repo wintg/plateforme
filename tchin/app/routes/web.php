@@ -774,7 +774,20 @@ Route::prefix('wintg')->group(function () {
 
 Route::get('/sso', [PartnerAuthController::class, 'sso'])->name('partner.sso');
 
-Route::middleware(['partner', 'throttle:30,1'])->prefix('api/partner')->group(function () {
+Route::middleware(['partner', 'throttle:30,1,partner.otp'])->prefix('api/partner')->group(function () {
     Route::post('/otp/request', [PartnerAuthController::class, 'request'])->name('partner.otp.request');
     Route::post('/otp/verify', [PartnerAuthController::class, 'verify'])->name('partner.otp.verify');
 });
+
+// La plateforme agit sur le compte Tchin de son utilisateur (22 oct. 2026) : voir Api\PartenaireController.
+Route::middleware(['partner'])->prefix('api/partner')->group(function () {
+    Route::post('/acces', [\App\Http\Controllers\Api\PartenaireController::class, 'acces'])->middleware('throttle:60,1,partner.acces')->name('partner.acces');
+    Route::delete('/acces', [\App\Http\Controllers\Api\PartenaireController::class, 'fermer'])->middleware('throttle:60,1,partner.fermer')->name('partner.fermer');
+    Route::get('/outils', [\App\Http\Controllers\Api\PartenaireController::class, 'outils'])->middleware('throttle:60,1,partner.outils')->name('partner.outils');
+    Route::post('/outils/{outil}', [\App\Http\Controllers\Api\PartenaireController::class, 'appeler'])->where('outil', '[a-z_]{2,40}')->middleware('throttle:600,1,partner.appeler')->name('partner.appeler');
+});
+Route::post('/partenaires/{partenaire}/couper', function (\Illuminate\Http\Request $r, string $partenaire) {
+    \App\Services\AccesPartenaires::revoquer($r->user(), $partenaire);
+
+    return back()->with('ok', 'Accès retiré.');
+})->where('partenaire', '[a-z]{2,30}')->middleware(['auth', 'throttle:20,1,partenaire.couper'])->name('partenaire.couper');
