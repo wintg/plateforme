@@ -167,8 +167,11 @@ model Offre {
   /// Nom public, ex. « Conte »
   nom          String
   description  String   @default("")
-  /// Identifiant du modèle dans le catalogue (MODELS)
+  /// Ancien champ (premier modèle de la liste), gardé pour les anciens projets
   modeleId     String
+  /// Les modèles réels essayés dans l'ordre (repli si l'un ne répond pas) :
+  /// [{ "id": "gpt-6-luna", "entree": 0.1, "sortie": 0.5 }] (prix USD par million de tokens)
+  modeles      Json     @default("[]")
   /// Niveaux de réflexion proposés : low, medium, high (vide = pas de choix)
   niveaux      String[] @default([])
   niveauDefaut String?
@@ -218,4 +221,14 @@ model AdminSession {
   admin     AdminCompte @relation(fields: [adminId], references: [id], onDelete: Cascade)
 
   @@index([adminId])
+}
+
+/// Les clés d'API des fournisseurs (OpenAI, Gemini, Anthropic), collées dans l'admin (/wintg/ressources).
+/// Chiffrées (AES-256-GCM) ; la clé de chiffrement vient du serveur (SECRETS_KEY, sinon DATABASE_URL).
+model CleApi {
+  fournisseur String   @id
+  chiffre     String
+  /// Les 4 derniers caractères, pour reconnaître la clé dans l'admin
+  fin         String
+  updatedAt   DateTime @updatedAt
 }

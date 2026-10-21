@@ -46,18 +46,26 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   puis directement le pied. La discussion est la même pour tous : « + » pour 3 images ou PDF au plus, texte, micro
   (enregistrement transcrit par OpenAI `gpt-4o-transcribe` via `/api/transcription`, sinon dictée du navigateur ;
   `Permissions-Policy` doit garder `microphone=(self)`), Envoyer (carré orange avec flèche, jamais le logo). Pas de choix
-  de type, de modèle ni de mode : toujours l'offre « chat sans compte » = la plus légère (OpenAI), effort faible
+  de type, de modèle ni de mode : toujours l'offre « Discussion de l'accueil » (Proverbe, la plus légère), effort faible
   (`/api/discussion`, limité par IP). Tout le haut est en JetBrains Mono. Listes faites main : `Choix.tsx`.
 - **Pied de page** : `PiedDePage.tsx` (styles `lp-*`) : carte calée sur l'en-tête, liens dans `components/site/pied.ts`
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
   table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/wintg/pied` (table `Reglage`,
   `lib/reglages.ts`), grand logo avec badge rond. Pages `/contact` (= Communauté) et `/plan-du-site`.
-- **Offres letou** (nos noms de modèles, table `Offre`) : la plus légère sur OpenAI, celle du milieu sur Gemini, la plus
-  puissante sur Claude (elle sert aussi la discussion libre). Effort Faible / Moyen / Élevé sous la liste, comme sur Claude.
-  `letou/src/lib/ai/offres.ts`, gérées dans l'admin. Une offre n'apparaît que si la clé d'API de son fournisseur est configurée.
+- **Offres letou** (nos noms, table `Offre`) : Proverbe (léger), Conte (milieu), Épopée (puissant), Légende (Fable 5.1).
+  Chaque offre a une liste de modèles réels **écrits à la main** dans `/wintg/modeles` (`Offre.modeles` JSON
+  `[{id, entree, sortie}]`, prix USD / million de tokens), essayés dans l'ordre : si l'un ne répond pas avant d'écrire
+  (pas de clé, crédit épuisé, panne), le suivant prend le relais (`streamAvecRepli` dans `lib/ai/providers.ts`) ; on facture
+  au prix du modèle qui a répondu. Fournisseur deviné au nom (gpt-/o… OpenAI, gemini- Google, claude- Anthropic,
+  `lib/ai/models.ts`). Effort Faible / Moyen / Élevé par offre (appliqué aux modèles GPT et Claude qui en ont un).
+  `lib/ai/offres.ts`. Pas de mode démo : tout passe par une vraie API.
+- **Clés d'API** : collées dans `/wintg/ressources`, gardées chiffrées en base (table `CleApi`, AES-256-GCM, clé de
+  chiffrement = `SECRETS_KEY` sinon `DATABASE_URL` du serveur ; `lib/cles.ts`), sinon lues dans le .env.
+- **Erreurs côté utilisateur** : jamais de détail technique (fournisseur, clé, « pas branché »). Message unique :
+  « letou est très demandé en ce moment… » ; le détail reste dans les journaux du serveur.
 - **Admin = `/wintg`**, séparée des comptes utilisateurs (un compte Tchin ne donne jamais accès) : e-mail + mot de passe
   (tables `AdminCompte` / `AdminSession`, empreinte scrypt, cookie `letou_admin` 12 h, 5 essais / 15 min), `lib/admin.ts`.
-  Pages `/wintg/modeles`, `/wintg/pied`, `/wintg/compte` (changer le mot de passe). Jamais de mot de passe en clair dans le dépôt.
+  Pages `/wintg/modeles`, `/wintg/ressources` (clés d'API), `/wintg/pied`, `/wintg/compte` (changer le mot de passe). Jamais de mot de passe en clair dans le dépôt.
 - **Ne pas modifier Tchin depuis ici** : la copie `tchin/` n'est pas la dernière version du serveur. letou doit marcher
   avec Tchin tel qu'il est en ligne. Les PR #1 (API partenaire) et #2 (e-mail au gabarit letou, session Tchin ouverte
   depuis letou) attendent une mise à jour de Tchin faite par l'utilisateur ; elles ne sont pas en ligne.
