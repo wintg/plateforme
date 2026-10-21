@@ -1147,13 +1147,12 @@ html[data-theme="clair"] .cv-pointe { background: #f2e8d9; }
    Discussions, « Mind Matters » et « Works with your favorite tools », au kit letou, léger, sans couleurs qui
    ressortent. Les bulles sont placées par angle et rayon (cos / sin), en unités de la largeur du bloc (cqw). */
 
-/* 1. Le haut : la carte au motif ; un seul cercle complet autour du texte, les autres coupés par le cadre, et de
+/* 1. Le haut : la carte au motif ; de grands cercles coupés par le cadre autour du texte, et de
    chaque côté un fil de bulles (Orbites.tsx, en SVG). Deux scènes : ordinateur et téléphone. */
 .cm-hero { overflow: hidden; }
 .cm-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .cm-scene-tel { display: none; }
 .cm-cercle { fill: none; stroke: color-mix(in srgb, var(--ink) 11%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.cm-cercle-plein { stroke: color-mix(in srgb, var(--ink) 16%, transparent); }
 .cm-fil { fill: none; stroke: color-mix(in srgb, var(--ink) 20%, transparent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .cm-n-fond { fill: var(--surface); stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .cm-n-vif { fill: var(--accent); }
@@ -1262,7 +1261,7 @@ a.cm-logo:hover { color: var(--accent-ink); border-color: var(--accent); scale: 
   .cm-rond-titre { max-width: 13rem; font-size: 1.45rem; }
 }
 @media (prefers-reduced-motion: reduce) { .cm-contenu > *, .cm-n-flotte, .cm-posee, .cm-pilule, .cm-logo, .cm-curseur { animation: none; } }
-/* Le texte du haut tient dans le cercle complet. */
+/* La largeur du texte du haut. */
 .cm-contenu { width: min(100%, 31rem); }
 .cm-titre { font-size: clamp(2.2rem, 4.4vw, 3.5rem); }
 @media (max-width: 767px) { .cm-contenu { width: 100%; padding: 0 0.5rem; } .cm-titre { font-size: 2.3rem; } .cm-sous { font-size: 0.95rem; } }

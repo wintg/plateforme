@@ -1,8 +1,8 @@
 import { Icone, type NomIcone } from "@/components/site/Icone";
 
 /**
- * Le décor du haut de la page Communauté, comme GitHub Discussions : des cercles autour du texte (un seul complet, les
- * autres coupés par le cadre). Les bulles sont posées SUR un cercle, et le fil qui les relie suit ce cercle (un arc) ;
+ * Le décor du haut de la page Communauté, comme GitHub Discussions : de grands cercles autour du texte, coupés par le
+ * cadre (pas de petit cercle autour du titre). Les bulles sont posées SUR un cercle, et le fil qui les relie suit ce cercle (un arc) ;
  * de petites branches s'en détachent à angle droit arrondi, comme un historique git, puis y reviennent. De petits
  * compteurs sont posés sur les cercles clairs. Deux scènes : ordinateur (large) et téléphone (en hauteur, les arcs
  * au-dessus et au-dessous du texte). Tout est en coordonnées du viewBox, les angles en degrés (0 = à droite, 90 = en bas).
@@ -21,7 +21,6 @@ type Scene = {
   h: number;
   c: P;
   cercles: number[];
-  complet?: number;
   arcs: { R: number; de: number; a: number }[];
   branches: P[][];
   poses: Pose[];
@@ -66,8 +65,7 @@ const ORDI: Scene = {
   l: 1600,
   h: 940,
   c: CO,
-  cercles: [345, R2, 800],
-  complet: 345,
+  cercles: [R2, 800],
   arcs: [
     { R: R2, de: 236, a: 124 },
     { R: R2, de: -64, a: 58 },
@@ -97,10 +95,9 @@ const ORDI: Scene = {
     { x: 1500, y: 800, r: 22, genre: "etincelle", icone: "etincelle" },
   ],
   marques: [
-    { a: -62, R: 345, icone: "message", n: 32 },
-    { a: 118, R: 345, icone: "main", n: 35 },
     { a: 205, R: 800, icone: "envoyer", n: 68 },
-    { a: 56, R: 345, icone: "envoyer", n: 17 },
+    { a: -24, R: 800, icone: "message", n: 32 },
+    { a: 154, R: 800, icone: "main", n: 35 },
   ],
   etiquette: [292, 440],
 };
@@ -198,7 +195,7 @@ function Dessin({ s, className, id }: { s: Scene; className: string; id: string 
         </filter>
       </defs>
       {s.cercles.map((r) => (
-        <circle key={r} cx={s.c[0]} cy={s.c[1]} r={r} className={r === s.complet ? "cm-cercle cm-cercle-plein" : "cm-cercle"} />
+        <circle key={r} cx={s.c[0]} cy={s.c[1]} r={r} className="cm-cercle" />
       ))}
       {s.arcs.map((a, i) => (
         <path key={`a${i}`} d={arc(s.c, a.R, a.de, a.a)} className="cm-fil" />
