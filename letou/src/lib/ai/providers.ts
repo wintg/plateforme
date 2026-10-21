@@ -34,8 +34,6 @@ export function streamCompletion(args: StreamArgs): AsyncGenerator<StreamEvent> 
       return streamOpenAI(args);
     case "gemini":
       return streamGemini(args);
-    case "mock":
-      return streamMock(args);
   }
 }
 
@@ -254,43 +252,12 @@ async function* streamGemini({ model, system, prompt, images = [], pdfs = [], si
   yield { type: "done", inputTokens, outputTokens };
 }
 
-// ---------- Démo (développement, sans appel réseau) ----------
-
-async function* streamMock({ prompt, images = [] }: StreamArgs): AsyncGenerator<StreamEvent> {
-  const request = (prompt.split(/Crée le site suivant : |Modification demandée : /).pop() ?? "").trim();
-  const safe = request.replace(/[<>&"]/g, "").slice(0, 200);
-  const html = `<!DOCTYPE html>
-<!-- letou:resume: Site de démonstration généré sans IA pour : ${safe.slice(0, 80)} -->
-<html lang="fr">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Site démo</title>
-<script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-orange-50 text-stone-800">
-<header class="bg-orange-600 text-white"><div class="max-w-4xl mx-auto p-6"><h1 class="text-3xl font-extrabold">Site de démonstration</h1></div></header>
-<main class="max-w-4xl mx-auto p-6 space-y-6">
-<section class="bg-white rounded-2xl p-6 shadow"><h2 class="text-xl font-bold">Ta demande</h2><p class="mt-2">${safe}</p></section>
-<p class="text-sm text-stone-500">Images de référence reçues : ${images.length}</p>
-<section class="grid sm:grid-cols-3 gap-4">${[1, 2, 3].map((i) => `<img class="rounded-xl" alt="Image ${i}" src="https://picsum.photos/seed/letou${i}/400/300">`).join("")}</section>
-<a href="https://wa.me/22890000000" class="inline-block bg-green-600 text-white font-semibold px-5 py-3 rounded-xl">Écrire sur WhatsApp</a>
-</main>
-</body>
-</html>`;
-  for (let i = 0; i < html.length; i += 120) {
-    await new Promise((r) => setTimeout(r, 15));
-    yield { type: "text", text: html.slice(i, i + 120) };
-  }
-  yield { type: "done", inputTokens: 3000, outputTokens: html.length };
-}
-
 // ---------- Messages d'erreur lisibles ----------
 
 const PROVIDER_INFO: Record<ModelDef["provider"], { name: string; envVar: string }> = {
   anthropic: { name: "Anthropic (Claude)", envVar: "ANTHROPIC_API_KEY" },
   openai: { name: "OpenAI", envVar: "OPENAI_API_KEY" },
   gemini: { name: "Google Gemini", envVar: "GEMINI_API_KEY" },
-  mock: { name: "Démo", envVar: "AI_MOCK" },
 };
 
 /** Les SDK renvoient parfois du JSON imbriqué : on garde le dernier champ "message" lisible. */

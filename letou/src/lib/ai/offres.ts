@@ -13,7 +13,7 @@ export const NIVEAUX = ["low", "medium", "high"] as const;
 export type Niveau = (typeof NIVEAUX)[number];
 export const NOM_NIVEAU: Record<Niveau, string> = { low: "Rapide", medium: "Équilibré", high: "Approfondi" };
 
-/** Les fournisseurs qui savent régler la réflexion (Claude et GPT ; pas Gemini ni la démo). */
+/** Les fournisseurs qui savent régler la réflexion (Claude et GPT ; pas Gemini). */
 export function accepteNiveaux(m: ModelDef) {
   return m.provider === "anthropic" || m.provider === "openai";
 }
@@ -24,7 +24,6 @@ const DEPART: Omit<Offre, "id" | "createdAt" | "updatedAt">[] = [
   { nom: "Proverbe", description: "Rapide et léger", modeleId: "gpt-mini", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: true, actif: true, ordre: 1 },
   { nom: "Conte", description: "Équilibré", modeleId: "gemini-pro", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre: 2 },
   { nom: "Épopée", description: "Le plus puissant", modeleId: "claude-opus", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: false, actif: true, ordre: 3 },
-  { nom: "Démo", description: "Site d'exemple sans IA (développement uniquement)", modeleId: "demo", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre: 9 },
 ];
 
 let pret: Promise<void> | null = null;
@@ -106,10 +105,10 @@ export async function offresPubliques() {
   return (await offresDisponibles()).map(publique).filter((x): x is OffrePublique => x !== null);
 }
 
-/** Nos modèles tels qu'on les montre sans compte : les offres actives, sans la démo de développement. */
+/** Nos modèles tels qu'on les montre sans compte : les offres actives. */
 export async function modelesVitrine() {
   return (await toutesLesOffres())
-    .filter((o) => o.actif && o.modeleId !== "demo")
+    .filter((o) => o.actif)
     .map((o) => {
       const m = MODELS.find((x) => x.id === o.modeleId);
       const niveaux = m && accepteNiveaux(m) ? (o.niveaux.filter((n) => NIVEAUX.includes(n as Niveau)) as Niveau[]) : [];

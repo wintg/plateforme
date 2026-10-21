@@ -1,6 +1,6 @@
 import { env } from "../env";
 
-export type Provider = "anthropic" | "openai" | "gemini" | "mock";
+export type Provider = "anthropic" | "openai" | "gemini";
 
 export type ModelDef = {
   /** Identifiant interne stable (stocké en base) */
@@ -23,16 +23,6 @@ export type ModelDef = {
 // Catalogue des modèles. Les prix OpenAI/Gemini sont des estimations prudentes :
 // vérifie-les sur openai.com/api/pricing et ai.google.dev/pricing avant la prod.
 export const MODELS: ModelDef[] = [
-  {
-    id: "demo",
-    label: "Mode démo (sans IA)",
-    provider: "mock",
-    apiModel: "demo",
-    description: "Site d'exemple, pour tester sans clé API (développement uniquement)",
-    priceIn: 1,
-    priceOut: 1,
-    premium: false,
-  },
   {
     id: "gemini-flash",
     label: "Gemini Flash",
@@ -130,8 +120,7 @@ export const MODELS: ModelDef[] = [
 function providerEnabled(provider: Provider) {
   if (provider === "anthropic") return Boolean(env.anthropicApiKey);
   if (provider === "openai") return Boolean(env.openaiApiKey);
-  if (provider === "gemini") return Boolean(env.geminiApiKey);
-  return env.aiMock;
+  return Boolean(env.geminiApiKey);
 }
 
 /** Modèles disponibles = ceux dont la clé API est configurée */
