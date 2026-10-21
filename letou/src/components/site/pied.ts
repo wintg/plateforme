@@ -14,7 +14,7 @@ export const COLONNES: ColonnePied[] = [
       { nom: "Slides" },
       { nom: "Agents" },
       { nom: "Database" },
-      { nom: "Tarifs", href: "/#tarifs" },
+      { nom: "Tarifs", href: "/tarifs" },
     ],
   },
   {

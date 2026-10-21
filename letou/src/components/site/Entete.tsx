@@ -202,7 +202,7 @@ export function Entete({
               Communauté
             </Link>
             <Link
-              href="/#tarifs"
+              href="/tarifs"
               className="lt-nav-item"
               onMouseEnter={() => survol(null)}
             >
@@ -329,7 +329,7 @@ export function Entete({
           </Link>
         </div>
         <div className="lt-menu-rubrique">
-          <Link href="/#tarifs" className="lt-menu-entree" onClick={fermerTout}>
+          <Link href="/tarifs" className="lt-menu-entree" onClick={fermerTout}>
             Tarifs
           </Link>
         </div>

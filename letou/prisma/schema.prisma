@@ -261,3 +261,38 @@ model AppelIA {
   @@index([createdAt])
   @@index([origine, createdAt])
 }
+
+/// Les plans d'abonnement de la page Tarifs (gérés dans /wintg/tarifs). Prix en FCFA par mois ; « parPersonne » pour
+/// l'offre Équipe (prix × nombre de personnes). Les remises par rythme sont dans Reglage (tarif_*).
+model PlanAbonnement {
+  id          String   @id @default(cuid())
+  nom         String
+  slogan      String   @default("")
+  prixMensuel Int
+  parPersonne Boolean  @default(false)
+  enAvant     Boolean  @default(false)
+  ordre       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Un avantage écrit dans l'admin, coché pour les plans qui l'ont (ids de PlanAbonnement).
+model AvantagePlan {
+  id        String   @id @default(cuid())
+  texte     String
+  plans     String[] @default([])
+  ordre     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Les packs de crédits en plus (prix en FCFA) ; leur contenu (crédits IA, ElevenLabs…) est écrit ligne par ligne dans l'admin.
+model PackCredits {
+  id        String   @id @default(cuid())
+  prix      Int
+  nom       String   @default("")
+  lignes    String[] @default([])
+  ordre     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
