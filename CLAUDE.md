@@ -75,16 +75,18 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   `/wintg/pied` (grisés sinon). Le même écart entre les trois parties et avant le pied. Les événements et les candidatures
   se gèrent ailleurs. Pas de Discord, pas de chiffres.
 - **Tarifs** (`/tarifs`, `components/tarifs/Tarifs.tsx`, styles `tf-*`) : page pour **montrer** les plans, sans aucun
-  bouton d'achat tant que le paiement n'est pas branché. En haut la carte au motif (« Un plan, ton rythme. », l'offre du
-  premier abonnement sur une ligne). Puis **un seul grand panneau** : « Ton plan » et « Tu paies » (sur ordinateur, deux
-  rangées de cases toutes de même largeur avec une pastille qui glisse, coins arrondis, jamais de pastille ronde ; sur
-  téléphone, deux champs pleine largeur qui ouvrent la feuille du bas de `Choix.tsx`, pas de rangée horizontale de
-  mots), puis le plan choisi en grand (nom, slogan, prix barré et remisé, total de la période, premier paiement) et ce
-  qu'il inclut (pas de liste « Pas inclus »). Le panneau est orange pour le plan « mis en avant » (ouvert par défaut) ;
-  compteur de personnes pour Équipe. Puis les crédits en liste comme un menu (prix à droite, l'API en dernière ligne).
-  Le choix du rythme revient en barre flottante en bas en descendant. Même écart entre toutes les parties et avant le
-  pied (le bas de la page n'ajoute rien). Rythmes : mensuel, trimestriel -5 %, semestriel -10 %, annuel -20 % sur tout
-  le prix ; premier abonnement : -10 % en plus sur le premier mois (`lib/tarifs.ts`, `calculer`).
+  bouton d'achat tant que le paiement n'est pas branché. **Peu de texte** (le public lit peu : badges et chiffres plutôt que
+  phrases). En haut la carte au motif (« Un plan, ton rythme. », « Plus tu prends long, moins tu paies. », badge orange
+  « -10 % sur ton 1er mois »). Puis **un seul grand panneau** : « Ton plan » et « Tu paies » (sur ordinateur, deux
+  rangées de cases toutes de même largeur, en pilule, pastille qui glisse, réductions en badges « -5 % » ; sur
+  téléphone, deux champs pleine largeur en pilule qui ouvrent la feuille du bas de `Choix.tsx`, pas de rangée
+  horizontale de mots), puis le plan choisi : nom, slogan, ancien prix barré + badge de réduction, **en grand le prix
+  total de la période** (« 19 200 FCFA / an »), en petit « soit 1 600 FCFA par mois », badge « 1er paiement : … » ; et ce
+  qu'il inclut (pas de « Pas inclus »). Panneau orange pour le plan « mis en avant » (ouvert par défaut) ; compteur
+  de personnes pour Équipe. Puis les crédits en liste comme un menu (prix à droite, l'API en dernière ligne). Le choix
+  du rythme revient en barre flottante en bas en descendant. Même écart entre toutes les parties et avant le pied.
+  Rythmes : mensuel, trimestriel -5 %, semestriel -10 %, annuel -20 % sur tout le prix ; premier abonnement : -10 % en
+  plus sur le premier mois (`lib/tarifs.ts`, `calculer`).
   Tout se règle dans **`/wintg/tarifs`** : remises et recharge API minimum (table `Reglage`, clés `tarif_*` et
   `api_minimum`), plans (table `PlanAbonnement` : Éveil 2 000, Bâtisseur 5 000, Maître 10 000, Envol 35 000, Équipe
   9 000 par personne), avantages écrits à la main et cochés plan par plan (`AvantagePlan.plans`), packs de crédits
@@ -128,6 +130,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   tomber ou glisser les textes à l'arrivée ; on veut des **effets au défilement** (zones qui restent à l'écran,
   défilement horizontal, barre flottante, fondu des cartes). Reprendre les idées des pages déjà faites (carte au motif
   en haut, etc.). Pas de bouton pour une fonction qui n'existe pas encore.
+- Public africain qui lit peu : le moins de texte possible, des badges, des chiffres et des visuels qui se comprennent
+  d'un coup d'œil. Un prix affiché en grand = ce que la personne paiera vraiment (le total), le détail en petit.
 - Jamais de tiret long « — » ni « – » dans les textes des sites : toujours « - ».
 - Pas de `<select>` natif ni d'`alert/confirm/prompt` : listes déroulantes faites main, modale ou bottom sheet.
 - Pas de notification en haut de l'écran sur les pages du site (accueil, contact…) : les messages s'affichent sur place
