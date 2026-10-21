@@ -1,16 +1,51 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icone } from "@/components/site/Icone";
 import { calculer, fcfa, remiseDu, RYTHMES, type Remises, type Rythme, type Tarifs as DonneesTarifs } from "@/lib/tarifs";
 
 /** Sur téléphone, les rythmes ont un nom court pour tenir sur une seule ligne. */
 const COURT: Record<Rythme, string> = { mois: "Mois", trimestre: "3 mois", semestre: "6 mois", annee: "1 an" };
 
+/**
+ * Un choix sur une seule ligne, avec une pastille qui glisse sous l'option choisie (positions en %). Si
+ * la ligne déborde (beaucoup de plans), elle défile au doigt et l'option choisie revient au centre.
+ */
+function Choix({ etiquette, actif, egal, children }: { etiquette: string; actif: string; egal?: boolean; children: React.ReactNode }) {
+  const ligne = useRef<HTMLDivElement>(null);
+  const pastille = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const l = ligne.current;
+    const b = pastille.current;
+    if (!l || !b) return;
+    const placer = () => {
+      const o = l.querySelector<HTMLElement>('[data-on="oui"]');
+      if (!o) return;
+      // En % de la largeur visible de la ligne (la pastille défile avec les options quand la ligne déborde).
+      b.style.left = `${(o.offsetLeft / l.clientWidth) * 100}%`;
+      b.style.width = `${(o.offsetWidth / l.clientWidth) * 100}%`;
+      l.dataset.pret = "oui";
+      l.dataset.deborde = l.scrollWidth > l.clientWidth + 1 ? "oui" : "non";
+      if (l.dataset.deborde === "oui") l.scrollTo({ left: o.offsetLeft - (l.clientWidth - o.offsetWidth) / 2, behavior: "smooth" });
+    };
+    placer();
+    const suivi = new ResizeObserver(placer);
+    suivi.observe(l);
+    void document.fonts?.ready.then(placer);
+    return () => suivi.disconnect();
+  }, [actif]);
+  return (
+    <div className="tf-choix" data-egal={egal ? "oui" : "non"} role="radiogroup" aria-label={etiquette} ref={ligne}>
+      <i className="tf-pastille" aria-hidden="true" ref={pastille} />
+      {children}
+    </div>
+  );
+}
+
 /** Le choix du rythme : une seule ligne, dans le panneau puis dans la barre flottante. */
 function Rythmes({ rythme, choisir, remises, etiquette }: { rythme: Rythme; choisir: (r: Rythme) => void; remises: Remises; etiquette: string }) {
   return (
-    <div className="tf-choix" role="radiogroup" aria-label={etiquette}>
+    <Choix etiquette={etiquette} actif={rythme} egal>
       {RYTHMES.map((r) => {
         const remise = remiseDu(r.cle, remises);
         return (
@@ -21,8 +56,15 @@ function Rythmes({ rythme, choisir, remises, etiquette }: { rythme: Rythme; choi
           </button>
         );
       })}
-    </div>
+    </Choix>
   );
+}
+
+/** Sous le choix du rythme (téléphone) : ce que le rythme fait gagner, sur une ligne. */
+function Gain({ rythme, remises }: { rythme: Rythme; remises: Remises }) {
+  const r = RYTHMES.find((x) => x.cle === rythme)!;
+  const remise = remiseDu(rythme, remises);
+  return <p className="tf-gain">{remise > 0 ? `Tous les ${r.mois} mois : -${remise} % sur tout le prix.` : "Au mois, sans engagement."}</p>;
 }
 
 /** La barre flottante du rythme : elle apparaît quand le choix du panneau est sorti de l'écran, jusqu'aux crédits. */
@@ -93,15 +135,20 @@ export function Tarifs({ t }: { t: DonneesTarifs }) {
         {plan && (
           <section className="tf-panneau tf-apparait" data-avant={plan.enAvant ? "oui" : "non"} aria-label="Choisir un plan">
             <div className="tf-reglages">
-              <div className="tf-choix" role="radiogroup" aria-label="Plan">
-                {t.plans.map((p) => (
-                  <button key={p.id} type="button" role="radio" aria-checked={p.id === plan.id} className="tf-option" data-on={p.id === plan.id ? "oui" : "non"} onClick={() => setChoisi(p.id)}>
-                    {p.nom}
-                  </button>
-                ))}
+              <div className="tf-reglage">
+                <p className="tf-reglage-titre">Ton plan</p>
+                <Choix etiquette="Plan" actif={plan.id}>
+                  {t.plans.map((p) => (
+                    <button key={p.id} type="button" role="radio" aria-checked={p.id === plan.id} className="tf-option" data-on={p.id === plan.id ? "oui" : "non"} onClick={() => setChoisi(p.id)}>
+                      {p.nom}
+                    </button>
+                  ))}
+                </Choix>
               </div>
-              <div ref={haut}>
+              <div className="tf-reglage" ref={haut}>
+                <p className="tf-reglage-titre">Tu paies</p>
                 <Rythmes rythme={rythme} choisir={setRythme} remises={t.remises} etiquette="Rythme de paiement" />
+                <Gain rythme={rythme} remises={t.remises} />
               </div>
             </div>
 
