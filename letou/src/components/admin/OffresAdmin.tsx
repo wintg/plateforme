@@ -21,7 +21,7 @@ type Offre = {
 type Modele = { id: string; label: string; provider: string; disponible: boolean; niveaux: boolean };
 
 const NOMS: Record<Niveau, string> = { low: "Rapide", medium: "Équilibré", high: "Approfondi" };
-const FOURNISSEUR: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", gemini: "Google", mock: "Démo" };
+const FOURNISSEUR: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", gemini: "Google" };
 
 function vide(ordre: number): Offre {
   return { id: "", nom: "", description: "", modeleId: "", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre };

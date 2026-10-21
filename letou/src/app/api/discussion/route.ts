@@ -80,17 +80,7 @@ export const POST = handle(async (req: Request) => {
   const system = `${BASE}\n\n${intention === "chat" ? (user ? CONSIGNES.libre : CONSIGNES.chat) : CONSIGNES[intention](TYPES[data.type])}`;
   const prompt = `${data.messages.map((m) => `${m.role === "user" ? "Personne" : "letou"} : ${m.content}`).join("\n\n")}\n\nRéponds au dernier message de la personne, en tant que letou.`;
 
-  const source: AsyncGenerator<StreamEvent> =
-    model.provider === "mock"
-      ? (async function* () {
-          const t = intention === "chat" ? `Je suis en mode démo : je n'ai pas encore de vrai modèle branché. ${user ? "Choisis « Site web » pour créer ton site." : "Connecte-toi pour créer ton site."}` : intention === "plan" ? "- Une page d'accueil avec ton activité\n- Tes services et tes prix en F CFA\n- Un bouton WhatsApp\nJe construis avec ce plan ?" : "1. Quel est le nom de ton activité ?\n2. Dans quelle ville ?\n3. Quelles couleurs aimes-tu ?\nJe construis ?";
-          for (const mot of t.split(/(?<= )/)) {
-            await new Promise((r) => setTimeout(r, 25));
-            yield { type: "text", text: mot };
-          }
-          yield { type: "done", inputTokens: 0, outputTokens: 0 };
-        })()
-      : withRetry(() => streamCompletion({ model, system, prompt, images, pdfs, signal: req.signal }), [1_500, 4_000]);
+  const source: AsyncGenerator<StreamEvent> = withRetry(() => streamCompletion({ model, system, prompt, images, pdfs, signal: req.signal }), [1_500, 4_000]);
 
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

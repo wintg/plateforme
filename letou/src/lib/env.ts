@@ -24,8 +24,6 @@ export const env = {
   cinetpayApiKey: process.env.CINETPAY_API_KEY,
   cinetpaySiteId: process.env.CINETPAY_SITE_ID,
   allowMockPayments: process.env.ALLOW_MOCK_PAYMENTS === "true",
-  /** Modèle "démo" sans IA, pour tester en local sans clé API (ignoré en production) */
-  aiMock: process.env.AI_MOCK === "true" && process.env.NODE_ENV !== "production",
 
   /** Lien WhatsApp public (ex : https://wa.me/228XXXXXXXX ou lien de chaîne). Bouton masqué si vide. */
   whatsappUrl: process.env.WHATSAPP_URL || null,
