@@ -5,8 +5,8 @@ import { postJson } from "@/lib/client";
 import { Choix } from "@/components/site/Choix";
 import { Icone } from "@/components/site/Icone";
 import { toast } from "@/components/site/Toasts";
+import { type Niveau, NIVEAUX, NOM_NIVEAU as NOMS } from "@/lib/ai/models";
 
-type Niveau = "low" | "medium" | "high";
 type Modele = { id: string; entree: number; sortie: number };
 type Offre = {
   id: string;
@@ -19,7 +19,6 @@ type Offre = {
   ordre: number;
 };
 
-const NOMS: Record<Niveau, string> = { low: "Faible", medium: "Moyen", high: "Élevé" };
 const NOM_FOURNISSEUR = { openai: "OpenAI", gemini: "Google", anthropic: "Anthropic" } as const;
 type Fournisseur = keyof typeof NOM_FOURNISSEUR;
 
@@ -33,7 +32,7 @@ function fournisseurDe(id: string): Fournisseur | null {
 }
 
 function vide(ordre: number): Offre {
-  return { id: "", nom: "", modeles: [{ id: "", entree: 0, sortie: 0 }], niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: false, actif: true, ordre };
+  return { id: "", nom: "", modeles: [{ id: "", entree: 0, sortie: 0 }], niveaux: [...NIVEAUX], niveauDefaut: "medium", invite: false, actif: true, ordre };
 }
 
 /**
@@ -188,9 +187,9 @@ export function OffresAdmin({
               </div>
 
               <div className="adm-champ">
-                <span>Effort proposé (pour les modèles GPT et Claude qui en ont un)</span>
+                <span>Effort proposé (GPT, Claude et Gemini 3 et plus ; Ultra code = effort maximal et la plus longue réponse)</span>
                 <div className="adm-puces">
-                  {(["low", "medium", "high"] as Niveau[]).map((n) => {
+                  {NIVEAUX.map((n) => {
                     const on = o.niveaux.includes(n);
                     return (
                       <button
@@ -201,7 +200,7 @@ export function OffresAdmin({
                         onClick={() => {
                           const niveaux = on
                             ? o.niveaux.filter((x) => x !== n)
-                            : [...o.niveaux, n].sort((a, b) => ["low", "medium", "high"].indexOf(a) - ["low", "medium", "high"].indexOf(b));
+                            : [...o.niveaux, n].sort((a, b) => NIVEAUX.indexOf(a) - NIVEAUX.indexOf(b));
                           maj({ niveaux, niveauDefaut: niveaux.includes(o.niveauDefaut as Niveau) ? o.niveauDefaut : (niveaux[0] ?? null) });
                         }}
                       >

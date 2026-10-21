@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isGenerating, startGeneration } from "@/lib/ai/generate";
 import { referenceImagesSchema } from "@/lib/ai/images";
-import { resoudre } from "@/lib/ai/offres";
+import { NIVEAUX, resoudre } from "@/lib/ai/offres";
 import { minimumCredits } from "@/lib/credits";
 import { db } from "@/lib/db";
 import { handle, HttpError, readJson, requireApiUser } from "@/lib/http";
@@ -10,7 +10,7 @@ import { getOwnedProject } from "@/lib/projects";
 const schema = z.object({
   prompt: z.string().trim().min(2, "Écris ta demande").max(20000, "Demande trop longue (20 000 caractères max)"),
   modelId: z.string(),
-  niveau: z.enum(["low", "medium", "high"]).optional(),
+  niveau: z.enum(NIVEAUX).optional(),
   images: referenceImagesSchema,
 });
 
@@ -41,7 +41,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
     throw new HttpError(409, "Une génération est déjà en cours, patiente quelques secondes");
   }
 
-  const stream = startGeneration({ userId: sessionUser.id, projectId: id, request: prompt, modeles: choisi.modeles, offreId: choisi.offre.id, images });
+  const stream = startGeneration({ userId: sessionUser.id, projectId: id, request: prompt, modeles: choisi.modeles, offreId: choisi.offre.id, offreNom: choisi.offre.nom, images });
   return new Response(stream, {
     headers: {
       "Content-Type": "application/x-ndjson; charset=utf-8",
