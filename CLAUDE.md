@@ -82,10 +82,7 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   toutes de la même hauteur, « Pas inclus » dessous (caché sur téléphone). Sur téléphone, pendant que la zone des plans
   traverse l'écran, la descente fait glisser les cartes à l'horizontale (chaque carte passe au centre et y reste un
   moment) ; la zone garde la hauteur de son contenu : **jamais de hauteur ajoutée ni de zone collée qui crée du vide**
-  (`useDefilement`). Effets au défilement (`animation-timeline: view()`, rien sans prise en charge ou avec « moins
-  d'animations ») : fondu des cartes, motif du haut en profondeur, reflet vertical sur la carte mise en avant, packs en
-  cascade (2 colonnes sur téléphone) ; les prix roulent jusqu'à leur nouvelle valeur (`Roule`). Même écart entre toutes
-  les parties et avant le pied (le bas de la page n'ajoute rien : l'écart vient du pied). Puis l'offre
+  (`useDefilement`). Les cartes apparaissent en fondu suivant le défilement (`animation-timeline: view()`). Puis l'offre
   Équipe (compteur de personnes), les packs de crédits et l'API. Rythmes : mensuel, trimestriel -5 %, semestriel -10 %,
   annuel -20 % sur tout le prix ; premier abonnement : -10 % en plus sur le premier mois (`lib/tarifs.ts`, `calculer`).
   Tout se règle dans **`/wintg/tarifs`** : remises et recharge API minimum (table `Reglage`, clés `tarif_*` et
