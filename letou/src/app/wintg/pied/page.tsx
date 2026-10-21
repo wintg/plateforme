@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Admin · Pied de page", robots: { in
 
 const CHAMPS = [
   { cle: "communaute", nom: "Communauté (lien du groupe ou de la communauté WhatsApp)", aide: "https://chat.whatsapp.com/…" },
+  { cle: "ambassadeur", nom: "Devenir ambassadeur (la page du formulaire, bouton de la page Communauté)", aide: "https://…" },
   ...RESEAUX.map((r) => ({ cle: r.cle, nom: r.nom === "WhatsApp" ? "Chaîne WhatsApp" : r.nom, aide: "https://…" })),
 ];
 

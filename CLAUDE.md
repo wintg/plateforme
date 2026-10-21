@@ -61,13 +61,12 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
   table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/wintg/pied` (table `Reglage`,
   `lib/reglages.ts`), grand logo avec badge rond. Pages `/contact` et `/plan-du-site`.
-- **Communauté** (`/communaute`, 21 oct. 2026, façon Lovable / Replit au kit letou) : pas de photos, des cartes qui
-  flottent autour du titre, des lueurs et des blocs qui apparaissent au défilement (`components/communaute/Apparition.tsx`,
-  styles `cm-*`) ; trois façons de rejoindre (en vrai, en ligne avec les réseaux de `/wintg/pied`, ambassadeur) ; les
-  prochains événements (table `Evenement`, créés dans `/wintg/communaute`, billetterie sur event.wintg.group,
-  `SITE_EVENEMENTS` dans `lib/communaute.ts`) ; le formulaire « Devenir ambassadeur » (`FormAmbassadeur.tsx`,
-  `/api/ambassadeur`, table `Ambassadeur`, candidatures lues et acceptées ou refusées dans `/wintg/communaute`).
-  Pas de Discord, pas de chiffres. L'en-tête, le menu et le pied mènent à `/communaute`.
+- **Communauté** (`/communaute`, 21 oct. 2026) : la même grande carte que le haut de l'accueil (Nuit et motif, Sable
+  en clair, pas de lueurs ni de cartes flottantes, pas de photos), le « o » de letou, « Tu ne crées pas seul. », les
+  boutons « Voir les événements » (event.wintg.group, `SITE_EVENEMENTS` dans `lib/communaute.ts`) et « Devenir
+  ambassadeur » (lien réglé dans `/wintg/pied`, réglage `ambassadeur` ; sans lien, pas de bouton), puis nos réseaux.
+  Les événements et les candidatures d'ambassadeurs se gèrent ailleurs : rien de tout ça dans letou. Pas de Discord,
+  pas de chiffres. L'en-tête, le menu et le pied mènent à `/communaute`.
 - **Offres letou** (nos noms, table `Offre`) : Proverbe (léger), Conte (milieu), Épopée (puissant), Légende (Fable 5.1).
   Chaque offre a une liste de modèles réels **écrits à la main** dans `/wintg/modeles` (`Offre.modeles` JSON
   `[{id, entree, sortie}]`, prix USD / million de tokens), essayés dans l'ordre : si l'un ne répond pas avant d'écrire
@@ -82,7 +81,7 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   « letou est très demandé en ce moment… » ; le détail reste dans les journaux du serveur.
 - **Admin = `/wintg`**, séparée des comptes utilisateurs (un compte Tchin ne donne jamais accès) : e-mail + mot de passe
   (tables `AdminCompte` / `AdminSession`, empreinte scrypt, cookie `letou_admin` 12 h, 5 essais / 15 min), `lib/admin.ts`.
-  Pages `/wintg/modeles`, `/wintg/ressources` (clés d'API), `/wintg/depenses`, `/wintg/communaute`, `/wintg/pied`, `/wintg/compte` (changer le mot de passe).
+  Pages `/wintg/modeles`, `/wintg/ressources` (clés d'API), `/wintg/depenses`, `/wintg/pied`, `/wintg/compte` (changer le mot de passe).
 - **Dépenses IA** (`/wintg/depenses`) : chaque essai de modèle est noté dans la table `AppelIA` (`lib/ai/journal.ts`,
   appelé par `streamAvecRepli`) : origine (discussion / génération), modèle, réussi / raté (+ raison) / coupé, tokens,
   coût en $, visiteur (empreinte de l'IP, jamais l'IP). La page montre le coût, les modèles qui répondent, les derniers
