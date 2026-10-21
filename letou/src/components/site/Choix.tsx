@@ -25,6 +25,7 @@ export function Choix<V extends string>({
   vers = "haut",
   className = "",
   desactive = false,
+  lecture = false,
   surDesactive,
 }: {
   valeur: V | null;
@@ -37,6 +38,8 @@ export function Choix<V extends string>({
   desactive?: boolean;
   /** Appelé au lieu d'ouvrir quand le choix est verrouillé (ex. sans compte). */
   surDesactive?: () => void;
+  /** On voit les choix mais on ne peut pas choisir : un clic sur une option appelle surDesactive. */
+  lecture?: boolean;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [tel, setTel] = useState(false);
@@ -71,10 +74,12 @@ export function Choix<V extends string>({
             role="option"
             aria-selected={o.valeur === valeur}
             className="ch-option"
-            disabled={o.desactive}
+            disabled={o.desactive && !lecture}
+            data-lecture={lecture ? "oui" : "non"}
             onClick={() => {
-              onChange(o.valeur);
               setOuvert(false);
+              if (lecture) return surDesactive?.();
+              onChange(o.valeur);
             }}
           >
             <span className="ch-texte">
@@ -99,13 +104,14 @@ export function Choix<V extends string>({
         aria-haspopup="listbox"
         aria-expanded={ouvert}
         onClick={basculer}
-        data-verrou={desactive ? "oui" : "non"}
+        data-verrou={desactive || lecture ? "oui" : "non"}
       >
         {children}
       </button>
       {ouvert && !tel && (
         <div className="ch-bulle" data-vers={vers}>
           <p className="ch-entete">{titre}</p>
+          {lecture && <p className="ch-note">Connecte-toi pour choisir</p>}
           {liste}
         </div>
       )}
@@ -121,7 +127,7 @@ export function Choix<V extends string>({
             />
             <div className="ch-feuille" role="dialog" aria-label={titre}>
               <div className="ch-feuille-tete">
-                <p>{titre}</p>
+                <p>{titre}{lecture && <span className="ch-note"> · connecte-toi pour choisir</span>}</p>
                 <button
                   type="button"
                   className="ch-fermer"
