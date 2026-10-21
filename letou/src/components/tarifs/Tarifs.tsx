@@ -1,81 +1,46 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ouvrirConnexion } from "@/components/site/Connexion";
 import { Icone } from "@/components/site/Icone";
-import {
-  calculer,
-  fcfa,
-  remiseDu,
-  RYTHMES,
-  type Avantage,
-  type Plan,
-  type Rythme,
-  type Tarifs as DonneesTarifs,
-} from "@/lib/tarifs";
+import { calculer, fcfa, remiseDu, RYTHMES, type Avantage, type Plan, type Remises, type Rythme, type Tarifs as DonneesTarifs } from "@/lib/tarifs";
 
-const BIENTOT =
-  "Le paiement avec Tchin arrive très bientôt : je te préviens dès que c'est prêt.";
+/** Sur téléphone, les rythmes ont un nom court pour tenir sur une seule ligne. */
+const COURT: Record<Rythme, string> = { mois: "Mois", trimestre: "3 mois", semestre: "6 mois", annee: "1 an" };
 
-/** Le bouton d'achat : sans compte, il ouvre la connexion ; connecté, il dit sur place que le paiement arrive. */
-function Choisir({
-  texte,
-  principal,
-  connecte,
-}: {
-  texte: string;
-  principal: boolean;
-  connecte: boolean;
-}) {
-  const [vu, setVu] = useState(false);
+/** Le choix du rythme : une seule ligne, en haut de la page puis dans la barre flottante. */
+function Rythmes({ rythme, choisir, remises, etiquette }: { rythme: Rythme; choisir: (r: Rythme) => void; remises: Remises; etiquette: string }) {
   return (
-    <div className="tf-action">
-      <button
-        type="button"
-        className={`lt-bouton ${principal ? "lt-bouton-principal" : "lt-bouton-secondaire"} tf-bouton`}
-        onClick={() => (connecte ? setVu(true) : ouvrirConnexion())}
-      >
-        {texte}
-      </button>
-      {vu && (
-        <p className="tf-message" role="status">
-          {BIENTOT}
-        </p>
-      )}
+    <div className="tf-rythmes" role="radiogroup" aria-label={etiquette}>
+      {RYTHMES.map((r) => {
+        const remise = remiseDu(r.cle, remises);
+        return (
+          <button key={r.cle} type="button" role="radio" aria-checked={rythme === r.cle} className="tf-rythme" data-on={rythme === r.cle ? "oui" : "non"} onClick={() => choisir(r.cle)}>
+            <span className="tf-long">{r.nom}</span>
+            <span className="tf-court">{COURT[r.cle]}</span>
+            {remise > 0 && <em>-{remise} %</em>}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-function Prix({
-  plan,
-  rythme,
-  t,
-  personnes = 1,
-}: {
-  plan: Plan;
-  rythme: Rythme;
-  t: DonneesTarifs;
-  personnes?: number;
-}) {
-  const c = calculer(plan.prixMensuel, rythme, t.remises, true, personnes);
+function Montant({ c }: { c: ReturnType<typeof calculer> }) {
   return (
-    <div className="tf-prix">
-      <p className="tf-montant">
-        {c.remise > 0 && <s>{fcfa(c.base)}</s>}
-        <b>{fcfa(c.parMois)}</b>
-        <span>FCFA / mois</span>
-      </p>
-      <p className="tf-detail">
-        {c.mois > 1
-          ? `${fcfa(c.periode)} FCFA tous les ${c.mois} mois`
-          : "Sans engagement, arrête quand tu veux"}
-      </p>
-      {t.remises.premier > 0 && (
-        <p className="tf-detail tf-detail-premier">
-          Premier paiement : {fcfa(c.premierPaiement)} FCFA
-        </p>
-      )}
-    </div>
+    <p className="tf-montant">
+      {c.remise > 0 && <s>{fcfa(c.base)}</s>}
+      <b>{fcfa(c.parMois)}</b>
+      <span>FCFA / mois</span>
+    </p>
+  );
+}
+
+function Details({ c, premier }: { c: ReturnType<typeof calculer>; premier: boolean }) {
+  return (
+    <>
+      <p className="tf-detail">{c.mois > 1 ? `${fcfa(c.periode)} FCFA tous les ${c.mois} mois` : "Sans engagement, arrête quand tu veux"}</p>
+      {premier && <p className="tf-detail tf-detail-premier">Premier paiement : {fcfa(c.premierPaiement)} FCFA</p>}
+    </>
   );
 }
 
@@ -96,29 +61,18 @@ function Inclus({ avantages }: { avantages: Avantage[] }) {
   );
 }
 
-function PasInclus({ avantages }: { avantages: Avantage[] }) {
-  if (!avantages.length) return <div className="tf-sans-vide" />;
-  return (
-    <div className="tf-sans">
-      <p>Pas inclus :</p>
-      <ul>
-        {avantages.map((a) => (
-          <li key={a.id}>- {a.texte}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /**
- * Sur téléphone, les plans défilent à l'horizontale pendant qu'on descend : la zone des plans reste collée à l'écran
- * et le défilement vertical fait glisser les cartes une à une, puis la page reprend. La zone est rendue assez haute
- * pour ça (hauteur de l'écran + longueur de la piste). Sur ordinateur, ou si on préfère moins d'animations : rien.
+ * Les effets au défilement :
+ * - sur téléphone, la zone des plans reste à l'écran et la descente fait glisser les cartes à l'horizontale ;
+ * - partout, une fois le choix du rythme sorti de l'écran, il revient en barre flottante en bas, jusqu'aux packs.
+ * Les déplacements sont en % et la hauteur en vw (tailles proportionnelles à l'écran).
  */
 function useDefilement() {
   const defile = useRef<HTMLDivElement>(null);
   const piste = useRef<HTMLDivElement>(null);
-  const [actif, setActif] = useState(0);
+  const haut = useRef<HTMLDivElement>(null);
+  const fin = useRef<HTMLElement>(null);
+  const [barre, setBarre] = useState(false);
 
   useEffect(() => {
     const zone = defile.current;
@@ -131,29 +85,30 @@ function useDefilement() {
 
     const placer = () => {
       image = 0;
+      const h = haut.current?.getBoundingClientRect();
+      const f = fin.current?.getBoundingClientRect();
+      setBarre(Boolean(h && f && h.bottom < 0 && f.top > window.innerHeight * 0.75));
       if (!course) return;
-      const p = Math.min(
-        1,
-        Math.max(0, -zone.getBoundingClientRect().top / course),
-      );
-      // En % de la piste et en vw : la règle « tout proportionnel » vaut aussi pour l'animation.
-      rail.style.transform = `translateX(${(-p * course * 100) / rail.scrollWidth}%)`;
+      // Chaque carte se pose au centre et y reste un moment, puis glisse vers la suivante (jamais coupée à l'arrêt).
       const n = rail.children.length;
-      setActif(Math.round(p * (n - 1)));
+      const x = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / course)) * (n - 1);
+      const i = Math.min(Math.floor(x), n - 2);
+      const e = Math.min(1, Math.max(0, (x - i - 0.25) / 0.5));
+      const p = n > 1 ? (i + e * e * (3 - 2 * e)) / (n - 1) : 0;
+      rail.style.transform = `translateX(${(-p * course * 100) / rail.scrollWidth}%)`;
     };
     const demander = () => {
       if (!image) image = requestAnimationFrame(placer);
     };
     const mesurer = () => {
       rail.style.transform = "";
-      if (!tel.matches || calme.matches) {
-        course = 0;
-        zone.style.height = "";
-        return;
+      zone.style.height = "";
+      course = 0;
+      if (tel.matches && !calme.matches) {
+        course = Math.max(0, rail.scrollWidth - window.innerWidth);
+        zone.style.height = `calc(100dvh + ${(course * 100) / window.innerWidth}vw)`;
       }
-      course = Math.max(0, rail.scrollWidth - window.innerWidth);
-      zone.style.height = `calc(100dvh + ${(course * 100) / window.innerWidth}vw)`;
-      placer();
+      demander();
     };
 
     mesurer();
@@ -170,218 +125,157 @@ function useDefilement() {
     };
   }, []);
 
-  return { defile, piste, actif };
+  return { defile, piste, haut, fin, barre };
 }
 
 /**
- * La page Tarifs (inspirée des cartes « Sprint / Start-Up / The Identity / Bombastic ») : le rythme de paiement, les
- * plans en cartes (le plan mis en avant en orange), ce qui n'est pas inclus sous chaque carte, l'offre Équipe à part
- * (prix par personne), puis les packs de crédits et la recharge de l'API. Tout vient de /wintg/tarifs.
+ * La page Tarifs, pour montrer les plans (le paiement viendra ensuite, donc pas de bouton d'achat) : la carte au motif
+ * comme l'accueil avec le choix du rythme, les plans en cartes (le plan mis en avant en orange) et ce qui n'est pas
+ * inclus, l'offre Équipe, puis les packs de crédits et l'API. Tout vient de /wintg/tarifs.
  */
-export function Tarifs({
-  t,
-  connecte,
-}: {
-  t: DonneesTarifs;
-  connecte: boolean;
-}) {
+export function Tarifs({ t }: { t: DonneesTarifs }) {
   const [rythme, setRythme] = useState<Rythme>("mois");
-  const { defile, piste, actif } = useDefilement();
   const [personnes, setPersonnes] = useState(3);
+  const { defile, piste, haut, fin, barre } = useDefilement();
+  const premier = t.remises.premier > 0;
   const solo = t.plans.filter((p) => !p.parPersonne);
   const equipes = t.plans.filter((p) => p.parPersonne);
   const inclus = (p: Plan) => t.avantages.filter((a) => a.plans.includes(p.id));
-  const exclus = (p: Plan) =>
-    t.avantages.filter((a) => !a.plans.includes(p.id));
+  const exclus = (p: Plan) => t.avantages.filter((a) => !a.plans.includes(p.id));
 
   return (
-    <div className="tf">
-      <header className="tf-tete">
-        <p className="tf-label">Tarifs</p>
-        <h1 className="tf-titre">Choisis ton rythme.</h1>
-        <p className="tf-sous">
-          Paie au mois, ou prends plus long et paie moins. Tous les prix sont en
-          FCFA.
-        </p>
-        <div
-          className="tf-rythmes"
-          role="radiogroup"
-          aria-label="Rythme de paiement"
-        >
-          {RYTHMES.map((r) => {
-            const remise = remiseDu(r.cle, t.remises);
-            return (
-              <button
-                key={r.cle}
-                type="button"
-                role="radio"
-                aria-checked={rythme === r.cle}
-                className="tf-rythme"
-                data-on={rythme === r.cle ? "oui" : "non"}
-                onClick={() => setRythme(r.cle)}
-              >
-                {r.nom}
-                {remise > 0 && <em>-{remise} %</em>}
-              </button>
-            );
-          })}
-        </div>
-        {t.remises.premier > 0 && (
-          <p className="tf-premier">
-            <Icone nom="etincelle" /> Premier abonnement : -{t.remises.premier}{" "}
-            % en plus sur ton premier mois.
-          </p>
-        )}
-      </header>
+    <>
+      <div className="cr-haut">
+        <section className="cr-hero tf-hero">
+          <div className="cr-decor" aria-hidden="true">
+            <span className="cr-motif" />
+          </div>
+          <div className="tf-tete">
+            <p className="tf-label">Tarifs</p>
+            <h1 className="tf-titre">Choisis ton rythme.</h1>
+            <p className="tf-sous">Paie au mois, ou prends plus long et paie moins. Tous les prix sont en FCFA.</p>
+            <div ref={haut}>
+              <Rythmes rythme={rythme} choisir={setRythme} remises={t.remises} etiquette="Rythme de paiement" />
+            </div>
+            {premier && (
+              <p className="tf-premier">
+                <Icone nom="etincelle" />
+                <span className="tf-long">Premier abonnement : -{t.remises.premier} % en plus sur ton premier mois.</span>
+                <span className="tf-court">1er abonnement : -{t.remises.premier} % sur ton 1er mois.</span>
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
 
-      <div className="tf-defile" ref={defile}>
-        <div className="tf-collant">
-          <div
-            className="tf-grille"
-            ref={piste}
-            style={
-              {
-                "--n": Math.min(Math.max(solo.length, 1), 4),
-              } as React.CSSProperties
-            }
-          >
-            {solo.map((p) => (
-              <article
-                key={p.id}
-                className="tf-plan"
-                data-avant={p.enAvant ? "oui" : "non"}
-              >
-                <div className="tf-carte">
-                  <h2 className="tf-nom">{p.nom}</h2>
-                  {p.slogan && <p className="tf-slogan">{p.slogan}</p>}
-                  <Inclus avantages={inclus(p)} />
-                  <Prix plan={p} rythme={rythme} t={t} />
+      <div className="tf">
+        <div className="tf-defile" ref={defile}>
+          <div className="tf-collant">
+            <div className="tf-grille" ref={piste} style={{ "--n": Math.min(Math.max(solo.length, 1), 4) } as React.CSSProperties}>
+              {solo.map((p) => {
+                const c = calculer(p.prixMensuel, rythme, t.remises, true);
+                const sans = exclus(p);
+                return (
+                  <article key={p.id} className="tf-plan" data-avant={p.enAvant ? "oui" : "non"}>
+                    <div className="tf-carte tf-apparait">
+                      <h2 className="tf-nom">{p.nom}</h2>
+                      {p.slogan && <p className="tf-slogan">{p.slogan}</p>}
+                      <Inclus avantages={inclus(p)} />
+                      <div className="tf-prix">
+                        <Montant c={c} />
+                        <Details c={c} premier={premier} />
+                      </div>
+                    </div>
+                    {sans.length ? (
+                      <div className="tf-sans tf-apparait">
+                        <p>Pas inclus :</p>
+                        <ul>
+                          {sans.map((a) => (
+                            <li key={a.id}>- {a.texte}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <div className="tf-sans-vide" />
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {equipes.map((p) => {
+          const c = calculer(p.prixMensuel, rythme, t.remises, true, personnes);
+          return (
+            <article key={p.id} className="tf-equipe tf-apparait">
+              <div className="tf-equipe-texte">
+                <p className="tf-label">Pour les équipes</p>
+                <h2 className="tf-nom">{p.nom}</h2>
+                {p.slogan && <p className="tf-slogan">{p.slogan}</p>}
+                <Inclus avantages={inclus(p)} />
+              </div>
+              <div className="tf-equipe-prix">
+                <p className="tf-par-personne">{fcfa(calculer(p.prixMensuel, rythme, t.remises, false).parMois)} FCFA par personne et par mois</p>
+                <div className="tf-compteur">
+                  <button type="button" aria-label="Une personne de moins" onClick={() => setPersonnes((n) => Math.max(2, n - 1))} disabled={personnes <= 2}>
+                    -
+                  </button>
+                  <p>
+                    <b>{personnes}</b> personnes
+                  </p>
+                  <button type="button" aria-label="Une personne de plus" onClick={() => setPersonnes((n) => Math.min(500, n + 1))}>
+                    +
+                  </button>
                 </div>
-                <Choisir
-                  texte={`Choisir ${p.nom}`}
-                  principal={p.enAvant}
-                  connecte={connecte}
-                />
-                <PasInclus avantages={exclus(p)} />
+                <Montant c={c} />
+                <Details c={c} premier={premier} />
+              </div>
+            </article>
+          );
+        })}
+
+        <section className="tf-plus" aria-labelledby="tf-plus-titre" ref={fin}>
+          <h2 id="tf-plus-titre" className="tf-titre tf-titre-2">
+            Besoin de plus ?
+          </h2>
+          <p className="tf-sous">Des crédits en plus quand tu veux, sans changer de plan.</p>
+          <div className="tf-packs">
+            {t.packs.map((p) => (
+              <article key={p.id} className="tf-pack tf-apparait">
+                <p className="tf-pack-prix">
+                  <b>{fcfa(p.prix)}</b> FCFA
+                </p>
+                {p.nom && <p className="tf-pack-nom">{p.nom}</p>}
+                <ul className="tf-inclus">
+                  {p.lignes.length ? (
+                    p.lignes.map((l) => (
+                      <li key={l}>
+                        <i aria-hidden="true" />
+                        {l}
+                      </li>
+                    ))
+                  ) : (
+                    <li className="tf-vide">Le contenu arrive bientôt.</li>
+                  )}
+                </ul>
               </article>
             ))}
           </div>
-          <div className="tf-points" aria-hidden="true">
-            {solo.map((p, i) => (
-              <i key={p.id} data-on={i === actif ? "oui" : "non"} />
-            ))}
-          </div>
-        </div>
+          <article className="tf-api tf-apparait">
+            <p className="tf-label">API letou</p>
+            <h3 className="tf-nom">Recharge ce que tu veux, dès {fcfa(t.apiMinimum)} FCFA.</h3>
+            <p className="tf-sous">
+              Chaque appel est retiré de ton solde au prix du modèle utilisé (ce qu&apos;il lit et ce qu&apos;il écrit). Pas d&apos;abonnement, pas de
+              surprise.
+            </p>
+          </article>
+        </section>
       </div>
 
-      {equipes.map((p) => {
-        const c = calculer(p.prixMensuel, rythme, t.remises, true, personnes);
-        return (
-          <article key={p.id} className="tf-equipe">
-            <div className="tf-equipe-texte">
-              <p className="tf-label">Pour les équipes</p>
-              <h2 className="tf-nom">{p.nom}</h2>
-              {p.slogan && <p className="tf-slogan">{p.slogan}</p>}
-              <Inclus avantages={inclus(p)} />
-            </div>
-            <div className="tf-equipe-prix">
-              <p className="tf-par-personne">
-                {fcfa(
-                  calculer(p.prixMensuel, rythme, t.remises, false).parMois,
-                )}{" "}
-                FCFA par personne et par mois
-              </p>
-              <div className="tf-compteur">
-                <button
-                  type="button"
-                  aria-label="Une personne de moins"
-                  onClick={() => setPersonnes((n) => Math.max(2, n - 1))}
-                  disabled={personnes <= 2}
-                >
-                  -
-                </button>
-                <p>
-                  <b>{personnes}</b> personnes
-                </p>
-                <button
-                  type="button"
-                  aria-label="Une personne de plus"
-                  onClick={() => setPersonnes((n) => Math.min(500, n + 1))}
-                >
-                  +
-                </button>
-              </div>
-              <p className="tf-montant">
-                {c.remise > 0 && <s>{fcfa(c.base)}</s>}
-                <b>{fcfa(c.parMois)}</b>
-                <span>FCFA / mois</span>
-              </p>
-              <p className="tf-detail">
-                {c.mois > 1
-                  ? `${fcfa(c.periode)} FCFA tous les ${c.mois} mois`
-                  : "Sans engagement, arrête quand tu veux"}
-              </p>
-              {t.remises.premier > 0 && (
-                <p className="tf-detail tf-detail-premier">
-                  Premier paiement : {fcfa(c.premierPaiement)} FCFA
-                </p>
-              )}
-              <Choisir
-                texte={`Choisir ${p.nom}`}
-                principal={p.enAvant}
-                connecte={connecte}
-              />
-            </div>
-          </article>
-        );
-      })}
-
-      <section className="tf-plus" aria-labelledby="tf-plus-titre">
-        <h2 id="tf-plus-titre" className="tf-titre tf-titre-2">
-          Besoin de plus ?
-        </h2>
-        <p className="tf-sous">
-          Des crédits en plus quand tu veux, sans changer de plan.
-        </p>
-        <div className="tf-packs">
-          {t.packs.map((p) => (
-            <article key={p.id} className="tf-pack">
-              <p className="tf-pack-prix">
-                <b>{fcfa(p.prix)}</b> FCFA
-              </p>
-              {p.nom && <p className="tf-pack-nom">{p.nom}</p>}
-              <ul className="tf-inclus">
-                {p.lignes.length ? (
-                  p.lignes.map((l) => (
-                    <li key={l}>
-                      <i aria-hidden="true" />
-                      {l}
-                    </li>
-                  ))
-                ) : (
-                  <li className="tf-vide">Le contenu arrive bientôt.</li>
-                )}
-              </ul>
-              <Choisir texte="Acheter" principal={false} connecte={connecte} />
-            </article>
-          ))}
-        </div>
-
-        <article className="tf-api">
-          <div>
-            <p className="tf-label">API letou</p>
-            <h3 className="tf-nom">
-              Recharge ce que tu veux, dès {fcfa(t.apiMinimum)} FCFA.
-            </h3>
-            <p className="tf-sous">
-              Chaque appel est retiré de ton solde au prix du modèle utilisé (ce
-              qu&apos;il lit et ce qu&apos;il écrit). Pas d&apos;abonnement, pas
-              de surprise.
-            </p>
-          </div>
-          <Choisir texte="Recharger" principal connecte={connecte} />
-        </article>
-      </section>
-    </div>
+      <div className="tf-barre" data-vu={barre ? "oui" : "non"} inert={!barre}>
+        <Rythmes rythme={rythme} choisir={setRythme} remises={t.remises} etiquette="Rythme de paiement (barre flottante)" />
+      </div>
+    </>
   );
 }
