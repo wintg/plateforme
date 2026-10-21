@@ -105,20 +105,29 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
             <div className="cr-decor" aria-hidden="true">
               <span className="cr-motif" />
             </div>
-            <Createur connecte={connecte} offres={offres} modeles={modeles} sousLaSaisie={<Partenaires liste={logos} />} />
+            <Createur connecte={connecte} offres={offres} modeles={modeles} />
           </section>
         </div>
 
-        {/* ---------- Les métiers ---------- */}
-        <div className="lt-metiers" aria-label="Pour tous les métiers">
-          <ul>
-            {[...METIERS, ...METIERS].map((m, i) => (
-              <li key={i} aria-hidden={i >= METIERS.length}>
-                {m}
-              </li>
-            ))}
-          </ul>
-        </div>
+        {/* ---------- Les partenaires de Wintg (sinon les métiers), qui défilent sur le fond de la page ---------- */}
+        {logos.length > 0 ? (
+          <Partenaires liste={logos} />
+        ) : (
+          <div className="lt-metiers" aria-label="Pour tous les métiers">
+            <ul>
+              {[...METIERS, ...METIERS].map((m, i) => (
+                <li key={i} aria-hidden={i >= METIERS.length}>
+                  {m}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* ---------- La seconde grande carte, avec le motif, jusqu'au bas de la page ---------- */}
+        <div className="lt-cadre">
+          <div className="lt-cadre-carte">
+            <span className="lt-cadre-motif" aria-hidden="true" />
 
         {/* ---------- Comment ça marche ---------- */}
         <section id="comment" className="lt-section" style={{ scrollMarginTop: "var(--entete)" }}>
@@ -333,6 +342,8 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
             </div>
           </div>
         </section>
+          </div>
+        </div>
       </main>
 
       <PiedDePage reglages={reglages} />

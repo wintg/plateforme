@@ -1,7 +1,7 @@
 import type { Partenaire } from "@/lib/partenaires";
 
 /**
- * Les logos des partenaires (espace Wintg, sans letou), juste sous la zone de saisie : une ligne qui défile sans fin,
+ * Les logos des partenaires (espace Wintg, sans letou), sous la grande carte du haut : une ligne qui défile sans fin,
  * en silhouette d'une seule couleur pour rester lisible en sombre comme en clair. Deux moitiés identiques : la boucle
  * ne se voit pas.
  */
@@ -10,9 +10,9 @@ export function Partenaires({ liste }: { liste: Partenaire[] }) {
   const passes = Math.max(2, Math.ceil(8 / liste.length));
   const moitie = Array.from({ length: passes }, () => liste).flat();
   return (
-    <section className="cr-partenaires" aria-label="Nos partenaires">
+    <section className="lt-partenaires" aria-label="Nos partenaires">
       <p>Ils avancent avec nous</p>
-      <div className="cr-partenaires-ligne">
+      <div className="lt-partenaires-ligne">
         <ul>
           {[0, 1].map((m) =>
             moitie.map((p, i) => (
