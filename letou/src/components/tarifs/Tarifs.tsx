@@ -25,11 +25,43 @@ function Rythmes({ rythme, choisir, remises, etiquette }: { rythme: Rythme; choi
   );
 }
 
+/**
+ * Un prix qui roule jusqu'à sa nouvelle valeur quand on change de rythme ou de nombre de personnes (0,5 s, sans bouger
+ * de place : chiffres de même largeur). Avec « moins d'animations », il change d'un coup.
+ */
+function Roule({ valeur }: { valeur: number }) {
+  const [vu, setVu] = useState(valeur);
+  const actuel = useRef(valeur);
+  useEffect(() => {
+    const depart = actuel.current;
+    if (depart === valeur) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      actuel.current = valeur;
+      const image = requestAnimationFrame(() => setVu(valeur));
+      return () => cancelAnimationFrame(image);
+    }
+    const debut = performance.now();
+    let image = 0;
+    const pas = (t: number) => {
+      const k = Math.min(1, (t - debut) / 500);
+      const v = Math.round(depart + (valeur - depart) * (1 - Math.pow(1 - k, 3)));
+      actuel.current = v;
+      setVu(v);
+      if (k < 1) image = requestAnimationFrame(pas);
+    };
+    image = requestAnimationFrame(pas);
+    return () => cancelAnimationFrame(image);
+  }, [valeur]);
+  return <>{fcfa(vu)}</>;
+}
+
 function Montant({ c }: { c: ReturnType<typeof calculer> }) {
   return (
     <p className="tf-montant">
       {c.remise > 0 && <s>{fcfa(c.base)}</s>}
-      <b>{fcfa(c.parMois)}</b>
+      <b>
+        <Roule valeur={c.parMois} />
+      </b>
       <span>FCFA / mois</span>
     </p>
   );
@@ -260,7 +292,7 @@ export function Tarifs({ t }: { t: DonneesTarifs }) {
                       </li>
                     ))
                   ) : (
-                    <li className="tf-vide">Le contenu arrive bientôt.</li>
+                    <li className="tf-vide">Contenu bientôt.</li>
                   )}
                 </ul>
               </article>
