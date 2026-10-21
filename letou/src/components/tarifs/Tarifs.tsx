@@ -63,9 +63,10 @@ function Inclus({ avantages }: { avantages: Avantage[] }) {
 
 /**
  * Les effets au défilement :
- * - sur téléphone, la zone des plans reste à l'écran et la descente fait glisser les cartes à l'horizontale ;
+ * - sur téléphone, pendant que la zone des plans traverse l'écran, la descente fait glisser les cartes à l'horizontale.
+ *   La zone garde la hauteur de son contenu : on n'ajoute aucune hauteur à la page, donc aucun vide ;
  * - partout, une fois le choix du rythme sorti de l'écran, il revient en barre flottante en bas, jusqu'aux packs.
- * Les déplacements sont en % et la hauteur en vw (tailles proportionnelles à l'écran).
+ * Les déplacements sont en % (tailles proportionnelles à l'écran).
  */
 function useDefilement() {
   const defile = useRef<HTMLDivElement>(null);
@@ -80,9 +81,7 @@ function useDefilement() {
     if (!zone || !rail) return;
     const tel = window.matchMedia("(max-width: 639px)");
     const calme = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const collant = zone.firstElementChild as HTMLElement;
     let course = 0;
-    let arret = 0;
     let image = 0;
 
     const placer = () => {
@@ -92,8 +91,11 @@ function useDefilement() {
       setBarre(Boolean(h && f && h.bottom < 0 && f.top > window.innerHeight * 0.75));
       if (!course) return;
       // Chaque carte se pose au centre et y reste un moment, puis glisse vers la suivante (jamais coupée à l'arrêt).
+      // Le milieu de la zone passe de 80 % à 20 % de la hauteur de l'écran : de la première carte à la dernière.
       const n = rail.children.length;
-      const x = Math.min(1, Math.max(0, (arret - zone.getBoundingClientRect().top) / course)) * (n - 1);
+      const r = zone.getBoundingClientRect();
+      const milieu = (r.top + r.height / 2) / window.innerHeight;
+      const x = Math.min(1, Math.max(0, (0.8 - milieu) / 0.6)) * (n - 1);
       const i = Math.min(Math.floor(x), n - 2);
       const e = Math.min(1, Math.max(0, (x - i - 0.25) / 0.5));
       const p = n > 1 ? (i + e * e * (3 - 2 * e)) / (n - 1) : 0;
@@ -104,19 +106,7 @@ function useDefilement() {
     };
     const mesurer = () => {
       rail.style.transform = "";
-      zone.style.height = "";
-      collant.style.top = "";
-      course = 0;
-      if (tel.matches && !calme.matches) {
-        // La zone a la hauteur des cartes (pas un écran entier) : le même écart avant et après que partout. Pendant le
-        // défilement, elle reste au milieu de l'écran, au-dessus de la barre flottante.
-        const vw = window.innerWidth / 100;
-        const h = collant.offsetHeight / vw;
-        course = Math.max(0, rail.scrollWidth - window.innerWidth);
-        collant.style.top = `max(1rem, calc((100dvh - 4.5rem - ${h}vw) / 2))`;
-        zone.style.height = `${h + course / vw}vw`;
-        arret = parseFloat(getComputedStyle(collant).top) || 0;
-      }
+      course = tel.matches && !calme.matches ? Math.max(0, rail.scrollWidth - window.innerWidth) : 0;
       demander();
     };
 
