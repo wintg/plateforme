@@ -666,3 +666,14 @@ a.lp-lien:hover { color: #f2902f; }
 .adm-abonnes li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 0.0625rem solid var(--line); font-size: 0.9rem; }
 .adm-abonnes li span:first-child { font-family: var(--mono); }
 .adm-abonnes li span:last-child { color: var(--muted); }
+
+/* Une seule largeur pour le haut de l'accueil, l'en-tête et le pied (21 oct. 2026) : tout s'arrête au même bord
+   que la grande carte du haut (--bord de marge de chaque côté). */
+:root { --bord: 0.75rem; }
+@media (min-width: 768px) { :root { --bord: 1.25rem; } }
+.lt-large { width: calc(100% - 2 * var(--bord)); margin-inline: auto; }
+.cr-haut { padding: 0 var(--bord) var(--bord); }
+.lt-mega { width: calc(100% - 2 * var(--bord)); }
+.cv-boite[data-forme="bulle"] { right: var(--bord); }
+.lp-haut { padding-inline: clamp(1.5rem, 3vw, 3rem); }
+.lp-marque { padding-inline: clamp(1.5rem, 3vw, 3rem); }

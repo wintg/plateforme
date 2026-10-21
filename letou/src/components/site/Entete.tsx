@@ -176,7 +176,7 @@ export function Entete({
         data-menu-tel={menuTel ? "oui" : "non"}
         onMouseLeave={() => menu && survol(null)}
       >
-        <div className="lt-conteneur lt-entete-ligne">
+        <div className="lt-large lt-entete-ligne">
           <Logo />
 
           <nav className="lt-nav" aria-label="Navigation principale">

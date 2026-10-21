@@ -51,7 +51,7 @@ export function PiedDePage({ reglages }: { reglages: Partial<Record<Cle, string>
   const reseaux = reseauxActifs(reglages);
   return (
     <footer className="lp">
-      <div className="lt-conteneur">
+      <div className="lt-large">
         <div className="lp-carte">
           <span className="lp-motif" aria-hidden="true" />
           <div className="lp-haut">
