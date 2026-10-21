@@ -261,3 +261,40 @@ model AppelIA {
   @@index([createdAt])
   @@index([origine, createdAt])
 }
+
+/// Les événements de la communauté (21 oct. 2026), créés dans l'admin (/wintg/communaute) et montrés sur /communaute.
+/// La billetterie et le détail complet sont sur event.wintg.group.
+model Evenement {
+  id          String   @id @default(cuid())
+  titre       String
+  description String   @default("")
+  date        DateTime
+  /// « Lomé, Togo », « Cotonou »… ou vide si en ligne
+  lieu        String   @default("")
+  enLigne     Boolean  @default(false)
+  /// La page de l'événement (event.wintg.group/…), sinon on renvoie vers event.wintg.group
+  lien        String?
+  actif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+}
+
+/// Les candidatures pour devenir ambassadeur letou (formulaire de /communaute), lues dans l'admin.
+model Ambassadeur {
+  id         String   @id @default(cuid())
+  nom        String
+  email      String
+  telephone  String
+  pays       String
+  ville      String
+  profil     String
+  motivation String
+  lien       String?
+  /// « nouveau », « accepte » ou « refuse »
+  statut     String   @default("nouveau")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}

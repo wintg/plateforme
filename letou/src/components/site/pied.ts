@@ -23,7 +23,7 @@ export const COLONNES: ColonnePied[] = [
       ext("Templates", "https://template.xn--ltou-5oa.dev"),
       ext("Docs", "https://doc.wintg.group"),
       ext("Académie", "https://etude.wintg.group"),
-      { nom: "Communauté", href: "/contact" },
+      { nom: "Communauté", href: "/communaute" },
       { nom: "Contact", href: "/contact" },
       ext("Statut", "https://statut.wintg.group"),
     ],

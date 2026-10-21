@@ -194,13 +194,13 @@ export function Entete({
                 <Icone nom="chevron" />
               </button>
             ))}
-            <a
-              href={communaute}
+            <Link
+              href="/communaute"
               className="lt-nav-item"
               onMouseEnter={() => survol(null)}
             >
               Communauté
-            </a>
+            </Link>
             <Link
               href="/#tarifs"
               className="lt-nav-item"
@@ -324,9 +324,9 @@ export function Entete({
           </div>
         ))}
         <div className="lt-menu-rubrique">
-          <a href={communaute} className="lt-menu-entree" onClick={fermerTout}>
+          <Link href="/communaute" className="lt-menu-entree" onClick={fermerTout}>
             Communauté
-          </a>
+          </Link>
         </div>
         <div className="lt-menu-rubrique">
           <Link href="/#tarifs" className="lt-menu-entree" onClick={fermerTout}>
