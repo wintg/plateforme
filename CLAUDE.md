@@ -32,7 +32,7 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   sinon e-mail + code à 6 chiffres envoyé par Tchin (`/api/auth/tchin/*` → `api/partner/otp/*`). Code : `letou/src/lib/tchin.ts`,
   `signInWithTchin` dans `letou/src/lib/auth.ts`. Plus de mot de passe.
 - **Accueil** (en ligne) : `letou/src/app/page.tsx` + `letou/src/components/site/` (Entete avec méga-menus Solutions
-  et Ressources, contenu provisoire dans `menus.ts` ; PiedDePage ; Toasts) + styles `letou/src/app/site.css` (classes
+  et Ressources, contenu provisoire dans `menus.ts`, Ressources mène aussi à wintg.group/partenaires ; PiedDePage ; Toasts) + styles `letou/src/app/site.css` (classes
   `lt-*`). Sombre par défaut ; mode clair au choix (soleil / lune en bas du pied, `ChoixTheme.tsx`, cookie `letou_theme`,
   `<html data-theme="clair">`) : aucune partie sombre en clair. Couleurs toujours par variables (`--bg`, `--surface`,
   `--carte`, `--ink`…), jamais en dur. Connexion (`Connexion.tsx`) : bulle sous l'en-tête sur
@@ -75,16 +75,16 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   `/wintg/pied` (grisés sinon). Le même écart entre les trois parties et avant le pied. Les événements et les candidatures
   se gèrent ailleurs. Pas de Discord, pas de chiffres.
 - **Tarifs** (`/tarifs`, `components/tarifs/Tarifs.tsx`, styles `tf-*`) : page pour **montrer** les plans, sans aucun
-  bouton d'achat tant que le paiement n'est pas branché. En haut la carte au motif comme l'accueil (« Choisis ton rythme. »,
-  le choix du rythme sur une seule ligne, noms courts sur téléphone : Mois / 3 mois / 6 mois / 1 an). En descendant, ce
-  choix revient en barre flottante en bas de l'écran (cliquable) jusqu'aux packs. Cartes comme la maquette « Sprint /
-  Start-Up / The Identity / Bombastic » (Crème sur la Nuit, blanches bordées en clair, le plan « mis en avant » en orange),
-  toutes de la même hauteur, « Pas inclus » dessous (caché sur téléphone). Sur téléphone, pendant que la zone des plans
-  traverse l'écran, la descente fait glisser les cartes à l'horizontale (chaque carte passe au centre et y reste un
-  moment) ; la zone garde la hauteur de son contenu : **jamais de hauteur ajoutée ni de zone collée qui crée du vide**
-  (`useDefilement`). Les cartes apparaissent en fondu suivant le défilement (`animation-timeline: view()`). Puis l'offre
-  Équipe (compteur de personnes), les packs de crédits et l'API. Rythmes : mensuel, trimestriel -5 %, semestriel -10 %,
-  annuel -20 % sur tout le prix ; premier abonnement : -10 % en plus sur le premier mois (`lib/tarifs.ts`, `calculer`).
+  bouton d'achat tant que le paiement n'est pas branché. En haut la carte au motif (« Un plan, ton rythme. », l'offre du
+  premier abonnement sur une ligne). Puis **un seul grand panneau** : « Ton plan » et « Tu paies » (sur ordinateur, deux
+  rangées de cases toutes de même largeur avec une pastille qui glisse, coins arrondis, jamais de pastille ronde ; sur
+  téléphone, deux champs pleine largeur qui ouvrent la feuille du bas de `Choix.tsx`, pas de rangée horizontale de
+  mots), puis le plan choisi en grand (nom, slogan, prix barré et remisé, total de la période, premier paiement) et ce
+  qu'il inclut (pas de liste « Pas inclus »). Le panneau est orange pour le plan « mis en avant » (ouvert par défaut) ;
+  compteur de personnes pour Équipe. Puis les crédits en liste comme un menu (prix à droite, l'API en dernière ligne).
+  Le choix du rythme revient en barre flottante en bas en descendant. Même écart entre toutes les parties et avant le
+  pied (le bas de la page n'ajoute rien). Rythmes : mensuel, trimestriel -5 %, semestriel -10 %, annuel -20 % sur tout
+  le prix ; premier abonnement : -10 % en plus sur le premier mois (`lib/tarifs.ts`, `calculer`).
   Tout se règle dans **`/wintg/tarifs`** : remises et recharge API minimum (table `Reglage`, clés `tarif_*` et
   `api_minimum`), plans (table `PlanAbonnement` : Éveil 2 000, Bâtisseur 5 000, Maître 10 000, Envol 35 000, Équipe
   9 000 par personne), avantages écrits à la main et cochés plan par plan (`AvantagePlan.plans`), packs de crédits

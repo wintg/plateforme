@@ -169,7 +169,7 @@ export function TarifsAdmin({ depart }: { depart: Tarifs }) {
         {/* ---------- Avantages ---------- */}
         <div className="adm-carte">
           <p className="lt-titre lt-titre-3">Ce que chaque plan donne</p>
-          <p className="lt-texte">Écris l&apos;avantage, puis coche les plans qui l&apos;ont. Les autres le verront dans « Pas inclus ».</p>
+          <p className="lt-texte">Écris l&apos;avantage, puis coche les plans qui l&apos;ont.</p>
           <div className="ta-table-boite">
             <table className="ta-table">
               <thead>

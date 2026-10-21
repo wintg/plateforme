@@ -18,6 +18,7 @@ export const RESSOURCES: EntreeMenu[] = [
   { nom: "Guide de démarrage", desc: "Bien décrire ton activité pour un site réussi.", icone: "livre", bientot: true },
   { nom: "Modèles de sites", desc: "Des sites prêts à adapter, métier par métier.", icone: "site", bientot: true },
   { nom: "Tchin", desc: "La plateforme de paiement de Wintg.", icone: "portefeuille", href: "https://tchin.tech", externe: true },
+  { nom: "Partenaires", desc: "Les entreprises qui avancent avec Wintg.", icone: "groupe", href: "https://wintg.group/partenaires", externe: true },
   { nom: "Wintg", desc: "L'entreprise qui fait letou, Tchin et les autres.", icone: "etincelle", href: "https://wintg.group", externe: true },
 ];
 
