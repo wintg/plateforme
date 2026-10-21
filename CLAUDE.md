@@ -63,8 +63,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   `lib/reglages.ts`), grand logo avec badge rond. Pages `/contact` et `/plan-du-site`.
 - **Communauté** (`/communaute`, 21 oct. 2026), inspirée de GitHub Discussions, « Mind Matters » et « Works with your
   favorite tools », au kit letou, léger (pas de lueurs ni de couleurs qui ressortent, pas de photos ; styles `cm-*`) :
-  1. la grande carte au motif comme l'accueil : « La maison des créateurs letou » dans un seul cercle complet, les autres
-  cercles coupés par le cadre ; les bulles sont posées SUR un cercle et le fil suit ce cercle (arc), avec de petites branches
+  1. la grande carte au motif comme l'accueil : « La maison des créateurs letou » au milieu de grands cercles coupés par
+  le cadre (pas de petit cercle autour du titre) ; les bulles sont posées SUR un cercle et le fil suit ce cercle (arc), avec de petites branches
   à angle droit arrondi comme un historique git (SVG, `components/communaute/Orbites.tsx`, une scène ordinateur et une scène téléphone) ; boutons « Voir les événements »
   (event.wintg.group, `SITE_EVENEMENTS` dans `lib/communaute.ts`) et « Devenir ambassadeur ou ambassadrice » (lien réglé dans
   `/wintg/pied`, réglage `ambassadeur` ; sans lien, pas de bouton) ;
