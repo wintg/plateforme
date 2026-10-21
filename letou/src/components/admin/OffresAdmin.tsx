@@ -81,6 +81,20 @@ export function OffresAdmin({
     }
   }
 
+  /** Un vrai petit appel au modèle, réglé comme pour les utilisateurs : sa réponse ou l'erreur du fournisseur. */
+  async function tester(id: string, effort: Niveau | null) {
+    if (!id.trim()) return;
+    toast(`Test de ${id.trim()}…`);
+    try {
+      const r = await postJson<{ ok: boolean; texte?: string; raison?: string; reflexion?: boolean; ms: number }>("/api/admin/modeles/tester", { id, effort: effort ?? "low" });
+      const s = (r.ms / 1000).toFixed(1).replace(".", ",");
+      if (r.ok) toast(`${id.trim()} répond en ${s} s${r.reflexion ? " (avec sa réflexion)" : ""} : « ${r.texte} »`);
+      else toast(`${id.trim()} ne répond pas : ${r.raison}`, "erreur");
+    } catch (err) {
+      toast((err as Error).message, "erreur");
+    }
+  }
+
   async function supprimer(o: Offre) {
     setASupprimer(null);
     try {
@@ -165,6 +179,9 @@ export function OffresAdmin({
                           <input type="number" min={0} step={0.01} value={m.sortie} onChange={(e) => majModele(j, { sortie: Number(e.target.value) || 0 })} />
                         </label>
                         <span className="adm-modele-actions">
+                          <button type="button" className="adm-tester" disabled={!f} onClick={() => void tester(m.id, o.niveauDefaut)}>
+                            Tester
+                          </button>
                           <button type="button" aria-label="Monter" disabled={j === 0} onClick={() => deplacer(j, -1)}>
                             ↑
                           </button>

@@ -356,7 +356,7 @@ async function* streamGemini({ model, system, prompt, images = [], pdfs = [], si
 
 
 /** Les SDK renvoient parfois du JSON imbriqué : on garde le dernier champ "message" lisible. */
-function readableDetail(raw: string) {
+export function readableDetail(raw: string) {
   const matches = [...raw.matchAll(/message\\*"\s*:\s*\\*"([^"\\]{5,})/g)].map((m) => m[1]);
   return (matches.at(-1) ?? raw).slice(0, 200);
 }

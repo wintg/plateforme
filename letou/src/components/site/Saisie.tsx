@@ -349,13 +349,8 @@ export function Saisie({
               valeur={effort}
               titre="Effort"
               vers="haut"
-              lecture={!connecte}
-              surDesactive={() => setAlerte("Connecte-toi pour choisir l'effort. Sans compte, letou répond en effort Faible.")}
-              options={TOUS_LES_EFFORTS.map((o) => ({
-                ...o,
-                desactive: !permis.includes(o.valeur),
-                detail: connecte && !permis.includes(o.valeur) ? "Pour les créations" : undefined,
-              }))}
+              // Les niveaux qu'on ne peut pas prendre restent visibles, grisés.
+              options={TOUS_LES_EFFORTS.map((o) => ({ ...o, desactive: !permis.includes(o.valeur) }))}
               onChange={choisirEffort}
             >
               <Icone nom="jauge" />
