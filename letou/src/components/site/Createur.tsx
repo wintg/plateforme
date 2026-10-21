@@ -18,11 +18,12 @@ import { toast } from "./Toasts";
  * ce qu'on crée. Sans compte : une simple discussion avec l'offre la plus légère, rien d'autre.
  */
 
-type Type = "site" | "video" | "logo" | "app" | "diapo" | "design";
+type Type = "discussion" | "site" | "video" | "logo" | "app" | "diapo" | "design";
 type Mode = "auto" | "plan" | "demander";
 type Msg = { role: "user" | "assistant"; content: string };
 
 const TYPES: { id: Type; nom: string; icone: NomIcone; pret: boolean }[] = [
+  { id: "discussion", nom: "Discussion libre", icone: "message", pret: true },
   { id: "site", nom: "Site web", icone: "globe", pret: true },
   { id: "video", nom: "Vidéo motion", icone: "film", pret: false },
   { id: "logo", nom: "Logo", icone: "plume", pret: false },
@@ -62,10 +63,14 @@ type Reconnaissance = {
   onerror: ((e: { error: string }) => void) | null;
 };
 
-export function Createur({ connecte, offres }: { connecte: boolean; offres: OffrePublique[] }) {
+// Le « + » : ce qu'on peut joindre pour commencer.
+type Ajout = "image" | "github" | "figma";
+
+export function Createur({ connecte, offres, modeleInvite }: { connecte: boolean; offres: OffrePublique[]; modeleInvite: string | null }) {
   const router = useRouter();
   const [texte, setTexte] = useState("");
-  const [type, setType] = useState<Type>("site");
+  // Sans compte, on reste en discussion libre.
+  const [type, setType] = useState<Type>(connecte ? "site" : "discussion");
   const [mode, setMode] = useState<Mode>("auto");
   const [offreId, setOffreId] = useState<string | null>(offres[0]?.id ?? null);
   const offre = offres.find((o) => o.id === offreId) ?? null;
@@ -118,7 +123,7 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
       const res = await fetch("/api/discussion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: liste.slice(-20), intention: intention.current, type }),
+        body: JSON.stringify({ messages: liste.slice(-20), intention: intention.current, type: type === "discussion" ? "site" : type }),
       });
       if (!res.ok || !res.body) {
         const d = (await res.json().catch(() => ({}))) as { error?: string };
@@ -161,7 +166,7 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
     if (enCours || construction) return;
     arreterDictee();
     const t = texte.trim();
-    if (!connecte) {
+    if (!connecte || type === "discussion") {
       if (!t) return;
       intention.current = "chat";
       setTexte("");
@@ -189,6 +194,15 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
     const [premiere, ...suite] = messages;
     const echange = suite.map((m) => `${m.role === "user" ? "Moi" : "letou"} : ${m.content}`).join("\n\n");
     void construire(`${premiere.content}\n\nCe que nous avons convenu avant de construire :\n${echange}\n\nConstruis le site en suivant ce plan et ces réponses.`);
+  }
+
+  function ajouter(a: Ajout) {
+    if (a === "image") {
+      // Une image sert à créer : on quitte la discussion libre.
+      if (type === "discussion") setType("site");
+      return fichier.current?.click();
+    }
+    toast(a === "github" ? "Bientôt : importer un projet depuis GitHub." : "Bientôt : partir d'une maquette Figma.");
   }
 
   function recommencer() {
@@ -234,9 +248,9 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
   // ---------------------------------------------------------------- l'affichage
   const modeActuel = MODES.find((m) => m.id === mode)!;
   const typeActuel = TYPES.find((t) => t.id === type)!;
-  const peutEnvoyer = !enCours && !construction && (texte.trim().length > 0 || (connecte && !discussion && images.images.length > 0));
+  const peutEnvoyer = !enCours && !construction && (texte.trim().length > 0 || (connecte && type !== "discussion" && !discussion && images.images.length > 0));
   const dernier = messages.at(-1);
-  const propositionFinie = connecte && discussion && !enCours && dernier?.role === "assistant" && dernier.content.length > 0;
+  const propositionFinie = connecte && type !== "discussion" && discussion && !enCours && dernier?.role === "assistant" && dernier.content.length > 0;
 
   return (
     <div className="cr-contenu" data-discussion={discussion ? "oui" : "non"}>
@@ -311,9 +325,9 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
               ? connecte
                 ? "Réponds à letou…"
                 : "Écris à letou…"
-              : connecte
-                ? `${typeActuel.nom} : ${EXEMPLES[exemple]}…`
-                : `Pose ta question à letou, ou décris ton projet…`
+              : type === "discussion"
+                ? "Pose ta question à letou, ou décris ton projet…"
+                : `${typeActuel.nom} : ${EXEMPLES[exemple]}…`
           }
           aria-label="Ta demande à letou"
           onChange={(e) => setTexte(e.target.value)}
@@ -335,65 +349,95 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
 
         <div className="cr-barre">
           <div className="cr-gauche">
+            {/* Le « + » : une image, et bientôt GitHub et Figma. Sans compte, il propose de se connecter. */}
+            <Choix<Ajout>
+              valeur={null}
+              titre="Commencer par"
+              className="cr-plus"
+              desactive={!connecte}
+              surDesactive={() => verrou("joindre des fichiers")}
+              options={[
+                { valeur: "image", titre: "Une image", detail: "Une capture, une photo ou une maquette", desactive: images.busy || images.images.length >= MAX_IMAGES },
+                { valeur: "github", titre: "GitHub", detail: "Importer un projet existant", badge: "Bientôt", desactive: true },
+                { valeur: "figma", titre: "Figma", detail: "Partir d'une maquette", badge: "Bientôt", desactive: true },
+              ]}
+              onChange={ajouter}
+            >
+              <Icone nom="plus" />
+            </Choix>
+            <input
+              ref={fichier}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                void images.addFiles(Array.from(e.target.files ?? []));
+                e.target.value = "";
+              }}
+            />
+            {!discussion && (
+              <Choix<Type>
+                valeur={type}
+                titre="Ce que tu veux créer"
+                className="cr-puce cr-puce-type"
+                desactive={!connecte}
+                surDesactive={() => verrou("choisir ce que tu crées")}
+                options={TYPES.map((t) => ({ valeur: t.id, titre: t.nom, badge: t.pret ? undefined : "Bientôt", desactive: !t.pret }))}
+                onChange={(v) => setType(v)}
+              >
+                <Icone nom={typeActuel.icone} />
+                <span>{typeActuel.nom}</span>
+                <Icone nom="chevron" />
+              </Choix>
+            )}
             {connecte ? (
-              <>
-                <button
-                  type="button"
-                  className="cr-rond"
-                  aria-label="Joindre des images"
-                  title="Joindre des images"
-                  disabled={images.busy || images.images.length >= MAX_IMAGES}
-                  onClick={() => fichier.current?.click()}
+              offres.length > 0 && (
+                <Choix
+                  valeur={offreId}
+                  titre="Modèle letou"
+                  className="cr-puce"
+                  options={offres.map((o) => ({ valeur: o.id, titre: o.label, detail: `${o.description} · ~${o.estimatedCredits} crédits` }))}
+                  onChange={choisirOffre}
                 >
-                  <Icone nom="plus" />
-                </button>
-                <input
-                  ref={fichier}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    void images.addFiles(Array.from(e.target.files ?? []));
-                    e.target.value = "";
-                  }}
-                />
-                {offres.length > 0 && (
-                  <Choix
-                    valeur={offreId}
-                    titre="Modèle letou"
-                    className="cr-puce"
-                    options={offres.map((o) => ({ valeur: o.id, titre: o.label, detail: `${o.description} · ~${o.estimatedCredits} crédits` }))}
-                    onChange={choisirOffre}
-                  >
-                    <Icone nom="modeles" />
-                    <span>{offre?.label}</span>
-                    <Icone nom="chevron" />
-                  </Choix>
-                )}
-                {offre && offre.niveaux.length > 0 && (
-                  <Choix
-                    valeur={niveau}
-                    titre="Niveau de réflexion"
-                    className="cr-puce"
-                    options={offre.niveaux.map((n) => ({ valeur: n, titre: NIVEAU[n].nom, detail: NIVEAU[n].detail }))}
-                    onChange={(v) => setNiveau(v)}
-                  >
-                    <Icone nom="jauge" />
-                    <span className="cr-masquer-tel">{niveau ? NIVEAU[niveau].nom : "Niveau"}</span>
-                    <Icone nom="chevron" />
-                  </Choix>
-                )}
-              </>
+                  <Icone nom="modeles" />
+                  <span className="cr-masquer-tel">{offre?.label}</span>
+                  <Icone nom="chevron" />
+                </Choix>
+              )
             ) : (
-              <span className="cr-mode-chat">
-                <LetouO etat={enCours ? "ecrit" : "attente"} taille={1.5} />
-                Mode discussion
-              </span>
+              modeleInvite && (
+                <Choix
+                  valeur={null}
+                  titre="Modèle letou"
+                  className="cr-puce"
+                  desactive
+                  surDesactive={() => verrou("choisir ton modèle")}
+                  options={[]}
+                  onChange={() => {}}
+                >
+                  <Icone nom="modeles" />
+                  <span className="cr-masquer-tel">{modeleInvite}</span>
+                  <Icone nom="chevron" />
+                </Choix>
+              )
+            )}
+            {connecte && type !== "discussion" && offre && offre.niveaux.length > 0 && (
+              <Choix
+                valeur={niveau}
+                titre="Niveau de réflexion"
+                className="cr-puce"
+                options={offre.niveaux.map((n) => ({ valeur: n, titre: NIVEAU[n].nom, detail: NIVEAU[n].detail }))}
+                onChange={(v) => setNiveau(v)}
+              >
+                <Icone nom="jauge" />
+                <span className="cr-masquer-tel">{niveau ? NIVEAU[niveau].nom : "Niveau"}</span>
+                <Icone nom="chevron" />
+              </Choix>
             )}
           </div>
           <div className="cr-droite">
-            {connecte && !discussion && (
+            {connecte && type !== "discussion" && !discussion && (
               <Choix
                 valeur={mode}
                 titre="Comment letou travaille"
@@ -418,7 +462,7 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
             </button>
             <button type="submit" className="cr-envoyer" disabled={!peutEnvoyer} aria-label="Envoyer">
               <span className="cr-masquer-tel">
-                {construction ? "Ouverture…" : !connecte || discussion ? "Envoyer" : mode === "auto" ? "Créer maintenant" : "Demander à letou"}
+                {construction ? "Ouverture…" : type === "discussion" || discussion ? "Envoyer" : mode === "auto" ? "Créer maintenant" : "Demander à letou"}
               </span>
               <Icone nom="envoyer" />
             </button>
@@ -428,7 +472,7 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
 
       {!connecte && (
         <p className="cr-invite">
-          Sans compte, tu discutes avec letou. Pour créer, joindre des images et choisir ton modèle :{" "}
+          Sans compte, tu discutes librement avec letou. Pour créer un site, joindre des fichiers et choisir ton modèle :{" "}
           <button type="button" data-ouvre-connexion onClick={ouvrirConnexion}>
             connecte-toi
           </button>
@@ -436,52 +480,11 @@ export function Createur({ connecte, offres }: { connecte: boolean; offres: Offr
         </p>
       )}
 
-      {discussion ? (
+      {discussion && (
         <button type="button" className="cr-recommencer" onClick={recommencer}>
           <Icone nom="nouveau" />
           Nouvelle discussion
         </button>
-      ) : (
-        <>
-          <div className="cr-types" role="radiogroup" aria-label="Ce que tu veux créer">
-            {TYPES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="radio"
-                aria-checked={type === t.id}
-                className="cr-type"
-                data-choisi={type === t.id ? "oui" : "non"}
-                onClick={() => {
-                  if (!connecte) return verrou("créer");
-                  if (!t.pret) return toast(`Bientôt : letou apprend à créer « ${t.nom} ». Pour l'instant, il crée des sites web.`);
-                  setType(t.id);
-                }}
-              >
-                {!t.pret && <span className="cr-bientot">Bientôt</span>}
-                <span className="cr-type-icone">
-                  <Icone nom={t.icone} />
-                </span>
-                <span>{t.nom}</span>
-              </button>
-            ))}
-          </div>
-          <div className="cr-commencer">
-            <span>ou commencer par</span>
-            <button type="button" onClick={() => (connecte ? fichier.current?.click() : verrou("joindre une image"))}>
-              <Icone nom="image" />
-              Une image
-            </button>
-            <button type="button" onClick={() => toast("Bientôt : importer un projet depuis GitHub.")}>
-              <Icone nom="github" />
-              GitHub
-            </button>
-            <button type="button" onClick={() => toast("Bientôt : partir d'une maquette Figma.")}>
-              <Icone nom="figma" />
-              Figma
-            </button>
-          </div>
-        </>
       )}
     </div>
   );

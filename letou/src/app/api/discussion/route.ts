@@ -32,6 +32,9 @@ Pas de Markdown : du texte simple, des listes avec « - ». N'utilise jamais de 
 Montants en F CFA. Quand tu n'es pas sûr, dis-le.`;
 
 const CONSIGNES = {
+  // Connecté, en « Discussion libre » : on discute, sans construire.
+  libre: `La personne est connectée et a choisi la discussion libre. Tu peux discuter, donner des idées, rédiger des textes, conseiller sur son activité.
+Si elle veut créer un site, dis-lui de choisir « Site web » dans la zone de saisie, sans insister.`,
   chat: `La personne n'est pas connectée. Tu peux discuter, donner des idées, rédiger des textes, conseiller sur son activité.
 Pour créer un site, joindre des images ou choisir un modèle, il faut se connecter avec son compte Tchin (gratuit, quelques secondes) : dis-le simplement quand c'est utile, sans insister.`,
   plan: (type: string) => `La personne veut créer ${type}. Propose un plan court : 4 à 7 lignes avec « - » (sections, contenus clés, style, couleurs).
@@ -60,13 +63,13 @@ export const POST = handle(async (req: Request) => {
   // Réponse courte et rapide : pas de longue réflexion pour discuter.
   const model = { ...choisi.model, maxOutput: 1500, effort: undefined };
 
-  const system = `${BASE}\n\n${intention === "chat" ? CONSIGNES.chat : CONSIGNES[intention](TYPES[data.type])}`;
+  const system = `${BASE}\n\n${intention === "chat" ? (user ? CONSIGNES.libre : CONSIGNES.chat) : CONSIGNES[intention](TYPES[data.type])}`;
   const prompt = `${data.messages.map((m) => `${m.role === "user" ? "Personne" : "letou"} : ${m.content}`).join("\n\n")}\n\nRéponds au dernier message de la personne, en tant que letou.`;
 
   const source: AsyncGenerator<StreamEvent> =
     model.provider === "mock"
       ? (async function* () {
-          const t = intention === "chat" ? "Je suis en mode démo : je n'ai pas encore de vrai modèle branché. Connecte-toi pour créer ton site." : intention === "plan" ? "- Une page d'accueil avec ton activité\n- Tes services et tes prix en F CFA\n- Un bouton WhatsApp\nJe construis avec ce plan ?" : "1. Quel est le nom de ton activité ?\n2. Dans quelle ville ?\n3. Quelles couleurs aimes-tu ?\nJe construis ?";
+          const t = intention === "chat" ? `Je suis en mode démo : je n'ai pas encore de vrai modèle branché. ${user ? "Choisis « Site web » pour créer ton site." : "Connecte-toi pour créer ton site."}` : intention === "plan" ? "- Une page d'accueil avec ton activité\n- Tes services et tes prix en F CFA\n- Un bouton WhatsApp\nJe construis avec ce plan ?" : "1. Quel est le nom de ton activité ?\n2. Dans quelle ville ?\n3. Quelles couleurs aimes-tu ?\nJe construis ?";
           for (const mot of t.split(/(?<= )/)) {
             await new Promise((r) => setTimeout(r, 25));
             yield { type: "text", text: mot };
