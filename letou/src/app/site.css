@@ -766,3 +766,17 @@ a.lp-lien:hover { color: #f2902f; }
   .cr-envoi { width: 2.25rem; height: 2.25rem; }
   .cr-barre .cr-puce .ch-bouton { height: 2.15rem; font-size: 0.8rem; }
 }
+
+/* L'effort sur un second écran, comme sur Claude : « Effort  Moyen › » puis la liste, avec une flèche retour. */
+.cr-effort-ligne svg { transform: rotate(-90deg); }
+.cr-effort-ecran { min-width: 15rem; }
+.cr-effort-tete { position: relative; display: flex; align-items: center; justify-content: center; padding: 0.35rem 0.4rem 0.5rem; }
+.cr-effort-tete button { position: absolute; left: 0.2rem; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.6rem; color: var(--ink, #fff4e3); }
+.cr-effort-tete button:hover { background: rgba(255, 244, 227, 0.06); }
+.cr-effort-tete button svg { width: 1rem; height: 1rem; transform: rotate(180deg); }
+.cr-effort-tete p { font-family: var(--font-jetbrains), monospace; font-weight: 700; font-size: 0.9rem; color: var(--ink, #fff4e3); }
+@media (max-width: 639px) {
+  .cr-puce-type .ch-bouton > svg:first-child { display: block; }
+  .cr-puce-type .cr-long, .cr-puce-type .cr-court { display: none; }
+  .cr-puce-type .ch-bouton { width: 2.15rem; padding: 0; justify-content: center; }
+}
