@@ -4,6 +4,7 @@ import { Createur } from "@/components/site/Createur";
 import { Entete } from "@/components/site/Entete";
 import { Icone, IconeWhatsApp, type NomIcone } from "@/components/site/Icone";
 import { LetouO } from "@/components/site/LetouO";
+import { Partenaires } from "@/components/site/Partenaires";
 import { PiedDePage } from "@/components/site/PiedDePage";
 import { Toasts } from "@/components/site/Toasts";
 import { modelesVitrine, offresPubliques } from "@/lib/ai/offres";
@@ -12,6 +13,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { CREDIT_PACKS } from "@/lib/credits";
 import { env } from "@/lib/env";
 import { formatCredits } from "@/lib/format";
+import { partenaires } from "@/lib/partenaires";
 import { lienCommunaute, lireReglages } from "@/lib/reglages";
 
 const METIERS = [
@@ -76,7 +78,7 @@ function Commencer({ connecte, className, children }: { connecte: boolean; class
 }
 
 export default async function Accueil({ searchParams }: PageProps<"/">) {
-  const [user, params, reglages] = await Promise.all([getCurrentUser(), searchParams, lireReglages()]);
+  const [user, params, reglages, logos] = await Promise.all([getCurrentUser(), searchParams, lireReglages(), partenaires()]);
   const connecte = Boolean(user);
   // Les offres letou (choix du modèle) : seulement pour les comptes connectés ; une base en panne ne casse pas l'accueil.
   const offres = connecte ? await offresPubliques().catch(() => []) : [];
@@ -103,7 +105,7 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
             <div className="cr-decor" aria-hidden="true">
               <span className="cr-motif" />
             </div>
-            <Createur connecte={connecte} offres={offres} modeles={modeles} />
+            <Createur connecte={connecte} offres={offres} modeles={modeles} sousLaSaisie={<Partenaires liste={logos} />} />
           </section>
         </div>
 
