@@ -35,8 +35,10 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   et Ressources, contenu provisoire dans `menus.ts` ; PiedDePage ; Toasts) + styles `letou/src/app/site.css` (classes
   `lt-*`). Sombre par défaut ; mode clair au choix (soleil / lune en bas du pied, `ChoixTheme.tsx`, cookie `letou_theme`,
   `<html data-theme="clair">`) : aucune partie sombre en clair. Couleurs toujours par variables (`--bg`, `--surface`,
-  `--carte`, `--ink`…), jamais en dur. Connexion = conversation avec letou (`Connexion.tsx`) : bulle sous l'en-tête sur
-  ordinateur, feuille en bas sur téléphone. Elle passe d'abord par `tchin.tech/sso` avec la même adresse de retour
+  `--carte`, `--ink`…), jamais en dur. Connexion (`Connexion.tsx`) : bulle sous l'en-tête sur
+  ordinateur, feuille en bas sur téléphone. Depuis le 21 oct. 2026 ce n'est plus une conversation : simple comme sur Tchin
+  (bandeau avec le logo et « Fermer » bien visible ; chargement = le « o » de letou puis les pièces de Tchin qui se posent ;
+  puis « Bienvenue. » + adresse, « Ton code. » + 6 chiffres). Connecté, chaque bouton Connexion devient « Tableau de bord ». Elle passe d'abord par `tchin.tech/sso` avec la même adresse de retour
   qu'avant (`/connexion/retour`) ; le cookie `letou_depuis` (5 min) ramène sur `/?connexion=email`. Le ton : letou
   tutoie et dit « je ». Sur téléphone, rien ne doit dépasser en largeur (sinon le navigateur dézoome la page).
   Menu du téléphone : mêmes rubriques et carte orange que les méga-menus, burger qui devient une croix, plus de
@@ -50,8 +52,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   `microphone=(self)`), Envoyer = bouton rond orange avec l'avion de Telegram (devient Arrêter pendant la réponse).
   **Il faut un compte pour utiliser un modèle** (discussion et dictée) : sans compte, Envoyer et le micro gardent le
   message (sessionStorage + cookie `letou_apres`) et ouvrent la connexion ; après la connexion on arrive sur
-  `/discussion` où il part tout seul. `/discussion` sans compte renvoie vers `/?connexion=email`, l'API répond 401.
-  Envoyer depuis l'accueil ouvre **`/discussion`** : l'en-tête du site, ni pied ni barre latérale (design de la page letou de
+  `/tableau-de-bord/discussion` où il part tout seul. `/tableau-de-bord/discussion` sans compte renvoie vers `/?connexion=email`, l'API répond 401.
+  Envoyer depuis l'accueil ouvre **`/tableau-de-bord/discussion`** : l'en-tête du site, ni pied ni barre latérale (design de la page letou de
   Tchin, `components/discussion/Discussion.tsx`, styles `dc-*`), réponse écrite au fil de l'eau (NDJSON de
   `/api/discussion`), « letou réfléchit… » puis « Réflexion · N s » dépliable, historique dans l'onglet (sessionStorage).
   La barre latérale des discussions viendra ensuite. Toujours l'offre « Discussion de l'accueil » (Proverbe), limitée par compte. Listes faites main : `Choix.tsx`.

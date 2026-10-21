@@ -14,12 +14,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 /**
- * La discussion avec letou (21 oct. 2026) : l'en-tête du site puis la discussion, sans pied de page ni barre latérale.
+ * La discussion avec letou, page privée de l'espace (21 oct. 2026) : l'en-tête du site puis la discussion, sans pied
+ * de page ni barre latérale.
  * (Les comptes connectés auront ensuite leur page avec la barre latérale de leurs discussions.)
  */
 export default async function PageDiscussion() {
   const [user, reglages] = await Promise.all([getCurrentUser(), lireReglages()]);
-  // Il faut un compte pour discuter avec letou : sans compte, la connexion s'ouvre sur l'accueil.
+  // Page privée : sans compte, on n'y entre pas (la connexion s'ouvre sur l'accueil).
   if (!user) redirect("/?connexion=email");
   const prenom = user?.name?.trim().split(/\s+/)[0] || null;
   return (

@@ -216,7 +216,7 @@ export function Entete({
                 href="/tableau-de-bord"
                 className="lt-bouton lt-bouton-principal"
               >
-                Mes sites
+                Tableau de bord
               </Link>
             ) : (
               <BoutonConnexion className="lt-bouton lt-bouton-principal">
@@ -342,7 +342,7 @@ export function Entete({
             className="lt-bouton lt-bouton-principal lt-bouton-grand"
             onClick={fermerTout}
           >
-            Mes sites
+            Tableau de bord
           </Link>
         ) : (
           <span onClick={() => setMenuTel(false)}>
