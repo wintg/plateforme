@@ -689,3 +689,40 @@ a.lp-lien:hover { color: #f2902f; }
 @media (max-width: 639px) { .cr-plus .ch-bouton { width: 2.4rem; height: 2.4rem; } }
 .cr-saisie textarea, .cr-saisie textarea:focus, .cr-saisie textarea:focus-visible { outline: none; box-shadow: none; }
 @media (max-width: 639px) { .cr-puce-type .ch-bouton > svg:last-child { display: none; } .cr-puce-type .ch-bouton { padding: 0 0.6rem; font-size: 0.82rem; } }
+
+/* Le haut de l'accueil (21 oct. 2026, suite) : une seule police, celle de letou (JetBrains Mono), titre, texte,
+   saisie et listes compris ; le cadre garde sa bordure quand on écrit (pas de contour orange). */
+.cr-contenu, .cr-contenu button, .cr-contenu textarea, .cr-contenu input, .cr-contenu .ch-bulle { font-family: var(--mono); }
+.cr-sous { font-size: clamp(0.95rem, 1.4vw, 1.15rem); letter-spacing: -0.01em; }
+.cr-saisie textarea { font-size: 1rem; letter-spacing: -0.01em; }
+.cr-saisie:focus-within { border-color: rgba(255, 244, 227, 0.14); box-shadow: 0 1.75rem 4.5rem -1.75rem rgba(0, 0, 0, 0.75), inset 0 0.0625rem 0 rgba(255, 244, 227, 0.06); }
+.cr-invite { font-size: 0.85rem; max-width: 40rem; margin-inline: auto; }
+.cr-rond[data-verrou="oui"] { opacity: 0.6; }
+.ch-note { padding: 0 0.7rem 0.4rem; font-size: 0.75rem; color: var(--muted, #8d7a68); text-transform: none; letter-spacing: 0; }
+.ch-feuille-tete .ch-note { padding: 0; font-weight: 500; }
+.ch-option[data-lecture="oui"] { cursor: pointer; }
+
+/* Envoyer : le « o » de letou, avec ses yeux. */
+.cr-o { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 999rem; background: radial-gradient(circle at 35% 30%, #ffc764 0%, #f2902f 45%, #d55c0b 100%); box-shadow: 0 0.5rem 1.25rem -0.5rem rgba(230, 122, 30, 0.7), inset 0 -0.2rem 0.4rem rgba(120, 40, 0, 0.35); transition: transform 0.25s var(--ease-out), opacity 0.2s, filter 0.2s; }
+.cr-o-yeux { display: flex; gap: 0.32rem; transform: translateY(0.05rem); transition: transform 0.25s var(--ease-out); }
+.cr-o-yeux i { display: block; width: 0.32rem; height: 0.85rem; border-radius: 999rem; background: #fff4e3; transition: height 0.2s var(--ease-out); }
+.cr-o:disabled { opacity: 0.55; filter: saturate(0.6); cursor: default; box-shadow: none; }
+.cr-o:disabled .cr-o-yeux i { height: 0.16rem; }
+.cr-o:not(:disabled):hover { transform: translateY(-0.15rem) scale(1.06); }
+.cr-o:not(:disabled):hover .cr-o-yeux { transform: translateY(-0.18rem); }
+.cr-o:not(:disabled):active { transform: scale(0.94); }
+.cr-o[data-occupe="oui"] .cr-o-yeux i { animation: cr-cligne 1.1s ease-in-out infinite; }
+@keyframes cr-cligne { 0%, 70%, 100% { height: 0.85rem; } 80% { height: 0.16rem; } }
+@media (max-width: 639px) { .cr-o { width: 2.6rem; height: 2.6rem; } }
+.cr-invite { width: 100%; }
+.ch-feuille, .ch-feuille button { font-family: var(--font-jetbrains), ui-monospace, monospace; }
+.cr-hero { grid-template-columns: minmax(0, 1fr); }
+.cr-contenu { min-width: 0; justify-self: center; }
+.cr-saisie, .cr-barre { min-width: 0; max-width: 100%; }
+.cr-gauche { flex: 1 1 auto; }
+.cr-gauche > .ch { min-width: 0; }
+.cr-gauche .ch-bouton { max-width: 100%; }
+.cr-puce .ch-bouton span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 639px) { .cr-puce-type .ch-bouton { max-width: 9.5rem; } }
+.cr-court { display: none; }
+@media (max-width: 639px) { .cr-long { display: none; } .cr-court { display: inline; } }

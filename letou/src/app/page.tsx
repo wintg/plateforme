@@ -6,7 +6,7 @@ import { Icone, IconeWhatsApp, type NomIcone } from "@/components/site/Icone";
 import { LetouO } from "@/components/site/LetouO";
 import { PiedDePage } from "@/components/site/PiedDePage";
 import { Toasts } from "@/components/site/Toasts";
-import { offreInvite, offresPubliques } from "@/lib/ai/offres";
+import { modelesVitrine, offresPubliques } from "@/lib/ai/offres";
 import { getCurrentUser } from "@/lib/auth";
 import { COUNTRIES } from "@/lib/countries";
 import { CREDIT_PACKS } from "@/lib/credits";
@@ -80,8 +80,8 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
   const connecte = Boolean(user);
   // Les offres letou (choix du modèle) : seulement pour les comptes connectés ; une base en panne ne casse pas l'accueil.
   const offres = connecte ? await offresPubliques().catch(() => []) : [];
-  // Sans compte : le nom du modèle de la discussion libre, affiché (verrouillé) dans la zone de saisie.
-  const modeleInvite = connecte ? null : ((await offreInvite().catch(() => null))?.nom ?? null);
+  // Sans compte : nos modèles, visibles dans la zone de saisie mais pas choisissables.
+  const modeles = connecte ? [] : await modelesVitrine().catch(() => []);
   const communaute = lienCommunaute(reglages);
   const communauteWhatsApp = communaute.startsWith("http") ? communaute : null;
 
@@ -103,7 +103,7 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
             <div className="cr-decor" aria-hidden="true">
               <span className="cr-motif" />
             </div>
-            <Createur connecte={connecte} offres={offres} modeleInvite={modeleInvite} />
+            <Createur connecte={connecte} offres={offres} modeles={modeles} />
           </section>
         </div>
 

@@ -66,7 +66,7 @@ type Reconnaissance = {
 // Le « + » : ce qu'on peut joindre pour commencer.
 type Ajout = "image" | "github" | "figma";
 
-export function Createur({ connecte, offres, modeleInvite }: { connecte: boolean; offres: OffrePublique[]; modeleInvite: string | null }) {
+export function Createur({ connecte, offres, modeles }: { connecte: boolean; offres: OffrePublique[]; modeles: { nom: string; description: string; invite: boolean }[] }) {
   const router = useRouter();
   const [texte, setTexte] = useState("");
   // Sans compte, on reste en discussion libre.
@@ -354,7 +354,7 @@ export function Createur({ connecte, offres, modeleInvite }: { connecte: boolean
               valeur={null}
               titre="Commencer par"
               className="cr-plus"
-              desactive={!connecte}
+              lecture={!connecte}
               surDesactive={() => verrou("joindre des fichiers")}
               options={[
                 { valeur: "image", titre: "Une image", detail: "Une capture, une photo ou une maquette", desactive: images.busy || images.images.length >= MAX_IMAGES },
@@ -381,13 +381,14 @@ export function Createur({ connecte, offres, modeleInvite }: { connecte: boolean
                 valeur={type}
                 titre="Ce que tu veux créer"
                 className="cr-puce cr-puce-type"
-                desactive={!connecte}
+                lecture={!connecte}
                 surDesactive={() => verrou("choisir ce que tu crées")}
                 options={TYPES.map((t) => ({ valeur: t.id, titre: t.nom, badge: t.pret ? undefined : "Bientôt", desactive: !t.pret }))}
                 onChange={(v) => setType(v)}
               >
                 <Icone nom={typeActuel.icone} />
-                <span>{typeActuel.nom}</span>
+                <span className="cr-long">{typeActuel.nom}</span>
+                <span className="cr-court">{typeActuel.nom.split(" ")[0]}</span>
                 <Icone nom="chevron" />
               </Choix>
             )}
@@ -406,18 +407,18 @@ export function Createur({ connecte, offres, modeleInvite }: { connecte: boolean
                 </Choix>
               )
             ) : (
-              modeleInvite && (
+              modeles.length > 0 && (
                 <Choix
-                  valeur={null}
+                  valeur={modeles.find((m) => m.invite)?.nom ?? modeles[0].nom}
                   titre="Modèle letou"
                   className="cr-puce"
-                  desactive
+                  lecture
                   surDesactive={() => verrou("choisir ton modèle")}
-                  options={[]}
+                  options={modeles.map((m) => ({ valeur: m.nom, titre: m.nom, detail: m.description }))}
                   onChange={() => {}}
                 >
                   <Icone nom="modeles" />
-                  <span className="cr-masquer-tel">{modeleInvite}</span>
+                  <span className="cr-masquer-tel">{modeles.find((m) => m.invite)?.nom ?? modeles[0].nom}</span>
                   <Icone nom="chevron" />
                 </Choix>
               )
@@ -456,15 +457,24 @@ export function Createur({ connecte, offres, modeleInvite }: { connecte: boolean
               data-actif={ecoute ? "oui" : "non"}
               aria-label={ecoute ? "Arrêter la dictée" : "Dicter"}
               title={ecoute ? "Arrêter la dictée" : "Dicter"}
-              onClick={basculerDictee}
+              data-verrou={connecte ? "non" : "oui"}
+              onClick={() => (connecte ? basculerDictee() : verrou("dicter ta demande"))}
             >
               <Icone nom={ecoute ? "arret" : "micro"} />
             </button>
-            <button type="submit" className="cr-envoyer" disabled={!peutEnvoyer} aria-label="Envoyer">
-              <span className="cr-masquer-tel">
-                {construction ? "Ouverture…" : type === "discussion" || discussion ? "Envoyer" : mode === "auto" ? "Créer maintenant" : "Demander à letou"}
+            {/* Envoyer : le « o » de letou. Yeux fermés tant qu'il n'y a rien à envoyer, ouverts et levés sinon. */}
+            <button
+              type="submit"
+              className="cr-o"
+              disabled={!peutEnvoyer}
+              data-occupe={enCours || construction ? "oui" : "non"}
+              aria-label={construction ? "Ouverture…" : type === "discussion" || discussion ? "Envoyer" : mode === "auto" ? "Créer maintenant" : "Demander à letou"}
+              title={type === "discussion" || discussion ? "Envoyer" : mode === "auto" ? "Créer maintenant" : "Demander à letou"}
+            >
+              <span className="cr-o-yeux" aria-hidden="true">
+                <i />
+                <i />
               </span>
-              <Icone nom="envoyer" />
             </button>
           </div>
         </div>
@@ -472,11 +482,11 @@ export function Createur({ connecte, offres, modeleInvite }: { connecte: boolean
 
       {!connecte && (
         <p className="cr-invite">
-          Sans compte, tu discutes librement avec letou. Pour créer un site, joindre des fichiers et choisir ton modèle :{" "}
+          Pose-lui tout, sans compte. Pour que letou crée ton site avec le paiement Mobile Money déjà branché,{" "}
           <button type="button" data-ouvre-connexion onClick={ouvrirConnexion}>
-            connecte-toi
+            connecte-toi avec Tchin
           </button>
-          .
+          {" "}: c&apos;est gratuit pendant le test.
         </p>
       )}
 

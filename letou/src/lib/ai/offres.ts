@@ -105,6 +105,13 @@ export async function offresPubliques() {
   return (await offresDisponibles()).map(publique).filter((x): x is OffrePublique => x !== null);
 }
 
+/** Nos modèles tels qu'on les montre sans compte : les offres actives, sans la démo de développement. */
+export async function modelesVitrine() {
+  return (await toutesLesOffres())
+    .filter((o) => o.actif && o.modeleId !== "demo")
+    .map((o) => ({ nom: o.nom, description: o.description, invite: o.invite }));
+}
+
 /** Le catalogue complet, pour l'admin (avec l'état de la clé d'API). */
 export function catalogue() {
   const dispo = new Set(availableModels().map((m) => m.id));
