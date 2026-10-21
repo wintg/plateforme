@@ -26,6 +26,7 @@ export function Choix<V extends string>({
   className = "",
   desactive = false,
   lecture = false,
+  pied,
   surDesactive,
 }: {
   valeur: V | null;
@@ -40,6 +41,8 @@ export function Choix<V extends string>({
   surDesactive?: () => void;
   /** On voit les choix mais on ne peut pas choisir : un clic sur une option appelle surDesactive. */
   lecture?: boolean;
+  /** Sous la liste (ex. le choix de l'effort, comme sur Claude). */
+  pied?: React.ReactNode;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [tel, setTel] = useState(false);
@@ -113,6 +116,7 @@ export function Choix<V extends string>({
           <p className="ch-entete">{titre}</p>
           {lecture && <p className="ch-note">Connecte-toi pour choisir</p>}
           {liste}
+          {pied}
         </div>
       )}
       {/* La feuille sort du composant (portail) : un parent flouté ou transformé piégerait son « position: fixed ». */}
@@ -137,6 +141,7 @@ export function Choix<V extends string>({
                 </button>
               </div>
               {liste}
+              {pied}
             </div>
           </>,
           document.body,

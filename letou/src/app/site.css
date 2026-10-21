@@ -726,3 +726,14 @@ a.lp-lien:hover { color: #f2902f; }
 @media (max-width: 639px) { .cr-puce-type .ch-bouton { max-width: 9.5rem; } }
 .cr-court { display: none; }
 @media (max-width: 639px) { .cr-long { display: none; } .cr-court { display: inline; } }
+
+/* Le choix du modèle (21 oct. 2026) : le nom seul, puis l'effort sous la liste, comme sur Claude. */
+.cr-effort-court { color: rgba(255, 244, 227, 0.5); }
+.cr-effort { margin: 0.3rem 0.2rem 0.2rem; padding: 0.6rem 0.5rem 0.3rem; border-top: 0.0625rem solid var(--line, #3b2f26); }
+.cr-effort p { padding: 0 0.2rem 0.45rem; font-family: var(--font-jetbrains), monospace; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink, #f2902f); }
+.cr-effort div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; padding: 0.2rem; border-radius: 0.8rem; background: rgba(255, 244, 227, 0.05); }
+.cr-effort button { padding: 0.45rem 0.4rem; border-radius: 0.6rem; font-family: var(--font-jetbrains), monospace; font-size: 0.82rem; font-weight: 600; color: var(--muted, #b5a08c); transition: background 0.16s, color 0.16s; }
+.cr-effort button:hover { color: var(--ink, #fff4e3); }
+.cr-effort button[aria-checked="true"] { background: #e67a1e; color: #3a1c0a; }
+.ch-feuille .cr-effort { margin: 0.75rem 0 0; }
+@media (max-width: 639px) { .cr-effort-court { display: none; } }

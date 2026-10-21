@@ -38,11 +38,8 @@ const MODES: { id: Mode; nom: string; detail: string; icone: NomIcone }[] = [
   { id: "demander", nom: "Demander", detail: "letou pose ses questions avant de construire", icone: "main" },
 ];
 
-const NIVEAU: Record<Niveau, { nom: string; detail: string }> = {
-  low: { nom: "Rapide", detail: "Réponse plus vite, moins de réflexion" },
-  medium: { nom: "Équilibré", detail: "Le bon compromis" },
-  high: { nom: "Approfondi", detail: "Plus de réflexion, pour les demandes complexes" },
-};
+// L'effort de réflexion, comme sur Claude.
+const EFFORT: Record<Niveau, string> = { low: "Faible", medium: "Moyen", high: "Élevé" };
 
 const EXEMPLES = [
   "Un site pour mon salon de coiffure à Lomé, avec mes prix et la réservation",
@@ -66,7 +63,7 @@ type Reconnaissance = {
 // Le « + » : ce qu'on peut joindre pour commencer.
 type Ajout = "image" | "github" | "figma";
 
-export function Createur({ connecte, offres, modeles }: { connecte: boolean; offres: OffrePublique[]; modeles: { nom: string; description: string; invite: boolean }[] }) {
+export function Createur({ connecte, offres, modeles }: { connecte: boolean; offres: OffrePublique[]; modeles: { nom: string; invite: boolean; niveaux: Niveau[]; niveauDefaut: Niveau | null }[] }) {
   const router = useRouter();
   const [texte, setTexte] = useState("");
   // Sans compte, on reste en discussion libre.
@@ -247,6 +244,8 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
 
   // ---------------------------------------------------------------- l'affichage
   const modeActuel = MODES.find((m) => m.id === mode)!;
+  // Sans compte : le modèle de la discussion libre, montré (verrouillé).
+  const vitrine = modeles.find((m) => m.invite) ?? modeles[0] ?? null;
   const typeActuel = TYPES.find((t) => t.id === type)!;
   const peutEnvoyer = !enCours && !construction && (texte.trim().length > 0 || (connecte && type !== "discussion" && !discussion && images.images.length > 0));
   const dernier = messages.at(-1);
@@ -257,7 +256,7 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
       {!discussion ? (
         <div className="cr-titres">
           <h1 className="cr-titre">Que vas-tu créer aujourd&apos;hui ?</h1>
-          <p className="cr-sous">Des sites, et bientôt des logos, des vidéos et des applications, en discutant avec letou.</p>
+          <p className="cr-sous">Des sites web, des applications, du motion design et des logos.</p>
         </div>
       ) : (
         <div className="cr-fil" ref={fil} aria-live="polite">
@@ -357,9 +356,9 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
               lecture={!connecte}
               surDesactive={() => verrou("joindre des fichiers")}
               options={[
-                { valeur: "image", titre: "Une image", detail: "Une capture, une photo ou une maquette", desactive: images.busy || images.images.length >= MAX_IMAGES },
-                { valeur: "github", titre: "GitHub", detail: "Importer un projet existant", badge: "Bientôt", desactive: true },
-                { valeur: "figma", titre: "Figma", detail: "Partir d'une maquette", badge: "Bientôt", desactive: true },
+                { valeur: "image", titre: "Une image", desactive: images.busy || images.images.length >= MAX_IMAGES },
+                { valeur: "github", titre: "GitHub", badge: "Bientôt", desactive: true },
+                { valeur: "figma", titre: "Figma", badge: "Bientôt", desactive: true },
               ]}
               onChange={ajouter}
             >
@@ -392,50 +391,37 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
                 <Icone nom="chevron" />
               </Choix>
             )}
-            {connecte ? (
-              offres.length > 0 && (
-                <Choix
-                  valeur={offreId}
-                  titre="Modèle letou"
-                  className="cr-puce"
-                  options={offres.map((o) => ({ valeur: o.id, titre: o.label, detail: `${o.description} · ~${o.estimatedCredits} crédits` }))}
-                  onChange={choisirOffre}
-                >
-                  <Icone nom="modeles" />
-                  <span className="cr-masquer-tel">{offre?.label}</span>
-                  <Icone nom="chevron" />
-                </Choix>
-              )
-            ) : (
-              modeles.length > 0 && (
-                <Choix
-                  valeur={modeles.find((m) => m.invite)?.nom ?? modeles[0].nom}
-                  titre="Modèle letou"
-                  className="cr-puce"
-                  lecture
-                  surDesactive={() => verrou("choisir ton modèle")}
-                  options={modeles.map((m) => ({ valeur: m.nom, titre: m.nom, detail: m.description }))}
-                  onChange={() => {}}
-                >
-                  <Icone nom="modeles" />
-                  <span className="cr-masquer-tel">{modeles.find((m) => m.invite)?.nom ?? modeles[0].nom}</span>
-                  <Icone nom="chevron" />
-                </Choix>
-              )
-            )}
-            {connecte && type !== "discussion" && offre && offre.niveaux.length > 0 && (
-              <Choix
-                valeur={niveau}
-                titre="Niveau de réflexion"
-                className="cr-puce"
-                options={offre.niveaux.map((n) => ({ valeur: n, titre: NIVEAU[n].nom, detail: NIVEAU[n].detail }))}
-                onChange={(v) => setNiveau(v)}
-              >
-                <Icone nom="jauge" />
-                <span className="cr-masquer-tel">{niveau ? NIVEAU[niveau].nom : "Niveau"}</span>
-                <Icone nom="chevron" />
-              </Choix>
-            )}
+            {connecte
+              ? offres.length > 0 && (
+                  <Choix
+                    valeur={offreId}
+                    titre="Modèle"
+                    className="cr-puce cr-puce-modele"
+                    options={offres.map((o) => ({ valeur: o.id, titre: o.label }))}
+                    onChange={choisirOffre}
+                    pied={offre && offre.niveaux.length > 0 && <Effort niveaux={offre.niveaux} valeur={niveau} onChange={setNiveau} />}
+                  >
+                    <span>{offre?.label}</span>
+                    {offre && niveau && offre.niveaux.length > 0 && <span className="cr-effort-court">{EFFORT[niveau]}</span>}
+                    <Icone nom="chevron" />
+                  </Choix>
+                )
+              : vitrine && (
+                  <Choix
+                    valeur={vitrine.nom}
+                    titre="Modèle"
+                    className="cr-puce cr-puce-modele"
+                    lecture
+                    surDesactive={() => verrou("choisir ton modèle")}
+                    options={modeles.map((m) => ({ valeur: m.nom, titre: m.nom }))}
+                    onChange={() => {}}
+                    pied={vitrine.niveaux.length > 0 && <Effort niveaux={vitrine.niveaux} valeur={vitrine.niveauDefaut} onChange={() => verrou("régler l'effort")} />}
+                  >
+                    <span>{vitrine.nom}</span>
+                    {vitrine.niveauDefaut && <span className="cr-effort-court">{EFFORT[vitrine.niveauDefaut]}</span>}
+                    <Icone nom="chevron" />
+                  </Choix>
+                )}
           </div>
           <div className="cr-droite">
             {connecte && type !== "discussion" && !discussion && (
@@ -443,7 +429,7 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
                 valeur={mode}
                 titre="Comment letou travaille"
                 className="cr-puce"
-                options={MODES.map((m) => ({ valeur: m.id, titre: m.nom, detail: m.detail }))}
+                options={MODES.map((m) => ({ valeur: m.id, titre: m.nom }))}
                 onChange={(v) => setMode(v)}
               >
                 <Icone nom={modeActuel.icone} />
@@ -480,15 +466,6 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
         </div>
       </form>
 
-      {!connecte && (
-        <p className="cr-invite">
-          Pose-lui tout, sans compte. Pour que letou crée ton site avec le paiement Mobile Money déjà branché,{" "}
-          <button type="button" data-ouvre-connexion onClick={ouvrirConnexion}>
-            connecte-toi avec Tchin
-          </button>
-          {" "}: c&apos;est gratuit pendant le test.
-        </p>
-      )}
 
       {discussion && (
         <button type="button" className="cr-recommencer" onClick={recommencer}>
@@ -496,6 +473,22 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
           Nouvelle discussion
         </button>
       )}
+    </div>
+  );
+}
+
+/** L'effort de réflexion, sous la liste des modèles (comme sur Claude). */
+function Effort({ niveaux, valeur, onChange }: { niveaux: Niveau[]; valeur: Niveau | null; onChange: (n: Niveau) => void }) {
+  return (
+    <div className="cr-effort">
+      <p>Effort</p>
+      <div role="radiogroup" aria-label="Effort">
+        {niveaux.map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={valeur === n} onClick={() => onChange(n)}>
+            {EFFORT[n]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

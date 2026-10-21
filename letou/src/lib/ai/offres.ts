@@ -20,9 +20,10 @@ export function accepteNiveaux(m: ModelDef) {
 
 // Les offres de départ, créées la première fois que la table est vide. L'admin les renomme et les change.
 const DEPART: Omit<Offre, "id" | "createdAt" | "updatedAt">[] = [
-  { nom: "Proverbe", description: "Rapide et léger : pour discuter et les sites simples", modeleId: "gemini-flash", niveaux: [], niveauDefaut: null, invite: true, actif: true, ordre: 1 },
-  { nom: "Conte", description: "Équilibré, le meilleur design au meilleur prix", modeleId: "claude-sonnet", niveaux: ["low", "medium", "high"], niveauDefaut: "low", invite: false, actif: true, ordre: 2 },
-  { nom: "Épopée", description: "Le plus puissant, pour les sites les plus riches", modeleId: "claude-opus", niveaux: ["medium", "high"], niveauDefaut: "medium", invite: false, actif: true, ordre: 3 },
+  { nom: "Proverbe", description: "Rapide et léger", modeleId: "gpt-mini", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: false, actif: true, ordre: 1 },
+  { nom: "Conte", description: "Équilibré", modeleId: "gemini-pro", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre: 2 },
+  // Le plus puissant sert aussi la discussion libre.
+  { nom: "Épopée", description: "Le plus puissant", modeleId: "claude-opus", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: true, actif: true, ordre: 3 },
   { nom: "Démo", description: "Site d'exemple sans IA (développement uniquement)", modeleId: "demo", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre: 9 },
 ];
 
@@ -109,7 +110,11 @@ export async function offresPubliques() {
 export async function modelesVitrine() {
   return (await toutesLesOffres())
     .filter((o) => o.actif && o.modeleId !== "demo")
-    .map((o) => ({ nom: o.nom, description: o.description, invite: o.invite }));
+    .map((o) => {
+      const m = MODELS.find((x) => x.id === o.modeleId);
+      const niveaux = m && accepteNiveaux(m) ? (o.niveaux.filter((n) => NIVEAUX.includes(n as Niveau)) as Niveau[]) : [];
+      return { nom: o.nom, invite: o.invite, niveaux, niveauDefaut: niveauPour(o, null) && niveaux.length ? niveauPour(o, null)! : null };
+    });
 }
 
 /** Le catalogue complet, pour l'admin (avec l'état de la clé d'API). */
