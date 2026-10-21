@@ -10,7 +10,7 @@ const FIN = Date.UTC(2026, 9, 27, 0, 0, 0);
 export function BandeauTest() {
   const chemin = usePathname();
   const [enTest] = useState(() => Date.now() < FIN);
-  if (!enTest || chemin.startsWith("/projets/")) return null;
+  if (!enTest || chemin.startsWith("/projets/") || chemin.startsWith("/wintg")) return null;
   return (
     <div className="lt-bandeau" role="status">
       <span className="lt-bandeau-point" aria-hidden="true" />

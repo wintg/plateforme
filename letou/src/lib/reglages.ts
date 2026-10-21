@@ -2,7 +2,7 @@ import { db } from "./db";
 import { env } from "./env";
 
 /**
- * Les réglages du site, modifiés dans l'admin (/admin/pied). Les réseaux sont les mêmes que sur Tchin
+ * Les réglages du site, modifiés dans l'admin (/wintg/pied). Les réseaux sont les mêmes que sur Tchin
  * (même ordre, mêmes logos) ; seuls les liens changent. Un réseau sans lien n'est pas affiché.
  */
 export const RESEAUX = [
