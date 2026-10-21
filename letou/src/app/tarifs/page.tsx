@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 /** La page Tarifs : tout ce qu'elle montre se règle dans /wintg/tarifs. */
 export default async function PageTarifs() {
   const tarifs = await lireTarifs();
-  return <PageSimple>{({ connecte }) => <Tarifs t={tarifs} connecte={connecte} />}</PageSimple>;
+  return <PageSimple>{() => <Tarifs t={tarifs} />}</PageSimple>;
 }

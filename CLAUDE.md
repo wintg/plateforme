@@ -70,22 +70,24 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   `/wintg/pied`, réglage `ambassadeur` ; sans lien, pas de bouton) ;
   2. sur le fond, devenir ambassadeur ou ambassadrice : un grand texte sur plusieurs lignes (une grisée) sur une grille
   légère et un seul bouton « Devenir ambassadeur ou ambassadrice » (lien `ambassadeur` de `/wintg/pied`, grisé sans lien) ;
-  sur ordinateur, de petites cartes d'ambassadeurs et de vrais curseurs qui pointent vers le texte ; sur téléphone, le texte seul ;
+  sur ordinateur, de petites cartes d'ambassadeurs (droites, jamais penchées) et de vrais curseurs qui pointent vers le texte ; sur téléphone, le texte seul ;
   3. dans une carte au motif aussi : nos réseaux en rond autour de « Retrouve-nous sur tes réseaux préférés… », cliquables quand le lien est réglé dans
   `/wintg/pied` (grisés sinon). Le même écart entre les trois parties et avant le pied. Les événements et les candidatures
   se gèrent ailleurs. Pas de Discord, pas de chiffres.
-- **Tarifs** (`/tarifs`, 22 oct. 2026, `components/tarifs/Tarifs.tsx`, styles `tf-*`) : cartes comme la maquette « Sprint /
-  Start-Up / The Identity / Bombastic » (cartes Crème sur la Nuit, blanches bordées en clair, le plan « mis en avant » en
-  orange), le bouton sous la carte puis « Pas inclus » (caché sur téléphone ; sur téléphone, la zone des plans reste collée à
-  l'écran et le défilement vers le bas fait glisser les cartes à l'horizontale, avec des points, `useDefilement`), l'offre Équipe à part (prix par personne,
-  compteur de personnes), puis packs de crédits et recharge de l'API. Rythmes : mensuel, trimestriel -5 %, semestriel
-  -10 %, annuel -20 % sur tout le prix ; premier abonnement : -10 % en plus sur le premier mois (calcul dans
-  `lib/tarifs.ts`, `calculer`). Tout se règle dans **`/wintg/tarifs`** : remises et recharge API minimum (table `Reglage`,
-  clés `tarif_*` et `api_minimum`), plans (table `PlanAbonnement` : Éveil 2 000, Bâtisseur 5 000, Maître 10 000,
-  Envol 35 000, Équipe 9 000 par personne), avantages écrits à la main et cochés plan par plan (`AvantagePlan.plans`),
-  packs de crédits (`PackCredits`, contenu ligne par ligne : crédits IA, ElevenLabs…). Le paiement n'est pas encore
-  branché : sans compte, « Choisir » ouvre la connexion ; connecté, il dit sur place que le paiement Tchin arrive. Pas
-  encore d'abonnements en base : tout le monde voit l'offre du premier abonnement.
+- **Tarifs** (`/tarifs`, `components/tarifs/Tarifs.tsx`, styles `tf-*`) : page pour **montrer** les plans, sans aucun
+  bouton d'achat tant que le paiement n'est pas branché. En haut la carte au motif comme l'accueil (« Choisis ton rythme. »,
+  le choix du rythme sur une seule ligne, noms courts sur téléphone : Mois / 3 mois / 6 mois / 1 an). En descendant, ce
+  choix revient en barre flottante en bas de l'écran (cliquable) jusqu'aux packs. Cartes comme la maquette « Sprint /
+  Start-Up / The Identity / Bombastic » (Crème sur la Nuit, blanches bordées en clair, le plan « mis en avant » en orange),
+  toutes de la même hauteur, « Pas inclus » dessous (caché sur téléphone). Sur téléphone, la zone des plans reste à
+  l'écran et la descente fait glisser les cartes une à une : chaque carte se pose au centre et y reste un moment
+  (`useDefilement`). Les cartes apparaissent en fondu suivant le défilement (`animation-timeline: view()`). Puis l'offre
+  Équipe (compteur de personnes), les packs de crédits et l'API. Rythmes : mensuel, trimestriel -5 %, semestriel -10 %,
+  annuel -20 % sur tout le prix ; premier abonnement : -10 % en plus sur le premier mois (`lib/tarifs.ts`, `calculer`).
+  Tout se règle dans **`/wintg/tarifs`** : remises et recharge API minimum (table `Reglage`, clés `tarif_*` et
+  `api_minimum`), plans (table `PlanAbonnement` : Éveil 2 000, Bâtisseur 5 000, Maître 10 000, Envol 35 000, Équipe
+  9 000 par personne), avantages écrits à la main et cochés plan par plan (`AvantagePlan.plans`), packs de crédits
+  (`PackCredits`, contenu ligne par ligne : crédits IA, ElevenLabs…).
 - **Offres letou** (nos noms, table `Offre`) : Proverbe (léger), Conte (milieu), Épopée (puissant), Légende (Fable 5.1).
   Chaque offre a une liste de modèles réels **écrits à la main** dans `/wintg/modeles` (`Offre.modeles` JSON
   `[{id, entree, sortie}]`, prix USD / million de tokens), essayés dans l'ordre : si l'un ne répond pas avant d'écrire
@@ -119,6 +121,12 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   rem, %, vw ou vh, animations JS comprises. Jamais de px fixes (seuls les points de rupture des media queries et les
   unités internes d'un dessin SVG restent en px). Pas de point de rupture au milieu des téléphones (400 px…) : ils ont tous
   la même place. Les sites créés par letou suivent la même règle (`lib/ai/prompt.ts`).
+- Design nickel, l'utilisateur est très exigeant : rien de penché (aucune carte tournée), les mêmes espaces entre les
+  parties, des cartes alignées et de même hauteur. Un bouton, un choix, une barre ou une phrase courte tiennent sur
+  **une seule ligne** (raccourcir le texte sur téléphone plutôt que de passer à la ligne). Pas d'animation qui fait
+  tomber ou glisser les textes à l'arrivée ; on veut des **effets au défilement** (zones qui restent à l'écran,
+  défilement horizontal, barre flottante, fondu des cartes). Reprendre les idées des pages déjà faites (carte au motif
+  en haut, etc.). Pas de bouton pour une fonction qui n'existe pas encore.
 - Jamais de tiret long « — » ni « – » dans les textes des sites : toujours « - ».
 - Pas de `<select>` natif ni d'`alert/confirm/prompt` : listes déroulantes faites main, modale ou bottom sheet.
 - Pas de notification en haut de l'écran sur les pages du site (accueil, contact…) : les messages s'affichent sur place
