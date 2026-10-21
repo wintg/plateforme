@@ -10,15 +10,17 @@ const ACCUEIL = [
   { nom: "Comment ça marche", href: "/#comment" },
   { nom: "Paiements Tchin", href: "/#paiements" },
   { nom: "Questions fréquentes", href: "/#questions" },
-  { nom: "Connexion / Inscription", href: "/connexion" },
 ];
+// Connecté, on ne parle plus de connexion : le tableau de bord.
+const ENTREE = { connecte: { nom: "Tableau de bord", href: "/tableau-de-bord" }, invite: { nom: "Connexion / Inscription", href: "/connexion" } };
 
 /** Le plan du site : l'accueil, puis les mêmes rubriques que le pied de page (pied.ts). */
 export default function PlanDuSite() {
-  const rubriques = [{ titre: "letou", liens: ACCUEIL }, ...COLONNES, { titre: "Légal", liens: LIENS_BAS.filter((l) => l.href !== "/plan-du-site") }];
   return (
     <PageSimple>
-      {() => (
+      {({ connecte }) => {
+        const rubriques = [{ titre: "letou", liens: [...ACCUEIL, ENTREE[connecte ? "connecte" : "invite"]] }, ...COLONNES, { titre: "Légal", liens: LIENS_BAS.filter((l) => l.href !== "/plan-du-site") }];
+        return (
         <section className="lt-section">
           <div className="lt-conteneur lc">
             <div className="lt-entete-section">
@@ -47,7 +49,8 @@ export default function PlanDuSite() {
             </div>
           </div>
         </section>
-      )}
+        );
+      }}
     </PageSimple>
   );
 }

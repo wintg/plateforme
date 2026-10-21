@@ -13,7 +13,7 @@ const METIERS = [
 ];
 
 /**
- * L'accueil (21 oct. 2026) : la zone de saisie de letou dans la grande carte du haut (elle ouvre /discussion), les logos des partenaires qui
+ * L'accueil (21 oct. 2026) : la zone de saisie de letou dans la grande carte du haut (elle ouvre /tableau-de-bord/discussion), les logos des partenaires qui
  * défilent, puis directement le pied de page. Pas de notification en haut de l'écran sur les pages du site.
  */
 export default async function Accueil({ searchParams }: PageProps<"/">) {

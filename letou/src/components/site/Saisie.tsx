@@ -9,7 +9,7 @@ import { ouvrirConnexion } from "./Connexion";
 import { Icone, IconeAvion } from "./Icone";
 
 /**
- * La zone de saisie de la discussion libre (accueil et page /discussion, 21 oct. 2026). Il faut un compte pour
+ * La zone de saisie de la discussion libre (accueil et page /tableau-de-bord/discussion, 21 oct. 2026). Il faut un compte pour
  * discuter : sans compte, Envoyer et le micro ouvrent la connexion (le message est gardé pour après).
  * « + » pour 3 images ou PDF, « Discussion libre » avec le logo de letou, l'effort (tous visibles ; Faible sans compte,
  * Faible ou Moyen connecté), le micro (transcription par OpenAI, sinon la dictée du navigateur), Envoyer (rond, l'avion

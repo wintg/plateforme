@@ -1083,3 +1083,61 @@ html[data-theme="clair"] .dc-pied .cr-saisie { background: var(--surface); box-s
   .dc-pied .cr-saisie { padding: 0.9rem 0.55rem 0.55rem 0.9rem; }
   .dc-note { font-size: 0.6rem; margin-top: 0.35rem; }
 }
+
+/* ================================================================ La connexion (21 oct. 2026), simple comme sur Tchin :
+   bandeau Nuit au motif avec le logo et « Fermer » bien visible, puis l'étape (adresse, code) ou le chargement
+   (le « o » de letou, puis les pièces de Tchin qui se posent l'une après l'autre). */
+.cv-bandeau { padding: 0.85rem 1rem 0.85rem 1.2rem; }
+.cv-logo { height: 1.6rem; width: auto; }
+.cv-bandeau .lt-clair { display: none; }
+html[data-theme="clair"] .cv-bandeau .lt-clair { display: block; }
+html[data-theme="clair"] .cv-bandeau .lt-sombre { display: none; }
+.cv-fermer { padding: 0.55rem 1.1rem; border: 0; border-radius: 999rem; background: var(--ink); color: var(--bg); font-family: var(--mono); font-size: 0.85rem; font-weight: 700; transition: transform 0.16s, opacity 0.16s; }
+.cv-fermer:hover { opacity: 0.9; }
+.cv-fermer:active { transform: scale(0.96); }
+.cv-corps { padding: 1.4rem 1.25rem 1.25rem; overflow-y: auto; }
+.cv-etiquette { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.7rem; font-family: var(--mono); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-ink); }
+.cv-etiquette::before { content: ""; width: 1.25rem; height: 0.125rem; background: currentColor; }
+.cv-titre { font-family: var(--mono); font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.cv-texte { margin-top: 0.4rem; font-size: 0.93rem; line-height: 1.45; color: var(--muted); }
+.cv-texte strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.cv-champ-boite { position: relative; }
+.cv-champ { display: block; width: 100%; height: 3.1rem; margin-top: 1.1rem; padding: 0 1rem; border: 0.0625rem solid var(--line); border-radius: 0.9rem; background: var(--bg); color: var(--ink); font-size: 1rem; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.cv-champ::placeholder { color: var(--muted); opacity: 0.8; }
+.cv-champ:focus { border-color: var(--accent); box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--accent) 18%, transparent); }
+.cv-champ-code { padding-right: 5.5rem; font-family: var(--mono); font-size: 1.35rem; letter-spacing: 0.3em; text-align: center; }
+.cv-renvoyer { position: absolute; right: 0.4rem; bottom: 0.45rem; height: 2.2rem; padding: 0 0.7rem; border-radius: 999rem; font-family: var(--mono); font-size: 0.78rem; font-weight: 600; color: var(--accent-ink); }
+.cv-renvoyer:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cv-renvoyer:disabled { color: var(--muted); cursor: default; }
+.cv-bouton { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; height: 3.1rem; margin-top: 0.65rem; border-radius: 999rem; background: var(--accent); color: var(--on-accent); font-family: var(--mono); font-size: 0.98rem; font-weight: 700; transition: background 0.16s, transform 0.16s, opacity 0.16s; }
+.cv-bouton:hover:not(:disabled) { background: var(--accent-hover); }
+.cv-bouton:active:not(:disabled) { transform: scale(0.98); }
+.cv-bouton:disabled { opacity: 0.5; cursor: default; }
+.cv-bouton svg { width: 1.05rem; height: 1.05rem; }
+.cv-retour { display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 0.8rem; font-family: var(--mono); font-size: 0.82rem; color: var(--muted); }
+.cv-retour:hover:not(:disabled) { color: var(--accent-ink); }
+.cv-retour svg { width: 0.9rem; height: 0.9rem; transform: rotate(180deg); }
+.cv-erreur { margin-top: 0.7rem; padding: 0.55rem 0.8rem; border-radius: 0.7rem; background: var(--danger-bg); color: var(--danger); font-size: 0.86rem; animation: cv-pop 0.16s var(--ease-out); }
+.cv-attente { display: grid; justify-items: center; gap: 0.2rem; padding: 0.4rem 0 0.6rem; text-align: center; }
+.cv-attente .cv-titre { margin-top: 0.9rem; }
+/* Le chargement : letou · · · Tchin */
+.cv-liaison { display: flex; align-items: center; gap: 0.9rem; }
+.cv-points { display: flex; gap: 0.3rem; }
+.cv-points i { width: 0.42rem; height: 0.42rem; border-radius: 999rem; background: var(--accent); animation: cv-point 1.2s ease-in-out infinite; }
+.cv-points i:nth-child(2) { animation-delay: 0.2s; }
+.cv-points i:nth-child(3) { animation-delay: 0.4s; }
+.cv-pile { position: relative; width: 3.4rem; height: 2.9rem; }
+.cv-pile img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cv-pile-fond { opacity: 0.15; }
+/* Les trois pièces de la pile, découpées en bandes : celle du bas, celle du milieu, celle du haut. */
+.cv-piece { opacity: 0; animation: cv-piece 1.8s var(--ease-out) infinite; }
+.cv-piece-0 { clip-path: inset(74% 0 0 0); }
+.cv-piece-1 { clip-path: inset(58% 0 24% 0); animation-delay: 0.25s; }
+.cv-piece-2 { clip-path: inset(0 0 40% 0); animation-delay: 0.5s; }
+@keyframes cv-piece { 0% { opacity: 0; transform: translateY(-0.5rem); } 22%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cv-piece { animation: none; opacity: 1; } .cv-points i { animation: none; } }
+/* La feuille du téléphone et la bulle : sans la conversation, plus de hauteur imposée. */
+.cv-boite[data-forme="bulle"] { width: 25rem; }
+.cv-pied { margin-top: auto; }
+html[data-theme="clair"] .cv-bandeau { background: #f2e8d9 url("/kit/letou_motif_sable_carreau.png") 0 0 / 18rem repeat; }
+html[data-theme="clair"] .cv-pointe { background: #f2e8d9; }

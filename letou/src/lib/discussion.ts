@@ -28,7 +28,7 @@ export const prendreDepart = () => {
 
 /**
  * Sans compte, on ne discute pas (21 oct. 2026) : le message tapé est gardé dans l'onglet, la connexion s'ouvre,
- * et après la connexion on arrive sur /discussion où il part tout seul (cookie letou_apres, 15 min).
+ * et après la connexion on arrive sur /tableau-de-bord/discussion où il part tout seul (cookie letou_apres, 15 min).
  */
 const ATTENTE = "letou_message_attente";
 export function garderPourApresConnexion(texte: string, effort: Niveau) {
