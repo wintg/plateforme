@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Slabo_13px, Slabo_27px } from "next/font/google";
 import localFont from "next/font/local";
+import { cookies } from "next/headers";
 import { BandeauTest } from "@/components/site/BandeauTest";
 import "./globals.css";
 
@@ -17,15 +18,19 @@ export const metadata: Metadata = {
     "Décris ton activité : letou crée ton site professionnel en moins d'une heure, avec les paiements Mobile Money de Tchin déjà branchés. Togo, Bénin, Burkina Faso, Sénégal, Côte d'Ivoire.",
 };
 
-export const viewport: Viewport = {
-  // Le site reste en sombre, même quand le téléphone est en mode clair.
-  themeColor: "#171310",
-  colorScheme: "dark",
-};
+// Le thème : sombre par défaut, clair si on l'a choisi dans le pied de page (cookie letou_theme).
+async function themeChoisi() {
+  return (await cookies()).get("letou_theme")?.value === "clair" ? "clair" : "sombre";
+}
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export async function generateViewport(): Promise<Viewport> {
+  const clair = (await themeChoisi()) === "clair";
+  return { themeColor: clair ? "#fff4e3" : "#171310", colorScheme: clair ? "light" : "dark" };
+}
+
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" className={`${slabo27.variable} ${slabo13.variable} ${figtree.variable} ${mono.variable}`}>
+    <html lang="fr" data-theme={await themeChoisi()} className={`${slabo27.variable} ${slabo13.variable} ${figtree.variable} ${mono.variable}`}>
       <body className="min-h-screen">
         <BandeauTest />
         {children}

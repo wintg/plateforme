@@ -33,7 +33,9 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   `signInWithTchin` dans `letou/src/lib/auth.ts`. Plus de mot de passe.
 - **Accueil** (en ligne) : `letou/src/app/page.tsx` + `letou/src/components/site/` (Entete avec méga-menus Solutions
   et Ressources, contenu provisoire dans `menus.ts` ; PiedDePage ; Toasts) + styles `letou/src/app/site.css` (classes
-  `lt-*`, thème clair et sombre). Connexion = conversation avec letou (`Connexion.tsx`) : bulle sous l'en-tête sur
+  `lt-*`). Sombre par défaut ; mode clair au choix (soleil / lune en bas du pied, `ChoixTheme.tsx`, cookie `letou_theme`,
+  `<html data-theme="clair">`) : aucune partie sombre en clair. Couleurs toujours par variables (`--bg`, `--surface`,
+  `--carte`, `--ink`…), jamais en dur. Connexion = conversation avec letou (`Connexion.tsx`) : bulle sous l'en-tête sur
   ordinateur, feuille en bas sur téléphone. Elle passe d'abord par `tchin.tech/sso` avec la même adresse de retour
   qu'avant (`/connexion/retour`) ; le cookie `letou_depuis` (5 min) ramène sur `/?connexion=email`. Le ton : letou
   tutoie et dit « je ». Sur téléphone, rien ne doit dépasser en largeur (sinon le navigateur dézoome la page).

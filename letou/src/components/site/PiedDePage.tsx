@@ -1,5 +1,7 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { type Cle, reseauxActifs } from "@/lib/reglages";
+import { ChoixTheme } from "./ChoixTheme";
 import { Icone } from "./Icone";
 import { LetouO } from "./LetouO";
 import { LettreWhatsApp } from "./LettreWhatsApp";
@@ -47,8 +49,9 @@ function Badge() {
 }
 
 /** Le pied de page : une carte calée sur l'en-tête, les liens, les nouvelles WhatsApp, les réseaux et le grand logo. */
-export function PiedDePage({ reglages }: { reglages: Partial<Record<Cle, string>> }) {
+export async function PiedDePage({ reglages }: { reglages: Partial<Record<Cle, string>> }) {
   const reseaux = reseauxActifs(reglages);
+  const theme = (await cookies()).get("letou_theme")?.value === "clair" ? "clair" : "sombre";
   return (
     <footer className="lp">
       <div className="lt-large">
@@ -93,13 +96,16 @@ export function PiedDePage({ reglages }: { reglages: Partial<Record<Cle, string>
 
           <div className="lp-marque">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/kit/letou_logo_sombre.svg" alt="letou" width={3915} height={1010} loading="lazy" />
+            <img className="lt-sombre" src="/kit/letou_logo_sombre.svg" alt="letou" width={3915} height={1010} loading="lazy" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="lt-clair" src="/kit/letou_logo_clair.svg" alt="" width={3915} height={1010} loading="lazy" />
             <Badge />
           </div>
         </div>
 
         <div className="lp-bas">
           <p>© {new Date().getFullYear()} letou, une solution Wintg · Lomé - Togo</p>
+          <ChoixTheme depart={theme} />
           <ul>
             {LIENS_BAS.map((l) => (
               <li key={l.nom}>
@@ -109,7 +115,9 @@ export function PiedDePage({ reglages }: { reglages: Partial<Record<Cle, string>
           </ul>
           <a href="https://wintg.group" target="_blank" rel="noopener" aria-label="Propulsé par Wintg" className="lp-propulse">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/kit/wintg_propulse_par_blanc.svg" alt="Propulsé par Wintg" width={158} height={32} loading="lazy" />
+            <img className="lt-sombre" src="/kit/wintg_propulse_par_blanc.svg" alt="Propulsé par Wintg" width={158} height={32} loading="lazy" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="lt-clair" src="/kit/wintg_propulse_par_sombre.svg" alt="" width={158} height={32} loading="lazy" />
           </a>
         </div>
       </div>
