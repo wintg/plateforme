@@ -1300,7 +1300,7 @@ a.cm-logo:hover { color: var(--accent-ink); border-color: var(--accent); scale: 
 .tf-option { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; height: 2.5rem; padding: 0 1.1rem; border-radius: 999rem; font-family: var(--mono); font-size: 0.85rem; font-weight: 700; color: var(--p-doux, var(--muted)); white-space: nowrap; transition: background 0.25s, color 0.25s; }
 /* Les réductions en badges : orange (texte Cacao) ; sur le panneau orange, Cacao (texte Crème) sauf sur l'option choisie */
 .tf-option em, .tf-champ em { flex-shrink: 0; padding: 0.12rem 0.5rem; border-radius: 999rem; background: var(--accent); color: var(--on-accent); font-family: var(--text); font-style: normal; font-size: 0.72rem; font-weight: 800; line-height: 1.3; }
-.tf-panneau[data-avant="oui"] .tf-option em, .tf-panneau[data-avant="oui"] .tf-champ em { background: var(--on-accent); color: var(--creme); }
+.tf-panneau[data-avant="oui"] .tf-option em, .tf-panneau[data-avant="oui"] .tf-champ em { background: var(--on-accent); color: var(--accent); }
 .tf-panneau[data-avant="oui"] .tf-option[data-on="oui"] em { background: var(--accent); color: var(--on-accent); }
 .tf-option[data-on="oui"] { background: var(--p-texte, var(--ink)); color: var(--p-fond, var(--bg)); }
 .tf-choix[data-pret="oui"] .tf-option[data-on="oui"] { background: transparent; }
@@ -1316,7 +1316,7 @@ a.cm-logo:hover { color: var(--accent-ink); border-color: var(--accent); scale: 
 .tf-avant { display: flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
 .tf-avant s { opacity: 0.6; }
 .tf-avant em { padding: 0.12rem 0.5rem; border-radius: 999rem; background: var(--accent); color: var(--on-accent); font-family: var(--text); font-style: normal; font-size: 0.75rem; font-weight: 800; }
-.tf-panneau[data-avant="oui"] .tf-avant em { background: var(--on-accent); color: var(--creme); }
+.tf-panneau[data-avant="oui"] .tf-avant em { background: var(--on-accent); color: var(--accent); }
 .tf-montant span { font-size: 0.9rem; font-weight: 600; opacity: 0.8; }
 .tf-detail { font-size: 0.85rem; color: var(--p-doux); white-space: nowrap; }
 .tf-badge-premier { justify-self: start; margin-top: 0.4rem; padding: 0.35rem 0.85rem; border-radius: 999rem; background: var(--p-texte); color: var(--p-fond); font-size: 0.85rem; font-weight: 800; white-space: nowrap; }
