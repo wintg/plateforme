@@ -80,7 +80,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   choix revient en barre flottante en bas de l'écran (cliquable) jusqu'aux packs. Cartes comme la maquette « Sprint /
   Start-Up / The Identity / Bombastic » (Crème sur la Nuit, blanches bordées en clair, le plan « mis en avant » en orange),
   toutes de la même hauteur, « Pas inclus » dessous (caché sur téléphone). Sur téléphone, la zone des plans reste à
-  l'écran et la descente fait glisser les cartes une à une : chaque carte se pose au centre et y reste un moment
+  l'écran (calée sur la hauteur des cartes, au milieu de l'écran, même écart avant et après que partout) et la
+  descente fait glisser les cartes une à une : chaque carte se pose au centre et y reste un moment
   (`useDefilement`). Les cartes apparaissent en fondu suivant le défilement (`animation-timeline: view()`). Puis l'offre
   Équipe (compteur de personnes), les packs de crédits et l'API. Rythmes : mensuel, trimestriel -5 %, semestriel -10 %,
   annuel -20 % sur tout le prix ; premier abonnement : -10 % en plus sur le premier mois (`lib/tarifs.ts`, `calculer`).
