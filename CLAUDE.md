@@ -76,7 +76,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   se gèrent ailleurs. Pas de Discord, pas de chiffres.
 - **Tarifs** (`/tarifs`, 22 oct. 2026, `components/tarifs/Tarifs.tsx`, styles `tf-*`) : cartes comme la maquette « Sprint /
   Start-Up / The Identity / Bombastic » (cartes Crème sur la Nuit, blanches bordées en clair, le plan « mis en avant » en
-  orange), le bouton sous la carte puis « Pas inclus » (caché sur téléphone), l'offre Équipe à part (prix par personne,
+  orange), le bouton sous la carte puis « Pas inclus » (caché sur téléphone ; sur téléphone, la zone des plans reste collée à
+  l'écran et le défilement vers le bas fait glisser les cartes à l'horizontale, avec des points, `useDefilement`), l'offre Équipe à part (prix par personne,
   compteur de personnes), puis packs de crédits et recharge de l'API. Rythmes : mensuel, trimestriel -5 %, semestriel
   -10 %, annuel -20 % sur tout le prix ; premier abonnement : -10 % en plus sur le premier mois (calcul dans
   `lib/tarifs.ts`, `calculer`). Tout se règle dans **`/wintg/tarifs`** : remises et recharge API minimum (table `Reglage`,
