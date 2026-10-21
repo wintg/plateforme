@@ -7,6 +7,16 @@ import type { Fournisseur } from "../cles";
  */
 export type Provider = Fournisseur;
 
+/**
+ * Les niveaux d'effort (comme sur Claude) : Faible, Moyen, Élevé, Extra, Max, et Ultra code (le plus haut niveau
+ * de réflexion avec la plus grande réponse possible, pour les gros projets). Chaque fournisseur reçoit le niveau le
+ * plus proche qu'il connaît (providers.ts).
+ */
+export const NIVEAUX = ["low", "medium", "high", "xhigh", "max", "ultracode"] as const;
+export type Niveau = (typeof NIVEAUX)[number];
+export const NOM_NIVEAU: Record<Niveau, string> = { low: "Faible", medium: "Moyen", high: "Élevé", xhigh: "Extra", max: "Max", ultracode: "Ultra code" };
+export const estNiveau = (n: unknown): n is Niveau => NIVEAUX.includes(n as Niveau);
+
 export type ModelDef = {
   /** Identifiant du modèle chez le fournisseur (ex. gpt-6-luna) */
   id: string;
@@ -19,7 +29,7 @@ export type ModelDef = {
   priceIn: number;
   priceOut: number;
   /** Niveau de réflexion demandé au modèle (si le modèle en accepte un) */
-  effort?: "low" | "medium" | "high";
+  effort?: Niveau;
   /** Tokens de sortie max (réflexion comprise). 64 000 par défaut. */
   maxOutput?: number;
   premium: boolean;
@@ -73,11 +83,11 @@ export const PRIX_CONNUS: Record<string, [number, number]> = {
 // Un modèle inconnu sans prix est facturé prudemment, au prix des plus chers.
 const PRIX_PRUDENT: [number, number] = [10, 50];
 
-/** Les modèles qui acceptent un niveau de réflexion (effort). */
+/** Les modèles qui acceptent un niveau de réflexion (effort) : GPT-5 et plus, o3…, Claude récents, Gemini 3 et plus. */
 function accepteEffort(p: Provider, id: string) {
   if (p === "openai") return /^(gpt-[5-9]|o\d)/.test(id);
   if (p === "anthropic") return /^claude-(fable|mythos|opus|sonnet|haiku)-([5-9]|4-[6-9])/.test(id) || id.startsWith("claude-opus-4-5");
-  return false;
+  return /^gemini-([3-9]|\d\d)/.test(id);
 }
 
 /** Le modèle réel prêt à appeler, à partir de ce que l'admin a écrit. */
@@ -95,7 +105,8 @@ export function modeleDepuis(e: EntreeModele, effort?: ModelDef["effort"]): Mode
     priceIn: pIn,
     priceOut: pOut,
     effort: effort && accepteEffort(provider, id) ? effort : undefined,
-    maxOutput: provider === "anthropic" ? 128_000 : provider === "gemini" ? 65_536 : 64_000,
+    // Ultra code : la plus grande réponse que le fournisseur accepte.
+    maxOutput: provider === "anthropic" ? 128_000 : provider === "gemini" ? 65_536 : effort === "ultracode" ? 128_000 : 64_000,
     premium: pOut >= 10,
   };
 }

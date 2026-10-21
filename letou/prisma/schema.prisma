@@ -232,3 +232,32 @@ model CleApi {
   fin         String
   updatedAt   DateTime @updatedAt
 }
+
+/// Chaque essai d'un modèle (21 oct. 2026) : pour voir dans l'admin ce que coûte l'IA, quels modèles répondent et
+/// lesquels échouent (le repli). Un appel qui passe au modèle suivant laisse une ligne « echec » puis une « ok ».
+model AppelIA {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  /// « discussion » (la discussion libre) ou « generation » (la création d'un site)
+  origine     String
+  /// Le nom de notre offre (Proverbe, Conte…)
+  offre       String?
+  modele      String
+  fournisseur String
+  effort      String?
+  /// « ok », « echec » (rien écrit, on passe au suivant) ou « coupe » (arrêté en route : tokens estimés)
+  statut      String
+  /// Pourquoi ça a échoué, en peu de mots (pas de clé, clé refusée, plus de crédit, surcharge…)
+  raison      String?
+  entree      Int      @default(0)
+  sortie      Int      @default(0)
+  coutUsd     Float    @default(0)
+  dureeMs     Int      @default(0)
+  connecte    Boolean  @default(false)
+  userId      String?
+  /// Le visiteur sans compte : une empreinte de son adresse IP (jamais l'adresse elle-même)
+  visiteur    String?
+
+  @@index([createdAt])
+  @@index([origine, createdAt])
+}

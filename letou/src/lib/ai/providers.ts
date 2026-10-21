@@ -1,13 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { cle } from "../cles";
-import { env } from "../env";
 import type { ReferenceImage } from "./images";
+import { type Contexte, noter, raisonEchec } from "./journal";
 import type { ModelDef } from "./models";
 
 export type StreamEvent =
   | { type: "text"; text: string }
+  /** Ce que le modèle pense avant de répondre (résumé de sa réflexion), quand on l'a demandé. */
+  | { type: "reflexion"; text: string }
   /** `modele` : le modèle qui a vraiment répondu (après repli éventuel), pour facturer au bon prix. */
   | { type: "done"; inputTokens: number; outputTokens: number; modele?: ModelDef };
 
@@ -25,10 +27,14 @@ type StreamArgs = {
   /** PDF joints (base64 sans préfixe), lus par le modèle comme les images. */
   pdfs?: { nom: string; data: string }[];
   signal?: AbortSignal;
+  /** Demander le résumé de la réflexion du modèle (événements « reflexion »). */
+  reflexion?: boolean;
 };
 
 /** Pas de clé pour ce fournisseur : on passe directement au modèle suivant. */
-export class SansCle extends Error {}
+export class SansCle extends Error {
+  name = "SansCle";
+}
 
 /** Point d'entrée unique : même interface pour les 3 fournisseurs. La clé vient de l'admin, sinon du .env. */
 export async function* streamCompletion(args: StreamArgs): AsyncGenerator<StreamEvent> {
@@ -48,21 +54,49 @@ export async function* streamCompletion(args: StreamArgs): AsyncGenerator<Stream
  * Le repli (21 oct. 2026) : on essaie les modèles de l'offre dans l'ordre. Si l'un ne répond pas avant d'avoir écrit
  * quoi que ce soit (pas de clé, crédit épuisé chez le fournisseur, panne, refus…), on passe au suivant. Une fois le
  * texte commencé, on ne change plus de modèle (pour ne pas mélanger deux réponses).
+ * Chaque essai est noté dans le journal (page Dépenses de l'admin) avec ses tokens et son coût.
  */
-export async function* streamAvecRepli(candidats: ModelDef[], args: Omit<StreamArgs, "model">): AsyncGenerator<StreamEvent> {
+export async function* streamAvecRepli(
+  candidats: ModelDef[],
+  args: Omit<StreamArgs, "model"> & { journal?: Contexte },
+): AsyncGenerator<StreamEvent> {
+  const { journal, ...appel } = args;
   let derniere: unknown = new SansCle("Aucun modèle disponible");
   for (const model of candidats) {
     let commence = false;
+    let note = false;
+    let ecrits = 0;
+    const debut = Date.now();
+    // Arrêté en route (erreur ou visiteur parti) : le fournisseur facture quand même ce qu'il a écrit, estimé à
+    // ~4 caractères par token.
+    const coupe = (raison: string) => {
+      note = true;
+      noter(journal, { modele: model, statut: "coupe", raison, entree: (appel.system.length + appel.prompt.length) / 4, sortie: ecrits / 4, dureeMs: Date.now() - debut });
+    };
     try {
-      for await (const ev of withRetry(() => streamCompletion({ ...args, model }), [1_500])) {
+      for await (const ev of withRetry(() => streamCompletion({ ...appel, model }), [1_500])) {
         commence = true;
-        yield ev.type === "done" ? { ...ev, modele: model } : ev;
+        if (ev.type === "done") {
+          note = true;
+          noter(journal, { modele: model, statut: "ok", entree: ev.inputTokens, sortie: ev.outputTokens, dureeMs: Date.now() - debut });
+          yield { ...ev, modele: model };
+        } else {
+          ecrits += ev.text.length;
+          yield ev;
+        }
       }
       return;
     } catch (err) {
-      if (commence || args.signal?.aborted) throw err;
+      if (commence || args.signal?.aborted) {
+        if (!note) coupe(raisonEchec(err));
+        throw err;
+      }
       derniere = err;
+      note = true;
+      noter(journal, { modele: model, statut: "echec", raison: err instanceof SansCle ? "pas de clé" : raisonEchec(err), dureeMs: Date.now() - debut });
       console.warn(`[letou] ${model.id} n'a pas répondu (${err instanceof Error ? err.message.slice(0, 120) : String(err)}) : modèle suivant`);
+    } finally {
+      if (commence && !note) coupe("arrêté");
     }
   }
   throw derniere;
@@ -116,10 +150,13 @@ export async function* withRetry(
 // Le repli côté Anthropic (si le modèle refuse) n'existe que pour ces modèles ; Haiku 5.5 n'en a pas.
 const REPLI_ANTHROPIC = /^claude-(fable-5-1|opus-5-5|opus-5|sonnet-5-5)$/;
 
-async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
+// Nos niveaux vers ceux d'Anthropic (Ultra code = max, avec la plus grande réponse).
+const EFFORT_ANTHROPIC = { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max", ultracode: "max" } as const;
+
+async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [], signal, reflexion }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
   const anthropic = new Anthropic({ apiKey });
 
-  // Réflexion adaptative (par défaut sur les modèles récents), niveau via `effort`.
+  // Réflexion adaptative (par défaut sur les modèles récents), niveau via `effort` ; son résumé si on le demande.
   const supportsEffort = model.effort !== undefined;
   const repli = REPLI_ANTHROPIC.test(model.apiModel);
   const stream = anthropic.beta.messages.stream(
@@ -144,7 +181,8 @@ async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [],
           ],
         },
       ],
-      ...(supportsEffort ? { output_config: { effort: model.effort } } : {}),
+      ...(supportsEffort ? { output_config: { effort: EFFORT_ANTHROPIC[model.effort!] } } : {}),
+      ...(supportsEffort && reflexion ? { thinking: { type: "adaptive" as const, display: "summarized" as const } } : {}),
       ...(repli ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     },
     { signal },
@@ -153,6 +191,8 @@ async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [],
   for await (const event of stream) {
     if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
       yield { type: "text", text: event.delta.text };
+    } else if (reflexion && event.type === "content_block_delta" && event.delta.type === "thinking_delta" && event.delta.thinking) {
+      yield { type: "reflexion", text: event.delta.thinking };
     }
   }
 
@@ -169,10 +209,56 @@ async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [],
 // ---------- OpenAI ----------
 
 
-async function* streamOpenAI({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
-  const openai = new OpenAI({ apiKey });
+// Nos niveaux vers ceux d'OpenAI (Ultra code = max).
+const EFFORT_OPENAI = { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max", ultracode: "max" } as const;
+// Les résumés de réflexion demandent une organisation OpenAI vérifiée : si elle ne l'est pas, on ne les redemande plus.
+let resumesRefuses = false;
 
-  const stream = await openai.responses.create(
+async function* streamOpenAI(args: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
+  const { model } = args;
+  const openai = new OpenAI({ apiKey });
+  const resume = Boolean(args.reflexion && model.effort && !resumesRefuses);
+  let stream;
+  try {
+    stream = await creerOpenAI(openai, args, resume);
+  } catch (err) {
+    if (!resume || errorStatus(err) !== 400 || !/summar|verif/i.test(err instanceof Error ? err.message : "")) throw err;
+    resumesRefuses = true;
+    stream = await creerOpenAI(openai, args, false);
+  }
+
+  let refusal = "";
+  for await (const event of stream) {
+    if (event.type === "response.output_text.delta") {
+      yield { type: "text", text: event.delta };
+    } else if (event.type === "response.reasoning_summary_text.delta") {
+      if (event.delta) yield { type: "reflexion", text: event.delta };
+    } else if (event.type === "response.reasoning_summary_part.done") {
+      yield { type: "reflexion", text: "\n\n" };
+    } else if (event.type === "response.refusal.delta") {
+      refusal += event.delta;
+    } else if (event.type === "response.completed") {
+      if (refusal.trim()) {
+        throw new GenerationError(`letou ne peut pas répondre à cette demande. Reformule-la autrement.`);
+      }
+      const usage = event.response.usage;
+      yield { type: "done", inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0 };
+    } else if (event.type === "response.incomplete") {
+      const reason = event.response.incomplete_details?.reason;
+      console.warn(`[letou] Réponse OpenAI incomplète (${reason ?? "raison inconnue"})`);
+      throw new GenerationError(
+        reason === "content_filter"
+          ? "letou ne peut pas répondre à cette demande. Reformule-la autrement."
+          : "Le site généré est trop long pour une seule réponse. Simplifie ta demande ou retire des sections.",
+      );
+    } else if (event.type === "response.failed" || event.type === "error") {
+      throw new GenerationError("La réponse a été interrompue. Réessaie.");
+    }
+  }
+}
+
+function creerOpenAI(openai: OpenAI, { model, system, prompt, images = [], pdfs = [], signal }: StreamArgs, resume: boolean) {
+  return openai.responses.create(
     {
       model: model.apiModel,
       instructions: system,
@@ -198,42 +284,17 @@ async function* streamOpenAI({ model, system, prompt, images = [], pdfs = [], si
               },
             ],
       max_output_tokens: model.maxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS,
-      ...(model.effort ? { reasoning: { effort: model.effort } } : {}),
+      ...(model.effort ? { reasoning: { effort: EFFORT_OPENAI[model.effort], ...(resume ? { summary: "auto" as const } : {}) } } : {}),
       stream: true,
     },
     { signal },
   );
-
-  let refusal = "";
-  for await (const event of stream) {
-    if (event.type === "response.output_text.delta") {
-      yield { type: "text", text: event.delta };
-    } else if (event.type === "response.refusal.delta") {
-      refusal += event.delta;
-    } else if (event.type === "response.completed") {
-      if (refusal.trim()) {
-        throw new GenerationError(`letou ne peut pas répondre à cette demande. Reformule-la autrement.`);
-      }
-      const usage = event.response.usage;
-      yield { type: "done", inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0 };
-    } else if (event.type === "response.incomplete") {
-      const reason = event.response.incomplete_details?.reason;
-      console.warn(`[letou] Réponse OpenAI incomplète (${reason ?? "raison inconnue"})`);
-      throw new GenerationError(
-        reason === "content_filter"
-          ? "letou ne peut pas répondre à cette demande. Reformule-la autrement."
-          : "Le site généré est trop long pour une seule réponse. Simplifie ta demande ou retire des sections.",
-      );
-    } else if (event.type === "response.failed" || event.type === "error") {
-      throw new GenerationError("La réponse a été interrompue. Réessaie.");
-    }
-  }
 }
 
 // ---------- Google Gemini ----------
 
 
-async function* streamGemini({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
+async function* streamGemini({ model, system, prompt, images = [], pdfs = [], signal, reflexion }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
   const gemini = new GoogleGenAI({ apiKey });
 
   const stream = await gemini.models.generateContentStream({
@@ -251,15 +312,29 @@ async function* streamGemini({ model, system, prompt, images = [], pdfs = [], si
               ],
             },
           ],
-    config: { systemInstruction: system, maxOutputTokens: model.maxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS, abortSignal: signal },
+    config: {
+      systemInstruction: system,
+      maxOutputTokens: model.maxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS,
+      abortSignal: signal,
+      // Gemini 3 et plus : réflexion basse (Faible) ou haute (le reste) ; son résumé si on le demande.
+      ...(model.effort || reflexion
+        ? { thinkingConfig: { ...(reflexion ? { includeThoughts: true } : {}), ...(model.effort ? { thinkingLevel: model.effort === "low" ? ThinkingLevel.LOW : ThinkingLevel.HIGH } : {}) } }
+        : {}),
+    },
   });
 
   let inputTokens = 0;
   let outputTokens = 0;
   let finishReason: string | undefined;
   for await (const chunk of stream) {
-    const text = chunk.text;
-    if (text) yield { type: "text", text };
+    for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+      if (!part.text) continue;
+      if (part.thought) {
+        if (reflexion) yield { type: "reflexion", text: part.text };
+      } else {
+        yield { type: "text", text: part.text };
+      }
+    }
     const usage = chunk.usageMetadata;
     if (usage) {
       inputTokens = usage.promptTokenCount ?? inputTokens;

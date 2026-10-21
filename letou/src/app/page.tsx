@@ -3,7 +3,6 @@ import { Createur } from "@/components/site/Createur";
 import { Entete } from "@/components/site/Entete";
 import { Partenaires } from "@/components/site/Partenaires";
 import { PiedDePage } from "@/components/site/PiedDePage";
-import { offreInvite } from "@/lib/ai/offres";
 import { getCurrentUser } from "@/lib/auth";
 import { partenaires } from "@/lib/partenaires";
 import { lienCommunaute, lireReglages } from "@/lib/reglages";
@@ -14,14 +13,12 @@ const METIERS = [
 ];
 
 /**
- * L'accueil (21 oct. 2026) : la discussion avec letou dans la grande carte du haut, les logos des partenaires qui
+ * L'accueil (21 oct. 2026) : la zone de saisie de letou dans la grande carte du haut (elle ouvre /discussion), les logos des partenaires qui
  * défilent, puis directement le pied de page. Pas de notification en haut de l'écran sur les pages du site.
  */
 export default async function Accueil({ searchParams }: PageProps<"/">) {
   const [user, params, reglages, logos] = await Promise.all([getCurrentUser(), searchParams, lireReglages(), partenaires()]);
   const connecte = Boolean(user);
-  // Le modèle de la discussion : le plus léger (une base en panne ne casse pas l'accueil).
-  const modele = (await offreInvite().catch(() => null))?.nom ?? null;
   const communaute = lienCommunaute(reglages);
 
   return (
@@ -41,7 +38,7 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
             <div className="cr-decor" aria-hidden="true">
               <span className="cr-motif" />
             </div>
-            <Createur modele={modele} />
+            <Createur connecte={connecte} />
           </section>
         </div>
 

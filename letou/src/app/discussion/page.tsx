@@ -1,0 +1,25 @@
+import type { Metadata, Viewport } from "next";
+import { DiscussionPage } from "@/components/discussion/DiscussionPage";
+import { getCurrentUser } from "@/lib/auth";
+
+export const metadata: Metadata = {
+  title: "Discussion",
+  description: "Discute avec letou : des idées, des textes et des conseils pour ton activité.",
+};
+
+// Sur téléphone, le clavier réduit la page au lieu de la cacher (la zone de saisie reste visible).
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
+
+/**
+ * La discussion avec letou (21 oct. 2026) : plein écran, sans pied de page ni barre latérale, pour tous.
+ * (Les comptes connectés auront ensuite leur page avec la barre latérale de leurs discussions.)
+ */
+export default async function PageDiscussion() {
+  const user = await getCurrentUser();
+  const prenom = user?.name?.trim().split(/\s+/)[0] || null;
+  return (
+    <div className="lt lt-discussion">
+      <DiscussionPage connecte={Boolean(user)} prenom={prenom} />
+    </div>
+  );
+}

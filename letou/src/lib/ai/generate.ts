@@ -36,6 +36,8 @@ export function startGeneration(opts: {
   modeles: ModelDef[];
   /** L'offre choisie (gardée sur les messages : « dernière offre utilisée ») */
   offreId: string;
+  /** Le nom de l'offre, pour le journal des dépenses. */
+  offreNom?: string;
   images: ReferenceImage[];
 }): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -88,12 +90,17 @@ export function startGeneration(opts: {
       let usage = { inputTokens: 0, outputTokens: 0 };
       // Le modèle qui a vraiment répondu (facturé à son prix) : le premier qui répond, dans l'ordre de l'offre.
       let modele = opts.modeles[0];
-      const events = streamAvecRepli(opts.modeles, { system: SYSTEM_PROMPT, prompt, images: opts.images });
+      const events = streamAvecRepli(opts.modeles, {
+        system: SYSTEM_PROMPT,
+        prompt,
+        images: opts.images,
+        journal: { origine: "generation", offre: opts.offreNom, userId: opts.userId },
+      });
       for await (const event of events) {
         if (event.type === "text") {
           raw += event.text;
           send({ t: "delta", v: event.text });
-        } else {
+        } else if (event.type === "done") {
           usage = { inputTokens: event.inputTokens, outputTokens: event.outputTokens };
           if (event.modele) modele = event.modele;
         }

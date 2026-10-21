@@ -2,7 +2,9 @@ import type { Offre } from "@prisma/client";
 import { fournisseursActifs } from "../cles";
 import { estimateCredits } from "../credits";
 import { db } from "../db";
-import { type EntreeModele, modeleDepuis, type ModelDef, type PublicModel, PRIX_CONNUS } from "./models";
+import { type EntreeModele, estNiveau, modeleDepuis, type ModelDef, type Niveau, NIVEAUX, type PublicModel, PRIX_CONNUS } from "./models";
+
+export { NIVEAUX, NOM_NIVEAU, type Niveau } from "./models";
 
 /**
  * Les offres letou (21 oct. 2026) : nos noms (comme Haiku, Sonnet, Opus chez Anthropic). Chacune a une liste de
@@ -11,11 +13,7 @@ import { type EntreeModele, modeleDepuis, type ModelDef, type PublicModel, PRIX_
  * Le niveau d'effort choisi s'applique aux modèles qui en acceptent un.
  */
 
-export const NIVEAUX = ["low", "medium", "high"] as const;
-export type Niveau = (typeof NIVEAUX)[number];
-export const NOM_NIVEAU: Record<Niveau, string> = { low: "Faible", medium: "Moyen", high: "Élevé" };
-
-const m = (id: string): EntreeModele => ({ id, entree: PRIX_CONNUS[id]?.[0] ?? 0, sortie: PRIX_CONNUS[id]?.[1] ?? 0 });
+const m =(id: string): EntreeModele => ({ id, entree: PRIX_CONNUS[id]?.[0] ?? 0, sortie: PRIX_CONNUS[id]?.[1] ?? 0 });
 
 // Les offres de départ, créées la première fois que la table est vide (sur le serveur, la migration les a posées).
 const DEPART = [
@@ -56,7 +54,7 @@ export async function toutesLesOffres() {
 /** Le niveau demandé s'il est proposé par l'offre, sinon son niveau par défaut. */
 function niveauPour(o: Offre, demande?: string | null): Niveau | undefined {
   const n = demande && o.niveaux.includes(demande) ? demande : o.niveauDefaut;
-  return NIVEAUX.includes(n as Niveau) ? (n as Niveau) : undefined;
+  return estNiveau(n) ? n : undefined;
 }
 
 /** Les modèles d'une offre qu'on peut appeler maintenant (fournisseur reconnu et clé présente), dans l'ordre. */
@@ -106,7 +104,7 @@ export async function publique(o: Offre): Promise<OffrePublique | null> {
     premium: premier.premium,
     provider: premier.provider,
     estimatedCredits: estimateCredits(premier),
-    niveaux: o.niveaux.filter((n) => NIVEAUX.includes(n as Niveau)) as Niveau[],
+    niveaux: o.niveaux.filter(estNiveau),
     niveauDefaut: niveauPour(o, null) ?? null,
   };
 }
@@ -120,5 +118,5 @@ export async function offresPubliques() {
 export async function modelesVitrine() {
   return (await toutesLesOffres())
     .filter((o) => o.actif)
-    .map((o) => ({ nom: o.nom, invite: o.invite, niveaux: o.niveaux.filter((n) => NIVEAUX.includes(n as Niveau)) as Niveau[], niveauDefaut: niveauPour(o, null) ?? null }));
+    .map((o) => ({ nom: o.nom, invite: o.invite, niveaux: o.niveaux.filter(estNiveau), niveauDefaut: niveauPour(o, null) ?? null }));
 }

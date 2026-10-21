@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fournisseurDe } from "./ai/models";
+import { fournisseurDe, NIVEAUX } from "./ai/models";
 import { HttpError } from "./http";
 
 /** Ce que l'admin envoie pour une offre : son nom et ses modèles réels, écrits à la main, dans l'ordre de repli. */
@@ -15,8 +15,8 @@ export const offreSchema = z.object({
     )
     .min(1, "Ajoute au moins un modèle")
     .max(8, "8 modèles au plus"),
-  niveaux: z.array(z.enum(["low", "medium", "high"])).max(3).default([]),
-  niveauDefaut: z.enum(["low", "medium", "high"]).nullable().default(null),
+  niveaux: z.array(z.enum(NIVEAUX)).max(NIVEAUX.length).default([]),
+  niveauDefaut: z.enum(NIVEAUX).nullable().default(null),
   invite: z.boolean().default(false),
   actif: z.boolean().default(true),
   ordre: z.number().int().min(0).max(999).default(0),
