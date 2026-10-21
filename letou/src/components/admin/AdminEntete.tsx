@@ -9,6 +9,7 @@ const PAGES = [
   { href: "/wintg/modeles", nom: "Modèles" },
   { href: "/wintg/ressources", nom: "Ressources" },
   { href: "/wintg/depenses", nom: "Dépenses" },
+  { href: "/wintg/communaute", nom: "Communauté" },
   { href: "/wintg/pied", nom: "Pied de page" },
   { href: "/wintg/compte", nom: "Mon compte" },
 ];

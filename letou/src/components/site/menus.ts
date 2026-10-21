@@ -52,7 +52,7 @@ export function megas(communaute: string): Record<"solutions" | "ressources", Me
         { titre: "L'écosystème Wintg", liens: RESSOURCES.filter((r) => r.externe) },
       ],
       tout: { label: "Toutes les questions", href: "/#questions" },
-      une: { label: "Communauté", titre: "Pose tes questions aux autres créateurs", texte: "Astuces, exemples de sites et nouveautés de letou.", bouton: "Rejoindre", href: communaute, externe: communaute.startsWith("http") },
+      une: { label: "Communauté", titre: "Tu ne crées pas seul", texte: "Événements, entraide et ambassadeurs letou partout en Afrique de l'Ouest.", bouton: "Rejoindre", href: "/communaute", externe: false },
     },
   };
 }
