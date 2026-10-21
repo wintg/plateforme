@@ -145,7 +145,7 @@ function ChampRythme({
         return {
           valeur: r.cle,
           titre: LONG[r.cle],
-          detail: x > 0 ? `-${x} % sur tout le prix` : "Sans engagement",
+          badge: x > 0 ? `-${x} %` : undefined,
         };
       })}
     >
@@ -156,18 +156,13 @@ function ChampRythme({
   );
 }
 
-/** Sous le choix du rythme (téléphone) : ce que le rythme fait gagner, sur une ligne. */
-function Gain({ rythme, remises }: { rythme: Rythme; remises: Remises }) {
-  const r = RYTHMES.find((x) => x.cle === rythme)!;
-  const remise = remiseDu(rythme, remises);
-  return (
-    <p className="tf-gain">
-      {remise > 0
-        ? `Tous les ${r.mois} mois : -${remise} % sur tout le prix.`
-        : "Au mois, sans engagement."}
-    </p>
-  );
-}
+/** Ce que couvre un paiement : « mois », « 3 mois », « 6 mois », « an ». */
+const PERIODE: Record<Rythme, string> = {
+  mois: "mois",
+  trimestre: "3 mois",
+  semestre: "6 mois",
+  annee: "an",
+};
 
 /** La barre flottante du rythme : elle apparaît quand le choix du panneau est sorti de l'écran, jusqu'aux crédits. */
 function useBarre() {
@@ -225,20 +220,10 @@ export function Tarifs({ t }: { t: DonneesTarifs }) {
           <div className="tf-tete">
             <p className="tf-label">Tarifs</p>
             <h1 className="tf-titre">Un plan, ton rythme.</h1>
-            <p className="tf-sous">
-              Choisis ton plan et ta façon de payer : plus tu prends long, moins
-              tu paies. Tous les prix sont en FCFA.
-            </p>
+            <p className="tf-sous">Plus tu prends long, moins tu paies.</p>
             {premier && (
               <p className="tf-premier">
-                <Icone nom="etincelle" />
-                <span className="tf-long">
-                  Premier abonnement : -{t.remises.premier} % en plus sur ton
-                  premier mois.
-                </span>
-                <span className="tf-court">
-                  1er abonnement : -{t.remises.premier} % sur ton 1er mois.
-                </span>
+                <Icone nom="etincelle" />-{t.remises.premier} % sur ton 1er mois
               </p>
             )}
           </div>
@@ -263,7 +248,7 @@ export function Tarifs({ t }: { t: DonneesTarifs }) {
                   options={t.plans.map((p) => ({
                     valeur: p.id,
                     titre: p.nom,
-                    detail: `${fcfa(calculer(p.prixMensuel, rythme, t.remises, false).parMois)} FCFA / ${p.parPersonne ? "personne / mois" : "mois"}`,
+                    detail: `${fcfa(calculer(p.prixMensuel, rythme, t.remises, false).periode)} FCFA / ${PERIODE[rythme]}${p.parPersonne ? " / personne" : ""}`,
                   }))}
                 >
                   <span className="tf-champ-valeur">{plan.nom}</span>
@@ -303,7 +288,6 @@ export function Tarifs({ t }: { t: DonneesTarifs }) {
                     remises={t.remises}
                     etiquette="Rythme de paiement"
                   />
-                  <Gain rythme={rythme} remises={t.remises} />
                 </div>
               </div>
             </div>
@@ -324,9 +308,6 @@ export function Tarifs({ t }: { t: DonneesTarifs }) {
           <h2 id="tf-plus-titre" className="tf-titre tf-titre-2">
             Besoin de plus ?
           </h2>
-          <p className="tf-sous">
-            Des crédits en plus quand tu veux, sans changer de plan.
-          </p>
           <div className="tf-menu tf-apparait">
             {t.packs.map((p) => (
               <div key={p.id} className="tf-ligne">
@@ -346,9 +327,7 @@ export function Tarifs({ t }: { t: DonneesTarifs }) {
                 <p className="tf-ligne-nom">
                   <span className="tf-api">API</span> letou
                 </p>
-                <p className="tf-ligne-detail">
-                  Recharge libre, au prix de chaque modèle.
-                </p>
+                <p className="tf-ligne-detail">Au prix de chaque modèle.</p>
               </div>
               <p className="tf-ligne-prix">dès {fcfa(t.apiMinimum)} FCFA</p>
             </div>
@@ -430,27 +409,31 @@ function PlanChoisi({
           </div>
         )}
         <div className="tf-prix">
+          {/* Le grand chiffre est ce qu'on paie pour la période choisie ; le prix par mois est en petit dessous. */}
+          {c.remise > 0 && (
+            <p className="tf-avant">
+              <s>{fcfa(c.base * c.mois)} FCFA</s>
+              <em>-{c.remise} %</em>
+            </p>
+          )}
           <p className="tf-montant">
-            {c.remise > 0 && <s>{fcfa(c.base)}</s>}
-            <b>{fcfa(c.parMois)}</b>
-            <span>FCFA / mois</span>
+            <b>{fcfa(c.periode)}</b>
+            <span>FCFA / {PERIODE[rythme]}</span>
           </p>
+          {c.mois > 1 && (
+            <p className="tf-detail">soit {fcfa(c.parMois)} FCFA par mois</p>
+          )}
           {plan.parPersonne && (
             <p className="tf-detail">
               {fcfa(
                 calculer(plan.prixMensuel, rythme, t.remises, false).parMois,
               )}{" "}
-              FCFA par personne
+              FCFA par personne et par mois
             </p>
           )}
-          <p className="tf-detail">
-            {c.mois > 1
-              ? `${fcfa(c.periode)} FCFA tous les ${c.mois} mois`
-              : "Sans engagement, arrête quand tu veux"}
-          </p>
           {premier && (
-            <p className="tf-detail tf-detail-fort">
-              Premier paiement : {fcfa(c.premierPaiement)} FCFA
+            <p className="tf-badge-premier">
+              1er paiement : {fcfa(c.premierPaiement)} FCFA
             </p>
           )}
         </div>
