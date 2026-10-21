@@ -1343,7 +1343,7 @@ html[data-theme="clair"] .tf { --tf-fond: var(--surface); --tf-texte: var(--ink)
   }
 }
 @keyframes tf-entre { from { opacity: 0; scale: 0.94; } }
-/* Téléphone : la zone des plans reste à l'écran et la descente fait glisser les cartes (useDefilement, hauteur en JS) */
+/* Téléphone : la descente fait glisser les cartes à l'horizontale (useDefilement) ; la zone garde la hauteur de son contenu */
 .tf-defile, .tf-collant { display: contents; }
 @media (max-width: 1023px) {
   .tf-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1359,7 +1359,7 @@ html[data-theme="clair"] .tf { --tf-fond: var(--surface); --tf-texte: var(--ink)
   .tf-premier { font-size: 3.4vw; }
   .tf-sans, .tf-sans-vide { display: none; }
   .tf-defile { display: block; position: relative; margin-inline: calc(50% - 50vw); }
-  .tf-collant { position: sticky; top: 1rem; display: block; overflow: hidden; }
+  .tf-collant { display: block; overflow: hidden; }
   .tf-defile .tf-grille { display: flex; align-items: stretch; gap: 4vw; width: max-content; padding: 0 8vw; will-change: transform; }
   .tf-defile .tf-plan { display: flex; flex-direction: column; width: 84vw; }
   .tf-defile .tf-carte { flex: 1; }
