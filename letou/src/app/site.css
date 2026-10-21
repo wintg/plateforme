@@ -677,3 +677,15 @@ a.lp-lien:hover { color: #f2902f; }
 .cv-boite[data-forme="bulle"] { right: var(--bord); }
 .lp-haut { padding-inline: clamp(1.5rem, 3vw, 3rem); }
 .lp-marque { padding-inline: clamp(1.5rem, 3vw, 3rem); }
+
+/* La zone de saisie (21 oct. 2026) : le « + » (image, GitHub, Figma), ce qu'on crée et le modèle sont dans la barre.
+   Sans compte, tout est visible mais verrouillé : on reste en discussion libre. */
+.cr-plus .ch-bouton { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 999rem; border: 0.0625rem solid rgba(255, 244, 227, 0.2); color: #fff4e3; transition: background 0.16s, transform 0.2s var(--ease-out); }
+.cr-plus .ch-bouton:hover, .cr-plus .ch-bouton[aria-expanded="true"] { background: rgba(255, 244, 227, 0.08); }
+.cr-plus .ch-bouton[aria-expanded="true"] svg { transform: rotate(45deg); }
+.cr-plus .ch-bouton svg { width: 1.2rem; height: 1.2rem; transition: transform 0.2s var(--ease-out); }
+.cr-puce .ch-bouton[data-verrou="oui"], .cr-plus .ch-bouton[data-verrou="oui"] { opacity: 0.6; }
+.cr-puce-type .ch-bouton { border: 0.0625rem solid rgba(255, 244, 227, 0.14); }
+@media (max-width: 639px) { .cr-plus .ch-bouton { width: 2.4rem; height: 2.4rem; } }
+.cr-saisie textarea, .cr-saisie textarea:focus, .cr-saisie textarea:focus-visible { outline: none; box-shadow: none; }
+@media (max-width: 639px) { .cr-puce-type .ch-bouton > svg:last-child { display: none; } .cr-puce-type .ch-bouton { padding: 0 0.6rem; font-size: 0.82rem; } }
