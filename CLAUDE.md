@@ -66,11 +66,11 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   1. la grande carte au motif comme l'accueil : « La maison des créateurs letou » dans un seul cercle complet, les autres
   cercles coupés par le cadre ; les bulles sont posées SUR un cercle et le fil suit ce cercle (arc), avec de petites branches
   à angle droit arrondi comme un historique git (SVG, `components/communaute/Orbites.tsx`, une scène ordinateur et une scène téléphone) ; boutons « Voir les événements »
-  (event.wintg.group, `SITE_EVENEMENTS` dans `lib/communaute.ts`) et « Devenir ambassadeur » (lien réglé dans
+  (event.wintg.group, `SITE_EVENEMENTS` dans `lib/communaute.ts`) et « Devenir ambassadeur ou ambassadrice » (lien réglé dans
   `/wintg/pied`, réglage `ambassadeur` ; sans lien, pas de bouton) ;
-  2. sur le fond : un grand texte sur plusieurs lignes (une grisée) sur une grille légère, de petites cartes d'exemple et
-  de vrais curseurs de souris qui pointent vers le texte
-  (sur téléphone : les mêmes cartes, plus petites, au-dessus et au-dessous du texte, sans la carte du milieu) ;
+  2. sur le fond, devenir ambassadeur ou ambassadrice : un grand texte sur plusieurs lignes (une grisée) sur une grille
+  légère et un seul bouton « Devenir ambassadeur ou ambassadrice » (lien `ambassadeur` de `/wintg/pied`, grisé sans lien) ;
+  sur ordinateur, de petites cartes d'ambassadeurs et de vrais curseurs qui pointent vers le texte ; sur téléphone, le texte seul ;
   3. dans une carte au motif aussi : nos réseaux en rond autour de « Retrouve-nous sur tes réseaux préférés… », cliquables quand le lien est réglé dans
   `/wintg/pied` (grisés sinon). Le même écart entre les trois parties et avant le pied. Les événements et les candidatures
   se gèrent ailleurs. Pas de Discord, pas de chiffres.
