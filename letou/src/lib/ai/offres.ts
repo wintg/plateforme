@@ -20,10 +20,10 @@ export function accepteNiveaux(m: ModelDef) {
 
 // Les offres de départ, créées la première fois que la table est vide. L'admin les renomme et les change.
 const DEPART: Omit<Offre, "id" | "createdAt" | "updatedAt">[] = [
-  { nom: "Proverbe", description: "Rapide et léger", modeleId: "gpt-mini", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: false, actif: true, ordre: 1 },
+  // La plus légère sert la discussion de l'accueil (effort faible).
+  { nom: "Proverbe", description: "Rapide et léger", modeleId: "gpt-mini", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: true, actif: true, ordre: 1 },
   { nom: "Conte", description: "Équilibré", modeleId: "gemini-pro", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre: 2 },
-  // Le plus puissant sert aussi la discussion libre.
-  { nom: "Épopée", description: "Le plus puissant", modeleId: "claude-opus", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: true, actif: true, ordre: 3 },
+  { nom: "Épopée", description: "Le plus puissant", modeleId: "claude-opus", niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: false, actif: true, ordre: 3 },
   { nom: "Démo", description: "Site d'exemple sans IA (développement uniquement)", modeleId: "demo", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre: 9 },
 ];
 

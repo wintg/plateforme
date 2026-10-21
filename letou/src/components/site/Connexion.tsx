@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/client";
 import { Icone } from "./Icone";
 import { type EtatO, LetouO } from "./LetouO";
-import { toast } from "./Toasts";
 
 /**
  * Connexion / Inscription, en conversation avec letou (charte : la question dans une bulle, la réponse
@@ -160,10 +159,10 @@ export function Connexion({ depart, erreur }: { depart: "email" | null; erreur: 
     // L'ouverture attend la fin du rendu : setState dans un effet doit rester asynchrone.
     const t = setTimeout(() => {
       ouvrir();
-      if (erreur) toast(erreur, "erreur");
+      if (erreur) dire("letou", erreur);
     }, 0);
     return () => clearTimeout(t);
-  }, [depart, erreur, ouvrir]);
+  }, [depart, erreur, ouvrir, dire]);
 
   // Vérification chez Tchin : un court instant pour lire, puis vraie navigation (route serveur).
   useEffect(() => {
@@ -208,8 +207,9 @@ export function Connexion({ depart, erreur }: { depart: "email" | null; erreur: 
   }, [ouvert, renvoi]);
   const attente = Math.max(0, Math.ceil((renvoi - maintenant) / 1000));
 
+  // Pas de notification en haut de l'écran : letou le dit dans la conversation.
   function echec(message: string) {
-    toast(message, "erreur");
+    dire("letou", message);
     setHumeur("erreur");
     setTimeout(() => setHumeur(null), 1600);
   }

@@ -41,14 +41,13 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   tutoie et dit « je ». Sur téléphone, rien ne doit dépasser en largeur (sinon le navigateur dézoome la page).
   Menu du téléphone : mêmes rubriques et carte orange que les méga-menus, burger qui devient une croix, plus de
   bouton Connexion dans l'en-tête quand il est ouvert : « Connexion / Inscription » flotte en bas (`.lt-menu-pied`).
-- **Haut de l'accueil** (façon bolt.new) : `letou/src/components/site/Createur.tsx` (styles `cr-*`). Connecté : images,
-  dictée, offre + niveau, mode Auto / Plan / Demander, types (seul « Site web » est prêt, les autres « Bientôt »).
-  Sans compte : chat seul (`/api/discussion`, offre « chat sans compte », limité par IP) ; le « + », le type, le modèle et
-  le micro sont visibles mais verrouillés (listes en `lecture` : on voit les choix, un clic propose de se connecter).
-  Sous la carte du haut, sur le fond de la page : les logos des partenaires de Wintg qui défilent (`wintg.group/partenaires.json`,
-  `lib/partenaires.ts`, gardés 5 min, sans le logo de letou ; `Partenaires.tsx`, `.lt-partenaires`), puis une seconde
-  grande carte avec le motif (`.lt-cadre`) qui contient tout le reste de l'accueil jusqu'au pied.
-  Tout le haut est en JetBrains Mono ; Envoyer = carré orange avec flèche (`.cr-envoi`), jamais le logo. Listes faites main : `Choix.tsx`.
+- **Accueil = discussion seule** (21 oct. 2026) : la carte du haut (`Createur.tsx`, styles `cr-*`), les logos des
+  partenaires de Wintg qui défilent (`wintg.group/partenaires.json`, `lib/partenaires.ts`, sans letou ; `Partenaires.tsx`),
+  puis directement le pied. La discussion est la même pour tous : « + » pour 3 images ou PDF au plus, texte, micro
+  (enregistrement transcrit par OpenAI `gpt-4o-transcribe` via `/api/transcription`, sinon dictée du navigateur ;
+  `Permissions-Policy` doit garder `microphone=(self)`), Envoyer (carré orange avec flèche, jamais le logo). Pas de choix
+  de type, de modèle ni de mode : toujours l'offre « chat sans compte » = la plus légère (OpenAI), effort faible
+  (`/api/discussion`, limité par IP). Tout le haut est en JetBrains Mono. Listes faites main : `Choix.tsx`.
 - **Pied de page** : `PiedDePage.tsx` (styles `lp-*`) : carte calée sur l'en-tête, liens dans `components/site/pied.ts`
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
   table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/admin/pied` (table `Reglage`,
@@ -69,7 +68,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   animations JS comprises.
 - Jamais de tiret long « — » ni « – » dans les textes des sites : toujours « - ».
 - Pas de `<select>` natif ni d'`alert/confirm/prompt` : listes déroulantes faites main, modale ou bottom sheet.
-- Messages en toast en haut, jamais de bandeau dans la page.
+- Pas de notification en haut de l'écran sur les pages du site (accueil, contact…) : les messages s'affichent sur place
+  (sous la zone de saisie, dans la conversation de connexion, sous le champ). Les toasts restent seulement dans l'admin.
 - Tchin : bottom sheets sans trait ni croix, un seul bouton « Fermer » ; tout montant affiché passe par la devise choisie.
 - Blade : jamais de `<x-…>` dans un `<script>`, même en commentaire ; `@json([...])` avec des virgules casse (utiliser
   `{{ json_encode([...]) }}`) ; `throttle:N,M` toujours avec le 3e paramètre (nom) sinon le compteur est partagé.
