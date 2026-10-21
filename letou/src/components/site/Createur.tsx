@@ -67,13 +67,10 @@ export function Createur({
   connecte,
   offres,
   modeles,
-  sousLaSaisie,
 }: {
   connecte: boolean;
   offres: OffrePublique[];
   modeles: { nom: string; invite: boolean; niveaux: Niveau[]; niveauDefaut: Niveau | null }[];
-  /** Juste sous la zone de saisie, avant toute discussion (les logos des partenaires). */
-  sousLaSaisie?: React.ReactNode;
 }) {
   const router = useRouter();
   const [texte, setTexte] = useState("");
@@ -485,8 +482,6 @@ export function Createur({
           </div>
         </div>
       </form>
-
-      {!discussion && sousLaSaisie}
 
 
       {discussion && (

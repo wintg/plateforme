@@ -45,8 +45,9 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   dictée, offre + niveau, mode Auto / Plan / Demander, types (seul « Site web » est prêt, les autres « Bientôt »).
   Sans compte : chat seul (`/api/discussion`, offre « chat sans compte », limité par IP) ; le « + », le type, le modèle et
   le micro sont visibles mais verrouillés (listes en `lecture` : on voit les choix, un clic propose de se connecter).
-  Sous la zone de saisie : les logos des partenaires de Wintg (`wintg.group/partenaires.json`, `lib/partenaires.ts`,
-  gardés 5 min, sans le logo de letou), en silhouette qui défile (`Partenaires.tsx`, `.cr-partenaires`).
+  Sous la carte du haut, sur le fond de la page : les logos des partenaires de Wintg qui défilent (`wintg.group/partenaires.json`,
+  `lib/partenaires.ts`, gardés 5 min, sans le logo de letou ; `Partenaires.tsx`, `.lt-partenaires`), puis une seconde
+  grande carte avec le motif (`.lt-cadre`) qui contient tout le reste de l'accueil jusqu'au pied.
   Tout le haut est en JetBrains Mono ; Envoyer = carré orange avec flèche (`.cr-envoi`), jamais le logo. Listes faites main : `Choix.tsx`.
 - **Pied de page** : `PiedDePage.tsx` (styles `lp-*`) : carte calée sur l'en-tête, liens dans `components/site/pied.ts`
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,

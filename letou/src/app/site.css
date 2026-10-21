@@ -824,17 +824,24 @@ html[data-theme="clair"] .lp-champ { background: #fffaf3; border: 0.0625rem soli
 html[data-theme="clair"] .lp-marque > img.lt-clair { display: block; }
 html[data-theme="clair"] .lp-marque > img.lt-sombre { display: none; }
 
-/* Les partenaires (espace Wintg, sans letou), juste sous la zone de saisie : une ligne qui défile, en silhouette
-   Crème sur le sombre et Cacao sur le clair, effacée sur les bords. */
-.cr-partenaires { width: min(100%, 46rem); margin-top: 0.5rem; text-align: center; }
-.cr-partenaires p { font-family: var(--mono); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.cr-partenaires-ligne { margin-top: 0.9rem; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
-.cr-partenaires ul { display: flex; align-items: center; width: max-content; animation: cr-partenaires 32s linear infinite; }
-.cr-partenaires-ligne:hover ul { animation-play-state: paused; }
-.cr-partenaires li { flex: none; display: grid; place-items: center; width: clamp(7rem, 12vw, 9.5rem); height: 2.6rem; padding: 0 1.1rem; }
-.cr-partenaires img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: brightness(0) invert(94%) sepia(12%) saturate(300%) hue-rotate(345deg); opacity: 0.6; transition: opacity 0.2s; }
-.cr-partenaires li:hover img { opacity: 1; }
-html[data-theme="clair"] .cr-partenaires img { filter: brightness(0) invert(11%) sepia(40%) saturate(2000%) hue-rotate(10deg); opacity: 0.55; }
-@keyframes cr-partenaires { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .cr-partenaires ul { animation: none; } }
-@media (max-width: 639px) { .cr-partenaires li { width: 6.5rem; height: 2.2rem; padding: 0 0.8rem; } }
+/* Les partenaires (espace Wintg, sans letou), à la place de la bande des métiers, sur le fond de la page : une ligne
+   qui défile, en silhouette Crème sur le sombre et Cacao sur le clair, effacée sur les bords. */
+.lt-partenaires { padding: clamp(1.5rem, 3vw, 2.25rem) 0; text-align: center; }
+.lt-partenaires p { font-family: var(--mono); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.lt-partenaires-ligne { margin-top: 1.1rem; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.lt-partenaires ul { display: flex; align-items: center; width: max-content; animation: lt-partenaires 40s linear infinite; }
+.lt-partenaires-ligne:hover ul { animation-play-state: paused; }
+.lt-partenaires li { flex: none; display: grid; place-items: center; width: clamp(9rem, 15vw, 13rem); height: 3.2rem; padding: 0 1.5rem; }
+.lt-partenaires img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: brightness(0) invert(94%) sepia(12%) saturate(300%) hue-rotate(345deg); opacity: 0.65; transition: opacity 0.2s; }
+.lt-partenaires li:hover img { opacity: 1; }
+html[data-theme="clair"] .lt-partenaires img { filter: brightness(0) invert(11%) sepia(40%) saturate(2000%) hue-rotate(10deg); opacity: 0.6; }
+@keyframes lt-partenaires { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .lt-partenaires ul { animation: none; } }
+@media (max-width: 639px) { .lt-partenaires li { width: 7.5rem; height: 2.6rem; padding: 0 1rem; } }
+
+/* La seconde grande carte (avec le motif, comme celle du haut) : tout le reste de la page, jusqu'au pied. */
+.lt-cadre { padding: 0 var(--bord); }
+.lt-cadre-carte { position: relative; isolation: isolate; overflow: hidden; padding-bottom: clamp(1.5rem, 4vw, 3rem); border-radius: 1.75rem; border: 0.0625rem solid color-mix(in srgb, var(--ink) 8%, transparent); background: var(--bg); }
+@media (min-width: 768px) { .lt-cadre-carte { border-radius: 2rem; } }
+.lt-cadre-motif { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url("/kit/letou_motif_sombre_carreau.svg") 0 0 / 30rem repeat; opacity: 0.55; }
+html[data-theme="clair"] .lt-cadre-motif { background-image: url("/kit/letou_motif_sable_carreau.png"); opacity: 0.6; }
