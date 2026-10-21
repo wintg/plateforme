@@ -273,7 +273,7 @@ export function Saisie({
         onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          void ajouter(Array.from(e.dataTransfer.files));
+          if (connecte) void ajouter(Array.from(e.dataTransfer.files));
         }}
       >
         {pieces.length > 0 && (
@@ -309,7 +309,7 @@ export function Saisie({
           onChange={(e) => setTexte(e.target.value)}
           onPaste={(e) => {
             const f = Array.from(e.clipboardData.files);
-            if (f.length) {
+            if (f.length && connecte) {
               e.preventDefault();
               void ajouter(f);
             }
@@ -330,7 +330,8 @@ export function Saisie({
               className="cr-plus-simple"
               aria-label="Joindre des images ou des PDF (3 au plus)"
               title="Images ou PDF (3 au plus)"
-              disabled={lecture || pieces.length >= MAX_PIECES}
+              // Sans compte : pas de fichier joint (grisé).
+              disabled={!connecte || lecture || pieces.length >= MAX_PIECES}
               onClick={() => fichier.current?.click()}
             >
               <Icone nom="plus" />
@@ -360,13 +361,15 @@ export function Saisie({
               valeur={effort}
               titre="Effort"
               vers="haut"
-              // Les niveaux qu'on ne peut pas prendre restent visibles, grisés.
+              // Sans compte, l'effort reste sur Faible : le bouton ne s'ouvre pas. Connecté, les niveaux qu'on ne peut
+              // pas prendre restent visibles, grisés.
+              desactive={!connecte}
               options={TOUS_LES_EFFORTS.map((o) => ({ ...o, desactive: !permis.includes(o.valeur) }))}
               onChange={choisirEffort}
             >
               <Icone nom="jauge" />
               <span>{NOM_NIVEAU[effort]}</span>
-              <Icone nom="chevron" />
+              {connecte && <Icone nom="chevron" />}
             </Choix>
             <button
               type="button"
