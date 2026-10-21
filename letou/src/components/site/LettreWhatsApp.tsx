@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { postJson } from "@/lib/client";
 import { Icone, IconeWhatsApp } from "./Icone";
-import { toast } from "./Toasts";
 
-/** Les nouvelles de letou sur WhatsApp : indicatif + numéro, comme sur Tchin. La réponse arrive en toast. */
+/** Les nouvelles de letou sur WhatsApp : indicatif + numéro, comme sur Tchin. La réponse s'affiche sous le champ. */
 export function LettreWhatsApp() {
   const [indicatif, setIndicatif] = useState("228");
   const [numero, setNumero] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const [retour, setRetour] = useState<{ texte: string; ok: boolean } | null>(null);
 
   async function envoyer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -18,10 +18,10 @@ export function LettreWhatsApp() {
     setEnvoi(true);
     try {
       const { message } = await postJson<{ message: string }>("/api/lettre", { indicatif, numero, site_web: piege });
-      toast(message);
+      setRetour({ texte: message, ok: true });
       setNumero("");
     } catch (err) {
-      toast((err as Error).message, "erreur");
+      setRetour({ texte: (err as Error).message, ok: false });
     } finally {
       setEnvoi(false);
     }
@@ -65,6 +65,11 @@ export function LettreWhatsApp() {
           <Icone nom="fleche" />
         </button>
       </div>
+      {retour && (
+        <p className="lp-retour" data-ok={retour.ok ? "oui" : "non"} role="status">
+          {retour.texte}
+        </p>
+      )}
       <input type="text" name="site_web" className="lp-piege" tabIndex={-1} autoComplete="off" aria-hidden="true" />
     </form>
   );

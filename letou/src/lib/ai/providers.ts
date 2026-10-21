@@ -20,6 +20,8 @@ type StreamArgs = {
   system: string;
   prompt: string;
   images?: ReferenceImage[];
+  /** PDF joints (base64 sans préfixe), lus par le modèle comme les images. */
+  pdfs?: { nom: string; data: string }[];
   signal?: AbortSignal;
 };
 
@@ -84,7 +86,7 @@ export async function* withRetry(
 
 let anthropic: Anthropic | null = null;
 
-async function* streamAnthropic({ model, system, prompt, images = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
+async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
   anthropic ??= new Anthropic({ apiKey: env.anthropicApiKey });
 
   // Opus/Sonnet 5.5 : réflexion adaptative (par défaut), niveau via `effort`,
@@ -99,6 +101,11 @@ async function* streamAnthropic({ model, system, prompt, images = [], signal }: 
         {
           role: "user",
           content: [
+            ...pdfs.map((f) => ({
+              type: "document" as const,
+              source: { type: "base64" as const, media_type: "application/pdf" as const, data: f.data },
+              title: f.nom,
+            })),
             ...images.map((img) => ({
               type: "image" as const,
               source: { type: "base64" as const, media_type: img.mediaType, data: img.data },
@@ -138,7 +145,7 @@ async function* streamAnthropic({ model, system, prompt, images = [], signal }: 
 
 let openai: OpenAI | null = null;
 
-async function* streamOpenAI({ model, system, prompt, images = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
+async function* streamOpenAI({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
   openai ??= new OpenAI({ apiKey: env.openaiApiKey });
 
   const stream = await openai.responses.create(
@@ -146,12 +153,17 @@ async function* streamOpenAI({ model, system, prompt, images = [], signal }: Str
       model: model.apiModel,
       instructions: system,
       input:
-        images.length === 0
+        images.length === 0 && pdfs.length === 0
           ? prompt
           : [
               {
                 role: "user",
                 content: [
+                  ...pdfs.map((f) => ({
+                    type: "input_file" as const,
+                    filename: f.nom,
+                    file_data: `data:application/pdf;base64,${f.data}`,
+                  })),
                   ...images.map((img) => ({
                     type: "input_image" as const,
                     image_url: `data:${img.mediaType};base64,${img.data}`,
@@ -198,18 +210,19 @@ async function* streamOpenAI({ model, system, prompt, images = [], signal }: Str
 
 let gemini: GoogleGenAI | null = null;
 
-async function* streamGemini({ model, system, prompt, images = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
+async function* streamGemini({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
   gemini ??= new GoogleGenAI({ apiKey: env.geminiApiKey });
 
   const stream = await gemini.models.generateContentStream({
     model: model.apiModel,
     contents:
-      images.length === 0
+      images.length === 0 && pdfs.length === 0
         ? prompt
         : [
             {
               role: "user",
               parts: [
+                ...pdfs.map((f) => ({ inlineData: { mimeType: "application/pdf", data: f.data } })),
                 ...images.map((img) => ({ inlineData: { mimeType: img.mediaType, data: img.data } })),
                 { text: prompt },
               ],

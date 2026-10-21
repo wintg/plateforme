@@ -20,7 +20,7 @@ export function jsonError(status: number, message: string) {
  * Protection CSRF : les requêtes qui modifient des données doivent être en JSON
  * et venir de notre propre origine.
  */
-function assertSameOrigin(req: Request) {
+export function assertSameOrigin(req: Request) {
   const origin = req.headers.get("origin");
   if (!origin) return; // requêtes non-navigateur (curl, tests)
   const allowed = new Set([env.appUrl, new URL(req.url).origin]);

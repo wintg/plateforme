@@ -22,6 +22,18 @@ const schema = z.object({
     .min(1)
     .max(24),
   intention: z.enum(["chat", "plan", "questions"]).default("chat"),
+  // Jusqu'à 3 images ou PDF joints au dernier message (le « + » de l'accueil).
+  pieces: z
+    .array(
+      z.object({
+        type: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+        nom: z.string().max(200).default("fichier"),
+        // ~1,5 Mo par image (compressée dans le navigateur), ~4,5 Mo par PDF
+        data: z.string().max(6_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/, "Fichier invalide"),
+      }),
+    )
+    .max(3, "3 fichiers maximum")
+    .default([]),
   type: z.enum(["site", "video", "logo", "app", "diapo", "design"]).default("site"),
 });
 
@@ -60,8 +72,10 @@ export const POST = handle(async (req: Request) => {
   const offre = await offreInvite();
   const choisi = offre ? await resoudre(offre.id) : null;
   if (!choisi) throw new HttpError(503, "letou n'est pas encore branché à un modèle. Réessaie un peu plus tard.");
-  // Réponse courte et rapide : pas de longue réflexion pour discuter.
-  const model = { ...choisi.model, maxOutput: 1500, effort: undefined };
+  // Réponse courte et rapide : le modèle le plus léger, effort faible quand il en a un.
+  const model = { ...choisi.model, maxOutput: 1500, effort: choisi.model.effort ? ("low" as const) : undefined };
+  const images = data.pieces.filter((f) => f.type !== "application/pdf").map((f) => ({ mediaType: f.type as "image/jpeg" | "image/png" | "image/webp", data: f.data }));
+  const pdfs = data.pieces.filter((f) => f.type === "application/pdf").map((f) => ({ nom: f.nom, data: f.data }));
 
   const system = `${BASE}\n\n${intention === "chat" ? (user ? CONSIGNES.libre : CONSIGNES.chat) : CONSIGNES[intention](TYPES[data.type])}`;
   const prompt = `${data.messages.map((m) => `${m.role === "user" ? "Personne" : "letou"} : ${m.content}`).join("\n\n")}\n\nRéponds au dernier message de la personne, en tant que letou.`;
@@ -76,7 +90,7 @@ export const POST = handle(async (req: Request) => {
           }
           yield { type: "done", inputTokens: 0, outputTokens: 0 };
         })()
-      : withRetry(() => streamCompletion({ model, system, prompt, signal: req.signal }), [1_500, 4_000]);
+      : withRetry(() => streamCompletion({ model, system, prompt, images, pdfs, signal: req.signal }), [1_500, 4_000]);
 
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
