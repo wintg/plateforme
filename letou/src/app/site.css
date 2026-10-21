@@ -1230,27 +1230,15 @@ html[data-theme="clair"] .cv-pointe { background: #f2e8d9; }
 .cm-curseur-a { left: 13%; bottom: 33%; rotate: 90deg; }
 .cm-curseur-b { right: 19%; bottom: 27%; animation-delay: -2s; }
 .cm-curseur-b path { fill: var(--accent); }
-/* Tablette et téléphone : les mêmes cartes, plus petites, posées autour du texte (au-dessus et au-dessous), sans
-   la carte du milieu qui cacherait les mots. */
-@media (max-width: 1023px) {
-  section.cm-ensemble { padding: 10.4rem 0 7.5rem; }
-  .cm-posee { width: 10.6rem; padding: 0.65rem 0.75rem; gap: 0.35rem; border-radius: 0.9rem; }
-  .cm-posee .cm-avatar { width: 1.75rem; height: 1.75rem; font-size: 0.62rem; }
-  .cm-posee-tete b { font-size: 0.82rem; }
-  .cm-posee-tete span:not(.cm-avatar) { font-size: 0.7rem; }
-  .cm-etape { font-size: 0.68rem; }
-  .cm-posee-a { left: 0; top: 0.6rem; }
-  .cm-posee-b { right: 0; left: auto; top: 3.6rem; }
-  .cm-posee-centre { display: none; }
-  .cm-pilule { font-size: 0.66rem; padding: 0.3rem 0.8rem 0.3rem 0.3rem; }
-  .cm-pilule b { font-size: 0.76rem; }
-  .cm-pilule .cm-avatar { width: 1.8rem; height: 1.8rem; font-size: 0.6rem; }
-  .cm-pilule-a { left: 2%; bottom: 0.8rem; }
-  .cm-pilule-b { right: 2%; bottom: 3.4rem; }
-  .cm-curseur { width: 1.3rem; height: 1.3rem; }
-  .cm-curseur-a { left: 27%; bottom: 3.4rem; }
-  .cm-curseur-b { right: calc(2% + 8.6rem); bottom: 5.4rem; }
+/* Tablette et téléphone : le texte seul, sans cartes ni curseurs. */
+@media (max-width: 1023px) { .cm-posees { display: none; } }
+@media (max-width: 767px) {
+  .cm-grand { font-size: 7.4vw; }
+  .cm-ensemble .lt-bouton { white-space: normal; text-align: center; line-height: 1.3; padding: 0.7rem 1.4rem; font-size: 0.9rem; }
+  .cm-lien { display: block; max-width: 15rem; text-align: center; line-height: 1.4; }
+  .cm-lien svg { display: inline; vertical-align: middle; }
 }
+.cm-boutons [data-inactif="oui"] { opacity: 0.45; cursor: default; pointer-events: none; }
 
 /* 3. Nos réseaux, dans une carte au motif comme le haut, en rond autour du texte (cliquables quand le lien est réglé
    dans l'admin). Le même écart entre les trois parties et avant le pied de page. */

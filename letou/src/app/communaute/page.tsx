@@ -12,22 +12,23 @@ export const metadata: Metadata = {
     "La maison des créateurs letou : ateliers, hackathons et entraide, en ligne ou près de chez toi.",
 };
 
-// Le milieu : de petites cartes posées sur le grand texte (des exemples, pas de vraies personnes).
+// Le milieu (ordinateur seulement) : de petites cartes d'ambassadeurs posées sur le grand texte (des exemples, pas de
+// vraies personnes).
 const CARTES = [
   {
     place: "a",
     initiales: "AK",
     nom: "Ama",
-    quoi: "Atelier site vitrine",
-    etape: "Semaine 2, jour 3",
+    quoi: "Ambassadrice à Lomé",
+    etape: "Prépare son prochain atelier",
     avance: 62,
   },
   {
     place: "b",
     initiales: "SM",
     nom: "Sena",
-    quoi: "Hackathon letou",
-    etape: "Équipe 3, étape 4",
+    quoi: "Ambassadeur à Kara",
+    etape: "Anime le club du campus",
     avance: 78,
   },
 ];
@@ -61,7 +62,8 @@ const place = (a: number, r: number, t: number) =>
  * favorite tools », au kit letou et sans couleurs qui ressortent :
  * 1. la grande carte au motif (comme l'accueil) : le titre dans un cercle complet, d'autres cercles coupés par le cadre
  *    et des fils de bulles de chaque côté (Orbites.tsx) ;
- * 2. un grand texte sur plusieurs lignes, sur une grille légère, avec de petites cartes posées dessus ;
+ * 2. devenir ambassadeur ou ambassadrice : un grand texte sur une grille légère, de petites cartes posées dessus sur
+ *    ordinateur, le texte seul sur téléphone ;
  * 3. dans une carte au motif aussi : nos réseaux en rond autour du texte, cliquables quand le lien est réglé dans /wintg/pied.
  */
 export default function Communaute() {
@@ -122,7 +124,7 @@ export default function Communaute() {
                         target="_blank"
                         rel="noopener"
                       >
-                        Devenir ambassadeur{" "}
+                        Devenir ambassadeur ou ambassadrice{" "}
                         <Icone nom="chevron" className="cm-fleche" />
                       </a>
                     )}
@@ -131,7 +133,7 @@ export default function Communaute() {
               </section>
             </div>
 
-            {/* ---------- 2. Créer, c'est mieux ensemble ---------- */}
+            {/* ---------- 2. Devenir ambassadeur ou ambassadrice ---------- */}
             <section className="cm-ensemble">
               <div className="cm-grille" aria-hidden="true">
                 <i style={{ left: "22%", top: "18%" }} />
@@ -141,34 +143,37 @@ export default function Communaute() {
               </div>
               <div className="cm-ensemble-texte">
                 <h2 className="cm-grand">
-                  <span>Créer, c&apos;est mieux.</span>
-                  <span>Ensemble, on avance</span>
-                  <span className="cm-gris">de la première idée</span>
-                  <span>au site qui encaisse.</span>
+                  <span>Porte letou</span>
+                  <span>près de chez toi.</span>
+                  <span className="cm-gris">Deviens ambassadeur</span>
+                  <span>ou ambassadrice.</span>
                 </h2>
                 <p className="cm-sous-2">
-                  Ateliers, hackathons et entraide : la communauté
-                  t&apos;accompagne du premier clic aux premiers paiements.
+                  Anime des ateliers dans ton école, ton quartier ou ta ville,
+                  aide d&apos;autres créateurs à lancer leur site et grandis
+                  avec l&apos;équipe Wintg.
                 </p>
                 <div className="cm-boutons">
-                  {groupe && (
+                  {ambassadeur ? (
                     <a
-                      className="lt-bouton lt-bouton-secondaire"
-                      href={groupe}
+                      className="lt-bouton lt-bouton-principal"
+                      href={ambassadeur}
                       target="_blank"
                       rel="noopener"
                     >
-                      Rejoindre le groupe
+                      Devenir ambassadeur ou ambassadrice{" "}
+                      <Icone nom="fleche" />
                     </a>
+                  ) : (
+                    <span
+                      className="lt-bouton lt-bouton-principal"
+                      data-inactif="oui"
+                      title="Bientôt"
+                    >
+                      Devenir ambassadeur ou ambassadrice{" "}
+                      <Icone nom="fleche" />
+                    </span>
                   )}
-                  <a
-                    className="lt-bouton lt-bouton-principal"
-                    href={SITE_EVENEMENTS}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    Les prochains rendez-vous <Icone nom="fleche" />
-                  </a>
                 </div>
               </div>
               <div className="cm-posees" aria-hidden="true">
@@ -189,7 +194,7 @@ export default function Communaute() {
                 ))}
                 <div className="cm-posee cm-posee-centre">
                   <span className="cm-posee-sur">
-                    Atelier avec l&apos;équipe Wintg
+                    Atelier animé par une ambassadrice
                   </span>
                   <span className="cm-puces">
                     <i>Site</i>
@@ -202,7 +207,7 @@ export default function Communaute() {
                 <span className="cm-pilule cm-pilule-a">
                   <span className="cm-avatar">KM</span>
                   <span>
-                    <b>Koffi</b>Mentor
+                    <b>Koffi</b>Ambassadeur
                   </span>
                 </span>
                 <span className="cm-pilule cm-pilule-b">
