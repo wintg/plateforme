@@ -1,5 +1,6 @@
 import OpenAI, { toFile } from "openai";
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { cle } from "@/lib/cles";
 import { assertSameOrigin, clientIp, handle, HttpError } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
@@ -19,6 +20,8 @@ const CONTEXTE =
 
 export const POST = handle(async (req: Request) => {
   assertSameOrigin(req);
+  // La dictée utilise un modèle : réservée aux comptes, comme la discussion.
+  if (!(await getCurrentUser())) throw new HttpError(401, "Connecte-toi pour dicter à letou.");
   const apiKey = await cle("openai");
   if (!apiKey) throw new HttpError(503, "Dictée indisponible");
   if (!rateLimit(`dictee:${clientIp(req)}`, 30, 10 * 60_000)) throw new HttpError(429, "Beaucoup de dictées d'un coup : patiente quelques minutes.");

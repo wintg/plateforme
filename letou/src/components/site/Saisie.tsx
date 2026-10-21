@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Niveau, NOM_NIVEAU } from "@/lib/ai/models";
-import { EFFORTS_DISCUSSION, type PieceJointe, TOUS_LES_EFFORTS } from "@/lib/discussion";
+import { EFFORTS_DISCUSSION, garderPourApresConnexion, type PieceJointe, TOUS_LES_EFFORTS } from "@/lib/discussion";
 import { prepareImage } from "@/lib/image-client";
 import { Choix } from "./Choix";
+import { ouvrirConnexion } from "./Connexion";
 import { Icone, IconeAvion } from "./Icone";
 
 /**
- * La zone de saisie de la discussion libre (accueil et page /discussion, 21 oct. 2026) :
+ * La zone de saisie de la discussion libre (accueil et page /discussion, 21 oct. 2026). Il faut un compte pour
+ * discuter : sans compte, Envoyer et le micro ouvrent la connexion (le message est gardé pour après).
  * « + » pour 3 images ou PDF, « Discussion libre » avec le logo de letou, l'effort (tous visibles ; Faible sans compte,
  * Faible ou Moyen connecté), le micro (transcription par OpenAI, sinon la dictée du navigateur), Envoyer (rond, l'avion
  * de Telegram) qui devient Arrêter pendant que letou répond. Les messages s'affichent sous la zone, jamais en haut.
@@ -160,6 +162,11 @@ export function Saisie({
     if (micro !== "repos") arreterMicro();
     const t = texte.trim();
     if (!t && pieces.length === 0) return;
+    // Sans compte, pas de modèle : on garde le message et la connexion s'ouvre (il partira juste après).
+    if (!connecte) {
+      garderPourApresConnexion(t, effort);
+      return ouvrirConnexion();
+    }
     if (onEnvoyer(t, pieces, effort) === false) return;
     setTexte("");
     setPieces([]);
@@ -208,6 +215,10 @@ export function Saisie({
 
   /** On enregistre la voix, puis letou la transcrit (OpenAI), bien mieux que la dictée du navigateur. */
   async function basculerMicro() {
+    if (!connecte) {
+      garderPourApresConnexion(texte.trim(), effort);
+      return ouvrirConnexion();
+    }
     if (micro === "ecoute") return arreterMicro();
     if (micro === "transcrit") return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return dicteeNavigateur();

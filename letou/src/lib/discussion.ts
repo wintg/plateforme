@@ -25,3 +25,34 @@ export const prendreDepart = () => {
   depart = null;
   return d;
 };
+
+/**
+ * Sans compte, on ne discute pas (21 oct. 2026) : le message tapé est gardé dans l'onglet, la connexion s'ouvre,
+ * et après la connexion on arrive sur /discussion où il part tout seul (cookie letou_apres, 15 min).
+ */
+const ATTENTE = "letou_message_attente";
+export function garderPourApresConnexion(texte: string, effort: Niveau) {
+  try {
+    if (texte) sessionStorage.setItem(ATTENTE, JSON.stringify({ texte, effort }));
+  } catch {
+    // stockage indisponible : le message sera simplement à retaper
+  }
+  document.cookie = "letou_apres=discussion; path=/; max-age=900; samesite=lax";
+}
+export const messageEnAttente = () => {
+  try {
+    return sessionStorage.getItem(ATTENTE) !== null;
+  } catch {
+    return false;
+  }
+};
+export function reprendreApresConnexion(): { texte: string; effort: Niveau } | null {
+  document.cookie = "letou_apres=; path=/; max-age=0";
+  try {
+    const v = sessionStorage.getItem(ATTENTE);
+    sessionStorage.removeItem(ATTENTE);
+    return v ? (JSON.parse(v) as { texte: string; effort: Niveau }) : null;
+  } catch {
+    return null;
+  }
+}

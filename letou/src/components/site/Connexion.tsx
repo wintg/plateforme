@@ -254,7 +254,9 @@ export function Connexion({ depart, erreur }: { depart: "email" | null; erreur: 
       setEtape("fini");
       setHumeur("succes");
       await repondre(<>C&apos;est bon, tu es connecté. J&apos;ouvre ton espace.</>, 500);
-      setTimeout(() => window.location.assign(redirect ?? "/tableau-de-bord"), 900);
+      // Venu d'un message tapé sans compte : on va le discuter tout de suite.
+      const apres = document.cookie.includes("letou_apres=discussion") ? "/discussion" : "/tableau-de-bord";
+      setTimeout(() => window.location.assign(redirect ?? apres), 900);
     } catch (err) {
       setEcrit(false);
       setMessages((m) => m.slice(0, -1));

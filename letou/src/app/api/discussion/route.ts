@@ -3,16 +3,16 @@ import { NIVEAUX, offreInvite, resoudre } from "@/lib/ai/offres";
 import { describeProviderError, streamAvecRepli } from "@/lib/ai/providers";
 import { getCurrentUser } from "@/lib/auth";
 import { EFFORTS_DISCUSSION } from "@/lib/discussion";
-import { clientIp, handle, HttpError, readJson } from "@/lib/http";
+import { handle, HttpError, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 
 /**
- * La discussion libre (page /discussion) : l'offre « Discussion de l'accueil » (la plus légère), ses modèles essayés
- * dans l'ordre. Sans compte : effort Faible ; connecté : Faible ou Moyen (jamais plus, c'est gratuit).
+ * La discussion libre (page /discussion), réservée aux comptes : l'offre « Discussion de l'accueil » (la plus légère),
+ * ses modèles essayés dans l'ordre, effort Faible ou Moyen (jamais plus, c'est gratuit).
  * Rien n'est gardé en base ; l'historique vit dans le navigateur. Gratuit, donc limité.
  *
  * La réponse arrive au fil de l'eau, une ligne JSON par morceau :
- * { t: "r", x? } la réflexion (son texte seulement pour un compte connecté), { t: "x", x } le texte,
+ * { t: "r", x } la réflexion, { t: "x", x } le texte,
  * { t: "err", x } un message simple (jamais de détail technique), { t: "fin" }.
  */
 export const maxDuration = 120;
@@ -37,36 +37,31 @@ const schema = z.object({
   effort: z.enum(NIVEAUX).default("low"),
 });
 
-const SYSTEM = (connecte: boolean) => `Tu es letou, l'assistant IA de Wintg (Lomé, Togo). Tu aides les entrepreneurs d'Afrique de l'Ouest francophone (Togo, Bénin, Burkina Faso, Sénégal, Côte d'Ivoire) à se montrer en ligne : sites web aujourd'hui, et bientôt logos, visuels, vidéos et applications.
+const SYSTEM = `Tu es letou, l'assistant IA de Wintg (Lomé, Togo). Tu aides les entrepreneurs d'Afrique de l'Ouest francophone (Togo, Bénin, Burkina Faso, Sénégal, Côte d'Ivoire) à se montrer en ligne : sites web aujourd'hui, et bientôt logos, visuels, vidéos et applications.
 Tu tutoies, tu dis « je », tu es chaleureux sans flatterie ni point d'exclamation à répétition. La réponse d'abord, l'explication ensuite.
 Réponses claires et plutôt courtes. En français, sauf si on t'écrit dans une autre langue.
 Mise en forme légère : **gras** pour l'essentiel, listes avec « - », titres courts avec « ### » si la réponse est longue. Jamais de tableau ni de tiret long.
 Montants en F CFA. Quand tu n'es pas sûr, dis-le.
-${
-  connecte
-    ? "La personne est connectée. Tu peux discuter, donner des idées, rédiger des textes, conseiller sur son activité. Pour créer un site, elle le demande depuis l'accueil de letou."
-    : "La personne n'est pas connectée. Tu peux discuter, donner des idées, rédiger des textes, conseiller sur son activité. Pour créer un site ou garder ses discussions, il faut se connecter avec son compte Tchin (gratuit, quelques secondes) : dis-le simplement quand c'est utile, sans insister."
-}`;
+Tu peux discuter, donner des idées, rédiger des textes, conseiller sur son activité. Pour créer un site, la personne le demande depuis l'accueil de letou.`;
 
 // Place pour la réflexion et la réponse (la réflexion compte dans la limite du fournisseur).
 const SORTIE_MAX = { low: 6_000, medium: 12_000 } as const;
 
 export const POST = handle(async (req: Request) => {
+  // Il faut un compte pour discuter avec letou (21 oct. 2026) : sans compte, aucun modèle n'est appelé.
   const user = await getCurrentUser();
+  if (!user) throw new HttpError(401, "Connecte-toi pour discuter avec letou.");
   const data = await readJson(req, schema);
-  const ip = clientIp(req);
 
-  // Gratuit : on limite (par adresse IP sans compte, par compte sinon).
-  const qui = user ? `u:${user.id}` : `ip:${ip}`;
-  if (!rateLimit(`discussion:${qui}`, user ? 60 : 20, 30 * 60 * 1000) || !rateLimit(`discussion-jour:${qui}`, user ? 300 : 80, 24 * 60 * 60 * 1000)) {
-    throw new HttpError(429, user ? "Beaucoup de messages d'un coup : patiente quelques minutes." : "Tu as beaucoup discuté : connecte-toi pour continuer, ou reviens dans un moment.");
+  // Gratuit : on limite par compte.
+  if (!rateLimit(`discussion:u:${user.id}`, 60, 30 * 60 * 1000) || !rateLimit(`discussion-jour:u:${user.id}`, 300, 24 * 60 * 60 * 1000)) {
+    throw new HttpError(429, "Beaucoup de messages d'un coup : patiente quelques minutes.");
   }
   const dernier = data.messages.at(-1)!;
   if (dernier.role !== "user") throw new HttpError(400, "Le dernier message doit venir de toi");
-  if (!user && dernier.content.length > 2000) throw new HttpError(400, "Message trop long (2 000 caractères au plus sans compte)");
 
-  // L'effort : Faible sans compte, Faible ou Moyen connecté (Élevé et plus sont réservés aux créations).
-  const permis = EFFORTS_DISCUSSION[user ? "connecte" : "invite"];
+  // L'effort : Faible ou Moyen (Élevé et plus sont réservés aux créations).
+  const permis = EFFORTS_DISCUSSION.connecte;
   const effort = (permis as readonly string[]).includes(data.effort) ? (data.effort as (typeof permis)[number]) : "low";
 
   const offre = await offreInvite();
@@ -82,13 +77,13 @@ export const POST = handle(async (req: Request) => {
   const prompt = `${fil.map((m) => `${m.role === "user" ? "Personne" : "letou"} : ${m.content}`).join("\n\n")}\n\nRéponds au dernier message de la personne, en tant que letou.`;
 
   const source = streamAvecRepli(modeles, {
-    system: SYSTEM(Boolean(user)),
+    system: SYSTEM,
     prompt,
     images,
     pdfs,
     signal: req.signal,
     reflexion: true,
-    journal: { origine: "discussion", offre: choisi.offre.nom, userId: user?.id, ip },
+    journal: { origine: "discussion", offre: choisi.offre.nom, userId: user.id },
   });
 
   const enc = new TextEncoder();
@@ -96,7 +91,6 @@ export const POST = handle(async (req: Request) => {
   const stream = new ReadableStream<Uint8Array>({
     async start(c) {
       let ecrit = false;
-      let pense = false;
       // Une première ligne tout de suite : le navigateur sait que letou a reçu le message.
       c.enqueue(ligne({ t: "ok" }));
       try {
@@ -105,10 +99,7 @@ export const POST = handle(async (req: Request) => {
             ecrit = true;
             c.enqueue(ligne({ t: "x", x: ev.text }));
           } else if (ev.type === "reflexion" && !ecrit) {
-            // Sans compte, on montre que letou réfléchit, sans le détail.
-            if (user) c.enqueue(ligne({ t: "r", x: ev.text }));
-            else if (!pense) c.enqueue(ligne({ t: "r" }));
-            pense = true;
+            c.enqueue(ligne({ t: "r", x: ev.text }));
           }
         }
         c.enqueue(ligne({ t: "fin" }));
