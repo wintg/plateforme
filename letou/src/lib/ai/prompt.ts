@@ -17,6 +17,7 @@ Contraintes techniques :
   - Three.js en module ES via importmap : "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" (les add-ons via "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/")
   Dans ce cas : géométries et matériaux procéduraux (aucun modèle 3D ni texture externe), repli élégant si WebGL est indisponible, respect de prefers-reduced-motion, et version allégée sur mobile.
 - Mobile-first et parfaitement responsive : la majorité des visiteurs sont sur smartphone avec une connexion 3G/4G, donc reste léger.
+- Tailles proportionnelles à l'écran : html { font-size: 4.4vw } sur téléphone, 1.92vw de 768px à 1023px, 1.111vw à partir de 1024px, puis toutes les tailles en rem, %, vw ou vh (textes, marges, images, animations JS comprises). Jamais de tailles fixes en px : chaque visiteur voit la même page à l'échelle de son écran.
 - Accessible : contrastes suffisants, balises sémantiques (header, nav, main, section, footer), liens et boutons explicites.
 
 Contenu :

@@ -49,7 +49,7 @@ export const CodeView = forwardRef<HTMLDivElement, Props>(function CodeView({ co
       )}
       <div ref={ref} className="h-full overflow-auto">
         {code ? (
-          <div className="flex min-w-max font-mono text-[12.5px] leading-[1.6]">
+          <div className="flex min-w-max font-mono text-[0.78rem] leading-[1.6]">
             <div aria-hidden className="sticky left-0 select-none bg-[#161616] py-4 pl-4 pr-3 text-right text-white/25">
               {Array.from({ length: lines }, (_, i) => (
                 <div key={i}>{i + 1}</div>
@@ -61,7 +61,7 @@ export const CodeView = forwardRef<HTMLDivElement, Props>(function CodeView({ co
             </pre>
           </div>
         ) : (
-          <p className="p-4 font-mono text-[12.5px] text-white/40">{placeholder}</p>
+          <p className="p-4 font-mono text-[0.78rem] text-white/40">{placeholder}</p>
         )}
       </div>
     </div>

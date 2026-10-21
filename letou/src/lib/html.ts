@@ -55,8 +55,9 @@ export function extractSummary(html: string): string | null {
 }
 
 const BADGE = `
-<a href="__APP_URL__" target="_blank" rel="noopener" style="position:fixed;right:12px;bottom:12px;z-index:2147483647;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#111827;color:#fff;font:600 12px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)">
-  <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f97316"></span>Créé avec letou
+<style>.letou-badge{font-size:3vw}@media(min-width:768px){.letou-badge{font-size:1.5vw}}@media(min-width:1024px){.letou-badge{font-size:.85vw}}</style>
+<a class="letou-badge" href="__APP_URL__" target="_blank" rel="noopener" style="position:fixed;right:1em;bottom:1em;z-index:2147483647;display:flex;align-items:center;gap:.5em;padding:.5em .85em;border-radius:999em;background:#111827;color:#fff;font-weight:600;line-height:1;font-family:system-ui,sans-serif;text-decoration:none;box-shadow:0 .35em 1.15em rgba(0,0,0,.25)">
+  <span style="display:inline-block;width:.65em;height:.65em;border-radius:50%;background:#f97316"></span>Créé avec letou
 </a>`;
 
 /** Ajoute le badge "Créé avec letou" aux sites publiés (boucle de croissance). */
