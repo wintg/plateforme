@@ -74,6 +74,17 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   3. dans une carte au motif aussi : nos réseaux en rond autour de « Retrouve-nous sur tes réseaux préférés… », cliquables quand le lien est réglé dans
   `/wintg/pied` (grisés sinon). Le même écart entre les trois parties et avant le pied. Les événements et les candidatures
   se gèrent ailleurs. Pas de Discord, pas de chiffres.
+- **Tarifs** (`/tarifs`, 22 oct. 2026, `components/tarifs/Tarifs.tsx`, styles `tf-*`) : cartes comme la maquette « Sprint /
+  Start-Up / The Identity / Bombastic » (cartes Crème sur la Nuit, blanches bordées en clair, le plan « mis en avant » en
+  orange), le bouton sous la carte puis « Pas inclus » (caché sur téléphone), l'offre Équipe à part (prix par personne,
+  compteur de personnes), puis packs de crédits et recharge de l'API. Rythmes : mensuel, trimestriel -5 %, semestriel
+  -10 %, annuel -20 % sur tout le prix ; premier abonnement : -10 % en plus sur le premier mois (calcul dans
+  `lib/tarifs.ts`, `calculer`). Tout se règle dans **`/wintg/tarifs`** : remises et recharge API minimum (table `Reglage`,
+  clés `tarif_*` et `api_minimum`), plans (table `PlanAbonnement` : Éveil 2 000, Bâtisseur 5 000, Maître 10 000,
+  Envol 35 000, Équipe 9 000 par personne), avantages écrits à la main et cochés plan par plan (`AvantagePlan.plans`),
+  packs de crédits (`PackCredits`, contenu ligne par ligne : crédits IA, ElevenLabs…). Le paiement n'est pas encore
+  branché : sans compte, « Choisir » ouvre la connexion ; connecté, il dit sur place que le paiement Tchin arrive. Pas
+  encore d'abonnements en base : tout le monde voit l'offre du premier abonnement.
 - **Offres letou** (nos noms, table `Offre`) : Proverbe (léger), Conte (milieu), Épopée (puissant), Légende (Fable 5.1).
   Chaque offre a une liste de modèles réels **écrits à la main** dans `/wintg/modeles` (`Offre.modeles` JSON
   `[{id, entree, sortie}]`, prix USD / million de tokens), essayés dans l'ordre : si l'un ne répond pas avant d'écrire
@@ -88,7 +99,7 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   « letou est très demandé en ce moment… » ; le détail reste dans les journaux du serveur.
 - **Admin = `/wintg`**, séparée des comptes utilisateurs (un compte Tchin ne donne jamais accès) : e-mail + mot de passe
   (tables `AdminCompte` / `AdminSession`, empreinte scrypt, cookie `letou_admin` 12 h, 5 essais / 15 min), `lib/admin.ts`.
-  Pages `/wintg/modeles`, `/wintg/ressources` (clés d'API), `/wintg/depenses`, `/wintg/pied`, `/wintg/compte` (changer le mot de passe).
+  Pages `/wintg/modeles`, `/wintg/ressources` (clés d'API), `/wintg/depenses`, `/wintg/tarifs`, `/wintg/pied`, `/wintg/compte` (changer le mot de passe).
 - **Dépenses IA** (`/wintg/depenses`) : chaque essai de modèle est noté dans la table `AppelIA` (`lib/ai/journal.ts`,
   appelé par `streamAvecRepli`) : origine (discussion / génération), modèle, réussi / raté (+ raison) / coupé, tokens,
   coût en $, visiteur (empreinte de l'IP, jamais l'IP). La page montre le coût, les modèles qui répondent, les derniers
