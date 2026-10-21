@@ -80,7 +80,9 @@ function useDefilement() {
     if (!zone || !rail) return;
     const tel = window.matchMedia("(max-width: 639px)");
     const calme = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const collant = zone.firstElementChild as HTMLElement;
     let course = 0;
+    let arret = 0;
     let image = 0;
 
     const placer = () => {
@@ -91,7 +93,7 @@ function useDefilement() {
       if (!course) return;
       // Chaque carte se pose au centre et y reste un moment, puis glisse vers la suivante (jamais coupée à l'arrêt).
       const n = rail.children.length;
-      const x = Math.min(1, Math.max(0, -zone.getBoundingClientRect().top / course)) * (n - 1);
+      const x = Math.min(1, Math.max(0, (arret - zone.getBoundingClientRect().top) / course)) * (n - 1);
       const i = Math.min(Math.floor(x), n - 2);
       const e = Math.min(1, Math.max(0, (x - i - 0.25) / 0.5));
       const p = n > 1 ? (i + e * e * (3 - 2 * e)) / (n - 1) : 0;
@@ -103,21 +105,33 @@ function useDefilement() {
     const mesurer = () => {
       rail.style.transform = "";
       zone.style.height = "";
+      collant.style.top = "";
       course = 0;
       if (tel.matches && !calme.matches) {
+        // La zone a la hauteur des cartes (pas un écran entier) : le même écart avant et après que partout. Pendant le
+        // défilement, elle reste au milieu de l'écran, au-dessus de la barre flottante.
+        const vw = window.innerWidth / 100;
+        const h = collant.offsetHeight / vw;
         course = Math.max(0, rail.scrollWidth - window.innerWidth);
-        zone.style.height = `calc(100dvh + ${(course * 100) / window.innerWidth}vw)`;
+        collant.style.top = `max(1rem, calc((100dvh - 4.5rem - ${h}vw) / 2))`;
+        zone.style.height = `${h + course / vw}vw`;
+        arret = parseFloat(getComputedStyle(collant).top) || 0;
       }
       demander();
     };
 
     mesurer();
+    // Les polices et le contenu peuvent changer la hauteur des cartes : on remesure à chaque changement.
+    const suivi = new ResizeObserver(mesurer);
+    suivi.observe(rail);
+    void document.fonts?.ready.then(mesurer);
     window.addEventListener("scroll", demander, { passive: true });
     window.addEventListener("resize", mesurer);
     tel.addEventListener("change", mesurer);
     calme.addEventListener("change", mesurer);
     return () => {
       cancelAnimationFrame(image);
+      suivi.disconnect();
       window.removeEventListener("scroll", demander);
       window.removeEventListener("resize", mesurer);
       tel.removeEventListener("change", mesurer);
