@@ -7,28 +7,48 @@ import { Icone } from "@/components/site/Icone";
 import { toast } from "@/components/site/Toasts";
 
 type Niveau = "low" | "medium" | "high";
+type Modele = { id: string; entree: number; sortie: number };
 type Offre = {
   id: string;
   nom: string;
-  description: string;
-  modeleId: string;
+  modeles: Modele[];
   niveaux: Niveau[];
   niveauDefaut: Niveau | null;
   invite: boolean;
   actif: boolean;
   ordre: number;
 };
-type Modele = { id: string; label: string; provider: string; disponible: boolean; niveaux: boolean };
 
-const NOMS: Record<Niveau, string> = { low: "Rapide", medium: "Équilibré", high: "Approfondi" };
-const FOURNISSEUR: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", gemini: "Google" };
+const NOMS: Record<Niveau, string> = { low: "Faible", medium: "Moyen", high: "Élevé" };
+const NOM_FOURNISSEUR = { openai: "OpenAI", gemini: "Google", anthropic: "Anthropic" } as const;
+type Fournisseur = keyof typeof NOM_FOURNISSEUR;
 
-function vide(ordre: number): Offre {
-  return { id: "", nom: "", description: "", modeleId: "", niveaux: [], niveauDefaut: null, invite: false, actif: true, ordre };
+/** Le fournisseur d'après le nom du modèle (même règle que le serveur). */
+function fournisseurDe(id: string): Fournisseur | null {
+  const n = id.trim().toLowerCase();
+  if (/^(gpt|o\d|chatgpt)/.test(n)) return "openai";
+  if (n.startsWith("gemini")) return "gemini";
+  if (n.startsWith("claude")) return "anthropic";
+  return null;
 }
 
-/** Les offres letou : nos noms de modèles, et le vrai modèle derrière chacun. */
-export function OffresAdmin({ offres: depart, catalogue }: { offres: Offre[]; catalogue: Modele[] }) {
+function vide(ordre: number): Offre {
+  return { id: "", nom: "", modeles: [{ id: "", entree: 0, sortie: 0 }], niveaux: ["low", "medium", "high"], niveauDefaut: "medium", invite: false, actif: true, ordre };
+}
+
+/**
+ * Les offres letou : notre nom, et les modèles réels écrits à la main (un nouveau modèle sort ? on l'écrit), essayés
+ * dans l'ordre. Si le premier ne répond pas (pas de clé, crédit épuisé, panne), le suivant prend le relais.
+ */
+export function OffresAdmin({
+  offres: depart,
+  prixConnus,
+  fournisseursActifs,
+}: {
+  offres: Offre[];
+  prixConnus: Record<string, [number, number]>;
+  fournisseursActifs: string[];
+}) {
   const [offres, setOffres] = useState<Offre[]>(depart);
   const [aSupprimer, setASupprimer] = useState<Offre | null>(null);
 
@@ -37,14 +57,26 @@ export function OffresAdmin({ offres: depart, catalogue }: { offres: Offre[]; ca
   }
 
   async function enregistrer(o: Offre, i: number) {
-    const corps = { nom: o.nom, description: o.description, modeleId: o.modeleId, niveaux: o.niveaux, niveauDefaut: o.niveauDefaut, invite: o.invite, actif: o.actif, ordre: o.ordre };
+    const corps = {
+      nom: o.nom,
+      modeles: o.modeles.filter((m) => m.id.trim()),
+      niveaux: o.niveaux,
+      niveauDefaut: o.niveauDefaut,
+      invite: o.invite,
+      actif: o.actif,
+      ordre: o.ordre,
+    };
     try {
       const { offre } = o.id
         ? await postJson<{ offre: Offre }>(`/api/admin/offres/${o.id}`, corps, "PATCH")
         : await postJson<{ offre: Offre }>("/api/admin/offres", corps);
-      // Une seule offre sert le chat sans compte : on reflète le changement sur les autres.
-      setOffres((l) => l.map((x, k) => (k === i ? (offre as Offre) : offre.invite ? { ...x, invite: false } : x)).sort((a, b) => a.ordre - b.ordre));
-      toast(`« ${offre.nom} » est enregistrée.`);
+      // Une seule offre sert la discussion de l'accueil : on reflète le changement sur les autres.
+      setOffres((l) =>
+        l
+          .map((x, k) => (k === i ? { ...x, id: offre.id, modeles: corps.modeles } : offre.invite ? { ...x, invite: false } : x))
+          .sort((a, b) => a.ordre - b.ordre),
+      );
+      toast(`« ${o.nom} » est enregistrée.`);
     } catch (err) {
       toast((err as Error).message, "erreur");
     }
@@ -67,9 +99,11 @@ export function OffresAdmin({ offres: depart, catalogue }: { offres: Offre[]; ca
         <div>
           <p className="lt-label">Admin</p>
           <h1 className="lt-titre lt-titre-2">Les modèles de letou</h1>
-          <p className="lt-texte" style={{ marginTop: "0.5rem", maxWidth: "40rem" }}>
-            Chaque offre porte notre nom (celui que voient les clients) et pointe vers un vrai modèle. Une offre n&apos;est
-            proposée que si la clé d&apos;API de son fournisseur est configurée sur le serveur.
+          <p className="lt-texte" style={{ marginTop: "0.5rem", maxWidth: "44rem" }}>
+            Chaque offre porte notre nom et une liste de modèles réels, que tu écris toi-même. letou essaie le premier ;
+            s&apos;il ne répond pas (pas de clé, plus de crédit chez le fournisseur, panne), il passe au suivant. Les prix
+            (en dollars par million de tokens) servent à décompter les crédits ; ceux des modèles connus se remplissent
+            seuls.
           </p>
         </div>
         <button type="button" className="lt-bouton lt-bouton-principal" onClick={ajouter}>
@@ -79,18 +113,19 @@ export function OffresAdmin({ offres: depart, catalogue }: { offres: Offre[]; ca
 
       <div className="adm-liste">
         {offres.map((o, i) => {
-          const m = catalogue.find((x) => x.id === o.modeleId);
           const maj = (p: Partial<Offre>) => setOffres((l) => l.map((x, k) => (k === i ? { ...x, ...p } : x)));
+          const majModele = (j: number, p: Partial<Modele>) => maj({ modeles: o.modeles.map((m, k) => (k === j ? { ...m, ...p } : m)) });
+          const deplacer = (j: number, sens: -1 | 1) => {
+            const l = [...o.modeles];
+            [l[j], l[j + sens]] = [l[j + sens], l[j]];
+            maj({ modeles: l });
+          };
           return (
             <div key={o.id || `nouvelle-${i}`} className="adm-carte" data-inactive={o.actif ? "non" : "oui"}>
               <div className="adm-ligne">
-                <label className="adm-champ" style={{ flex: "1 1 12rem" }}>
-                  <span>Nom public</span>
+                <label className="adm-champ" style={{ flex: "1 1 14rem" }}>
+                  <span>Nom de l&apos;offre</span>
                   <input value={o.nom} maxLength={40} placeholder="Ex. Conte" onChange={(e) => maj({ nom: e.target.value })} />
-                </label>
-                <label className="adm-champ" style={{ flex: "2 1 18rem" }}>
-                  <span>Description</span>
-                  <input value={o.description} maxLength={160} placeholder="Ce que l'offre fait de mieux" onChange={(e) => maj({ description: e.target.value })} />
                 </label>
                 <label className="adm-champ" style={{ flex: "0 0 6rem" }}>
                   <span>Ordre</span>
@@ -98,53 +133,83 @@ export function OffresAdmin({ offres: depart, catalogue }: { offres: Offre[]; ca
                 </label>
               </div>
 
-              <div className="adm-ligne">
-                <div className="adm-champ" style={{ flex: "1 1 18rem" }}>
-                  <span>Modèle réel</span>
-                  <Choix
-                    valeur={o.modeleId || null}
-                    titre="Modèle réel"
-                    vers="bas"
-                    className="adm-choix"
-                    options={catalogue.map((c) => ({
-                      valeur: c.id,
-                      titre: c.label,
-                      detail: `${FOURNISSEUR[c.provider] ?? c.provider}${c.niveaux ? " · niveaux possibles" : ""}`,
-                      badge: c.disponible ? undefined : "sans clé",
-                    }))}
-                    onChange={(v) => {
-                      const c = catalogue.find((x) => x.id === v);
-                      maj({ modeleId: v, ...(c?.niveaux ? {} : { niveaux: [], niveauDefaut: null }) });
-                    }}
-                  >
-                    <span>{m ? m.label : "Choisir un modèle"}</span>
-                    {m && !m.disponible && <span className="ch-badge">sans clé</span>}
-                    <Icone nom="chevron" />
-                  </Choix>
-                </div>
-                <div className="adm-champ" style={{ flex: "1 1 18rem" }}>
-                  <span>Niveaux proposés {m && !m.niveaux && "(ce modèle n'en a pas)"}</span>
-                  <div className="adm-puces">
-                    {(["low", "medium", "high"] as Niveau[]).map((n) => {
-                      const on = o.niveaux.includes(n);
-                      return (
-                        <button
-                          key={n}
-                          type="button"
-                          className="adm-puce"
-                          data-on={on ? "oui" : "non"}
-                          disabled={!m?.niveaux}
-                          onClick={() => {
-                            const niveaux = on ? o.niveaux.filter((x) => x !== n) : [...o.niveaux, n].sort((a, b) => ["low", "medium", "high"].indexOf(a) - ["low", "medium", "high"].indexOf(b));
-                            maj({ niveaux, niveauDefaut: niveaux.includes(o.niveauDefaut as Niveau) ? o.niveauDefaut : (niveaux[0] ?? null) });
+              <div className="adm-champ">
+                <span>Modèles réels, essayés dans l&apos;ordre</span>
+                <ol className="adm-modeles">
+                  {o.modeles.map((m, j) => {
+                    const f = fournisseurDe(m.id);
+                    const actif = f ? fournisseursActifs.includes(f) : false;
+                    return (
+                      <li key={j}>
+                        <span className="adm-modele-n">{j + 1}</span>
+                        <input
+                          className="adm-modele-id"
+                          value={m.id}
+                          placeholder="ex. gpt-6-luna"
+                          spellCheck={false}
+                          autoCapitalize="off"
+                          onChange={(e) => {
+                            const id = e.target.value.trim();
+                            const prix = prixConnus[id];
+                            majModele(j, { id: e.target.value, ...(prix && !m.entree && !m.sortie ? { entree: prix[0], sortie: prix[1] } : {}) });
                           }}
-                        >
-                          {NOMS[n]}
-                          {o.niveauDefaut === n && " · défaut"}
-                        </button>
-                      );
-                    })}
-                  </div>
+                        />
+                        <span className="adm-fournisseur" data-etat={!m.id.trim() ? "vide" : !f ? "inconnu" : actif ? "ok" : "sans-cle"}>
+                          {!m.id.trim() ? "" : !f ? "Inconnu" : `${NOM_FOURNISSEUR[f]}${actif ? "" : " · pas de clé"}`}
+                        </span>
+                        <label className="adm-prix" title="Prix en dollars par million de tokens en entrée">
+                          <span>Entrée $</span>
+                          <input type="number" min={0} step={0.01} value={m.entree} onChange={(e) => majModele(j, { entree: Number(e.target.value) || 0 })} />
+                        </label>
+                        <label className="adm-prix" title="Prix en dollars par million de tokens en sortie">
+                          <span>Sortie $</span>
+                          <input type="number" min={0} step={0.01} value={m.sortie} onChange={(e) => majModele(j, { sortie: Number(e.target.value) || 0 })} />
+                        </label>
+                        <span className="adm-modele-actions">
+                          <button type="button" aria-label="Monter" disabled={j === 0} onClick={() => deplacer(j, -1)}>
+                            ↑
+                          </button>
+                          <button type="button" aria-label="Descendre" disabled={j === o.modeles.length - 1} onClick={() => deplacer(j, 1)}>
+                            ↓
+                          </button>
+                          <button type="button" aria-label="Retirer" disabled={o.modeles.length === 1} onClick={() => maj({ modeles: o.modeles.filter((_, k) => k !== j) })}>
+                            <Icone nom="croix" />
+                          </button>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {o.modeles.length < 8 && (
+                  <button type="button" className="adm-ajout" onClick={() => maj({ modeles: [...o.modeles, { id: "", entree: 0, sortie: 0 }] })}>
+                    <Icone nom="plus" /> Ajouter un modèle de repli
+                  </button>
+                )}
+              </div>
+
+              <div className="adm-champ">
+                <span>Effort proposé (pour les modèles GPT et Claude qui en ont un)</span>
+                <div className="adm-puces">
+                  {(["low", "medium", "high"] as Niveau[]).map((n) => {
+                    const on = o.niveaux.includes(n);
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        className="adm-puce"
+                        data-on={on ? "oui" : "non"}
+                        onClick={() => {
+                          const niveaux = on
+                            ? o.niveaux.filter((x) => x !== n)
+                            : [...o.niveaux, n].sort((a, b) => ["low", "medium", "high"].indexOf(a) - ["low", "medium", "high"].indexOf(b));
+                          maj({ niveaux, niveauDefaut: niveaux.includes(o.niveauDefaut as Niveau) ? o.niveauDefaut : (niveaux[0] ?? null) });
+                        }}
+                      >
+                        {NOMS[n]}
+                        {o.niveauDefaut === n && " · par défaut"}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -154,12 +219,12 @@ export function OffresAdmin({ offres: depart, catalogue }: { offres: Offre[]; ca
                     <i aria-hidden="true" /> Active
                   </button>
                   <button type="button" className="adm-bascule" data-on={o.invite ? "oui" : "non"} onClick={() => maj({ invite: !o.invite })}>
-                    <i aria-hidden="true" /> Chat sans compte
+                    <i aria-hidden="true" /> Discussion de l&apos;accueil
                   </button>
                   {o.niveaux.length > 1 && (
                     <Choix
                       valeur={o.niveauDefaut}
-                      titre="Niveau par défaut"
+                      titre="Effort par défaut"
                       vers="haut"
                       options={o.niveaux.map((n) => ({ valeur: n, titre: NOMS[n] }))}
                       onChange={(v) => maj({ niveauDefaut: v })}
@@ -173,7 +238,12 @@ export function OffresAdmin({ offres: depart, catalogue }: { offres: Offre[]; ca
                   <button type="button" className="lt-bouton lt-bouton-secondaire" onClick={() => setASupprimer(o)}>
                     Supprimer
                   </button>
-                  <button type="button" className="lt-bouton lt-bouton-principal" onClick={() => void enregistrer(o, i)} disabled={!o.nom.trim() || !o.modeleId}>
+                  <button
+                    type="button"
+                    className="lt-bouton lt-bouton-principal"
+                    onClick={() => void enregistrer(o, i)}
+                    disabled={!o.nom.trim() || !o.modeles.some((m) => m.id.trim())}
+                  >
                     Enregistrer
                   </button>
                 </div>

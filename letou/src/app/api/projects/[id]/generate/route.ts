@@ -23,9 +23,10 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
   const { prompt, modelId, niveau, images } = await readJson(req, schema);
   await getOwnedProject(sessionUser.id, id);
 
-  // Une offre letou (avec son niveau), ou un modèle du catalogue pour les anciens projets.
-  const model = (await resoudre(modelId, niveau))?.model;
-  if (!model) throw new HttpError(400, "Ce modèle n'est pas disponible");
+  // Une offre letou (avec son niveau) : ses modèles, essayés dans l'ordre jusqu'à ce que l'un réponde.
+  const choisi = await resoudre(modelId, niveau);
+  if (!choisi) throw new HttpError(503, "letou est très demandé en ce moment. Réessaie dans un instant.");
+  const model = choisi.modeles[0];
 
   // Solde relu en base (pas depuis la session) pour être à jour
   const { credits } = await db.user.findUniqueOrThrow({
@@ -40,7 +41,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/projects
     throw new HttpError(409, "Une génération est déjà en cours, patiente quelques secondes");
   }
 
-  const stream = startGeneration({ userId: sessionUser.id, projectId: id, request: prompt, model, images });
+  const stream = startGeneration({ userId: sessionUser.id, projectId: id, request: prompt, modeles: choisi.modeles, offreId: choisi.offre.id, images });
   return new Response(stream, {
     headers: {
       "Content-Type": "application/x-ndjson; charset=utf-8",

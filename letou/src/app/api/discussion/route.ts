@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { offreInvite, resoudre } from "@/lib/ai/offres";
-import { streamCompletion, withRetry, type StreamEvent } from "@/lib/ai/providers";
+import { describeProviderError, streamAvecRepli, type StreamEvent } from "@/lib/ai/providers";
 import { getCurrentUser } from "@/lib/auth";
 import { clientIp, handle, HttpError, readJson } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
@@ -70,26 +70,31 @@ export const POST = handle(async (req: Request) => {
   if (!user && dernier.content.length > 2000) throw new HttpError(400, "Message trop long (2 000 caractères au plus sans compte)");
 
   const offre = await offreInvite();
-  const choisi = offre ? await resoudre(offre.id) : null;
-  if (!choisi) throw new HttpError(503, "letou n'est pas encore branché à un modèle. Réessaie un peu plus tard.");
-  // Réponse courte et rapide : le modèle le plus léger, effort faible quand il en a un.
-  const model = { ...choisi.model, maxOutput: 1500, effort: choisi.model.effort ? ("low" as const) : undefined };
+  const choisi = offre ? await resoudre(offre.id, "low") : null;
+  if (!choisi) throw new HttpError(503, "letou est très demandé en ce moment. Réessaie dans un instant.");
+  // Réponse courte et rapide : les modèles de l'offre la plus légère, essayés dans l'ordre, effort faible.
+  const modeles = choisi.modeles.map((m) => ({ ...m, maxOutput: 1500 }));
   const images = data.pieces.filter((f) => f.type !== "application/pdf").map((f) => ({ mediaType: f.type as "image/jpeg" | "image/png" | "image/webp", data: f.data }));
   const pdfs = data.pieces.filter((f) => f.type === "application/pdf").map((f) => ({ nom: f.nom, data: f.data }));
 
   const system = `${BASE}\n\n${intention === "chat" ? (user ? CONSIGNES.libre : CONSIGNES.chat) : CONSIGNES[intention](TYPES[data.type])}`;
   const prompt = `${data.messages.map((m) => `${m.role === "user" ? "Personne" : "letou"} : ${m.content}`).join("\n\n")}\n\nRéponds au dernier message de la personne, en tant que letou.`;
 
-  const source: AsyncGenerator<StreamEvent> = withRetry(() => streamCompletion({ model, system, prompt, images, pdfs, signal: req.signal }), [1_500, 4_000]);
+  const source: AsyncGenerator<StreamEvent> = streamAvecRepli(modeles, { system, prompt, images, pdfs, signal: req.signal });
 
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(c) {
+      let ecrit = false;
       try {
-        for await (const ev of source) if (ev.type === "text") c.enqueue(enc.encode(ev.text));
+        for await (const ev of source) {
+          if (ev.type !== "text") continue;
+          ecrit = true;
+          c.enqueue(enc.encode(ev.text));
+        }
       } catch (err) {
-        console.error("[letou] Discussion :", err);
-        c.enqueue(enc.encode("\n\n(Je n'ai pas pu finir ma réponse. Réessaie dans un instant.)"));
+        // Aucun modèle n'a répondu : un message simple, jamais de détail technique (il reste dans les journaux).
+        c.enqueue(enc.encode(ecrit ? "\n\n(Je n'ai pas pu finir ma réponse. Réessaie dans un instant.)" : describeProviderError(err)));
       } finally {
         c.close();
       }

@@ -1,13 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
+import { cle } from "../cles";
 import { env } from "../env";
 import type { ReferenceImage } from "./images";
 import type { ModelDef } from "./models";
 
 export type StreamEvent =
   | { type: "text"; text: string }
-  | { type: "done"; inputTokens: number; outputTokens: number };
+  /** `modele` : le modèle qui a vraiment répondu (après repli éventuel), pour facturer au bon prix. */
+  | { type: "done"; inputTokens: number; outputTokens: number; modele?: ModelDef };
 
 export class GenerationError extends Error {}
 
@@ -25,16 +27,45 @@ type StreamArgs = {
   signal?: AbortSignal;
 };
 
-/** Point d'entrée unique : même interface pour les 3 fournisseurs. */
-export function streamCompletion(args: StreamArgs): AsyncGenerator<StreamEvent> {
+/** Pas de clé pour ce fournisseur : on passe directement au modèle suivant. */
+export class SansCle extends Error {}
+
+/** Point d'entrée unique : même interface pour les 3 fournisseurs. La clé vient de l'admin, sinon du .env. */
+export async function* streamCompletion(args: StreamArgs): AsyncGenerator<StreamEvent> {
+  const apiKey = await cle(args.model.provider);
+  if (!apiKey) throw new SansCle(`Pas de clé ${args.model.provider}`);
   switch (args.model.provider) {
     case "anthropic":
-      return streamAnthropic(args);
+      return yield* streamAnthropic(args, apiKey);
     case "openai":
-      return streamOpenAI(args);
+      return yield* streamOpenAI(args, apiKey);
     case "gemini":
-      return streamGemini(args);
+      return yield* streamGemini(args, apiKey);
   }
+}
+
+/**
+ * Le repli (21 oct. 2026) : on essaie les modèles de l'offre dans l'ordre. Si l'un ne répond pas avant d'avoir écrit
+ * quoi que ce soit (pas de clé, crédit épuisé chez le fournisseur, panne, refus…), on passe au suivant. Une fois le
+ * texte commencé, on ne change plus de modèle (pour ne pas mélanger deux réponses).
+ */
+export async function* streamAvecRepli(candidats: ModelDef[], args: Omit<StreamArgs, "model">): AsyncGenerator<StreamEvent> {
+  let derniere: unknown = new SansCle("Aucun modèle disponible");
+  for (const model of candidats) {
+    let commence = false;
+    try {
+      for await (const ev of withRetry(() => streamCompletion({ ...args, model }), [1_500])) {
+        commence = true;
+        yield ev.type === "done" ? { ...ev, modele: model } : ev;
+      }
+      return;
+    } catch (err) {
+      if (commence || args.signal?.aborted) throw err;
+      derniere = err;
+      console.warn(`[letou] ${model.id} n'a pas répondu (${err instanceof Error ? err.message.slice(0, 120) : String(err)}) : modèle suivant`);
+    }
+  }
+  throw derniere;
 }
 
 // ---------- Nouvelles tentatives automatiques ----------
@@ -82,14 +113,15 @@ export async function* withRetry(
 
 // ---------- Anthropic (Claude) ----------
 
-let anthropic: Anthropic | null = null;
+// Le repli côté Anthropic (si le modèle refuse) n'existe que pour ces modèles ; Haiku 5.5 n'en a pas.
+const REPLI_ANTHROPIC = /^claude-(fable-5-1|opus-5-5|opus-5|sonnet-5-5)$/;
 
-async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
-  anthropic ??= new Anthropic({ apiKey: env.anthropicApiKey });
+async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
+  const anthropic = new Anthropic({ apiKey });
 
-  // Opus/Sonnet 5.5 : réflexion adaptative (par défaut), niveau via `effort`,
-  // et repli automatique côté serveur si le modèle refuse la requête.
+  // Réflexion adaptative (par défaut sur les modèles récents), niveau via `effort`.
   const supportsEffort = model.effort !== undefined;
+  const repli = REPLI_ANTHROPIC.test(model.apiModel);
   const stream = anthropic.beta.messages.stream(
     {
       model: model.apiModel,
@@ -112,13 +144,8 @@ async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [],
           ],
         },
       ],
-      ...(supportsEffort
-        ? {
-            output_config: { effort: model.effort },
-            betas: ["server-side-fallback-2026-07-01"],
-            fallbacks: "default" as const,
-          }
-        : {}),
+      ...(supportsEffort ? { output_config: { effort: model.effort } } : {}),
+      ...(repli ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     },
     { signal },
   );
@@ -131,7 +158,7 @@ async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [],
 
   const final = await stream.finalMessage();
   if (final.stop_reason === "refusal") {
-    throw new GenerationError("Le modèle a refusé cette demande. Reformule-la ou change de modèle.");
+    throw new GenerationError("letou ne peut pas répondre à cette demande. Reformule-la autrement.");
   }
   if (final.stop_reason === "max_tokens") {
     throw new GenerationError("Le site généré est trop long. Simplifie ta demande.");
@@ -141,10 +168,9 @@ async function* streamAnthropic({ model, system, prompt, images = [], pdfs = [],
 
 // ---------- OpenAI ----------
 
-let openai: OpenAI | null = null;
 
-async function* streamOpenAI({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
-  openai ??= new OpenAI({ apiKey: env.openaiApiKey });
+async function* streamOpenAI({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
+  const openai = new OpenAI({ apiKey });
 
   const stream = await openai.responses.create(
     {
@@ -186,7 +212,7 @@ async function* streamOpenAI({ model, system, prompt, images = [], pdfs = [], si
       refusal += event.delta;
     } else if (event.type === "response.completed") {
       if (refusal.trim()) {
-        throw new GenerationError(`Le modèle a refusé : « ${refusal.trim().slice(0, 200)} ». Reformule ta demande.`);
+        throw new GenerationError(`letou ne peut pas répondre à cette demande. Reformule-la autrement.`);
       }
       const usage = event.response.usage;
       yield { type: "done", inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0 };
@@ -195,21 +221,20 @@ async function* streamOpenAI({ model, system, prompt, images = [], pdfs = [], si
       console.warn(`[letou] Réponse OpenAI incomplète (${reason ?? "raison inconnue"})`);
       throw new GenerationError(
         reason === "content_filter"
-          ? "Le filtre de contenu d'OpenAI a interrompu la génération. Reformule ta demande."
+          ? "letou ne peut pas répondre à cette demande. Reformule-la autrement."
           : "Le site généré est trop long pour une seule réponse. Simplifie ta demande ou retire des sections.",
       );
     } else if (event.type === "response.failed" || event.type === "error") {
-      throw new GenerationError("Le fournisseur IA a renvoyé une erreur. Réessaie.");
+      throw new GenerationError("La réponse a été interrompue. Réessaie.");
     }
   }
 }
 
 // ---------- Google Gemini ----------
 
-let gemini: GoogleGenAI | null = null;
 
-async function* streamGemini({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs): AsyncGenerator<StreamEvent> {
-  gemini ??= new GoogleGenAI({ apiKey: env.geminiApiKey });
+async function* streamGemini({ model, system, prompt, images = [], pdfs = [], signal }: StreamArgs, apiKey: string): AsyncGenerator<StreamEvent> {
+  const gemini = new GoogleGenAI({ apiKey });
 
   const stream = await gemini.models.generateContentStream({
     model: model.apiModel,
@@ -247,18 +272,13 @@ async function* streamGemini({ model, system, prompt, images = [], pdfs = [], si
     throw new GenerationError("Le site généré est trop long. Simplifie ta demande.");
   }
   if (finishReason && finishReason !== "STOP") {
-    throw new GenerationError("Le modèle a interrompu la génération. Reformule ta demande ou change de modèle.");
+    throw new GenerationError("La réponse a été interrompue. Réessaie.");
   }
   yield { type: "done", inputTokens, outputTokens };
 }
 
 // ---------- Messages d'erreur lisibles ----------
 
-const PROVIDER_INFO: Record<ModelDef["provider"], { name: string; envVar: string }> = {
-  anthropic: { name: "Anthropic (Claude)", envVar: "ANTHROPIC_API_KEY" },
-  openai: { name: "OpenAI", envVar: "OPENAI_API_KEY" },
-  gemini: { name: "Google Gemini", envVar: "GEMINI_API_KEY" },
-};
 
 /** Les SDK renvoient parfois du JSON imbriqué : on garde le dernier champ "message" lisible. */
 function readableDetail(raw: string) {
@@ -267,32 +287,11 @@ function readableDetail(raw: string) {
 }
 
 /** Traduit une erreur des SDK (Anthropic, OpenAI, Gemini) en message clair pour l'utilisateur. */
-export function describeProviderError(err: unknown, model: ModelDef): string {
+export function describeProviderError(err: unknown, model?: ModelDef): string {
   if (err instanceof GenerationError) return err.message;
-
-  const { name, envVar } = PROVIDER_INFO[model.provider];
+  // Le détail technique (fournisseur, clé, quota) reste dans les journaux du serveur, jamais à l'écran.
   const status = errorStatus(err);
   const raw = err instanceof Error ? err.message : String(err);
-  // En développement, on ajoute le détail technique pour faciliter le débogage
-  const detail = env.isProd ? "" : ` (détail : ${readableDetail(raw)})`;
-
-  if (status === 401 || status === 403 || /api[ _-]?key|API_KEY_INVALID|PERMISSION_DENIED/i.test(raw)) {
-    return `Clé API ${name} invalide ou non autorisée. Vérifie ${envVar} dans le fichier .env.${detail}`;
-  }
-  if (status === 404) {
-    return `Le modèle ${model.label} n'est pas disponible avec ta clé ${name}. Essaie un autre modèle.${detail}`;
-  }
-  if (status === 429) {
-    return `Quota ${name} dépassé (limite gratuite ou crédit épuisé). Patiente une minute ou choisis un autre modèle.${detail}`;
-  }
-  if (status !== null && status >= 500) {
-    return `${name} est surchargé ou momentanément indisponible. Réessaie dans quelques minutes ou choisis un autre modèle.${detail}`;
-  }
-  if (status === 400) {
-    return `${name} a refusé la requête.${detail || " Essaie un autre modèle."}`;
-  }
-  if (/fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|network/i.test(raw)) {
-    return `Impossible de joindre ${name}. Vérifie ta connexion internet.${detail}`;
-  }
-  return `La génération a échoué. Aucun crédit n'a été débité, réessaie dans un instant.${detail}`;
+  console.error(`[letou] Échec IA (${model?.id ?? "?"}, ${status ?? "réseau"}) : ${readableDetail(raw)}`);
+  return "letou est très demandé en ce moment et n'a pas pu répondre. Réessaie dans un instant : aucun crédit n'a été débité.";
 }

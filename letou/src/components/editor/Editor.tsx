@@ -400,7 +400,7 @@ export function Editor(props: Props) {
             {error && <p className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
             {noModel && (
               <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Aucun modèle d&apos;IA n&apos;est configuré (clés API manquantes côté serveur).
+                letou est très demandé en ce moment. Réessaie dans un instant.
               </p>
             )}
             <div className="mb-2">

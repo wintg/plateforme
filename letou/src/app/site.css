@@ -879,3 +879,25 @@ html[data-theme="clair"] .lt-cadre-motif { background-image: url("/kit/letou_mot
 .adm-porte-carte > img { height: 1.9rem; width: auto; }
 .adm-porte-carte .lt-bouton { margin-top: 0.5rem; }
 .adm-porte-erreur { font-size: 0.88rem; color: var(--danger); text-align: center; }
+
+/* Admin : les modèles d'une offre (saisie libre, ordre de repli) et les clés d'API */
+.adm-modeles { display: grid; gap: 0.5rem; margin-top: 0.2rem; }
+.adm-modeles li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem; border-radius: 0.9rem; border: 0.0625rem solid var(--line); background: var(--bg); }
+.adm-modele-n { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 999rem; background: var(--surface); font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+.adm-modeles input { height: 2.4rem; padding: 0 0.7rem; border-radius: 0.6rem; border: 0.0625rem solid var(--line); background: var(--surface); color: var(--ink); outline: none; }
+.adm-modeles input:focus { border-color: var(--ink); }
+.adm-modele-id { flex: 1 1 12rem; min-width: 0; font-family: var(--mono); font-size: 0.88rem; }
+.adm-prix { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; color: var(--muted); }
+.adm-prix input { width: 5.2rem; font-family: var(--mono); font-size: 0.85rem; }
+.adm-modele-actions { display: flex; gap: 0.2rem; margin-left: auto; }
+.adm-modele-actions button { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.5rem; color: var(--muted); }
+.adm-modele-actions button:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.adm-modele-actions button:disabled { opacity: 0.3; }
+.adm-modele-actions svg { width: 0.9rem; height: 0.9rem; }
+.adm-fournisseur { padding: 0.2rem 0.6rem; border-radius: 999rem; font-family: var(--mono); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+.adm-fournisseur[data-etat="ok"] { background: var(--success-bg); color: var(--success); }
+.adm-fournisseur[data-etat="sans-cle"], .adm-fournisseur[data-etat="inconnu"] { background: var(--danger-bg); color: var(--danger); }
+.adm-fournisseur[data-etat="vide"] { display: none; }
+.adm-ajout { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; padding: 0.45rem 0.8rem; border-radius: 999rem; border: 0.0625rem dashed var(--line); font-size: 0.85rem; color: var(--muted); }
+.adm-ajout:hover { color: var(--ink); border-color: var(--ink); }
+.adm-ajout svg { width: 0.9rem; height: 0.9rem; }

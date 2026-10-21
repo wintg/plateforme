@@ -8,7 +8,7 @@ import { extractHtml, extractSummary } from "../html";
 import type { ReferenceImage } from "./images";
 import type { ModelDef } from "./models";
 import { buildPrompt, SYSTEM_PROMPT } from "./prompt";
-import { describeProviderError, GenerationError, streamCompletion, withRetry } from "./providers";
+import { describeProviderError, GenerationError, streamAvecRepli } from "./providers";
 
 /** Événements envoyés au navigateur (une ligne JSON par événement). */
 export type GenerationEvent =
@@ -32,7 +32,10 @@ export function startGeneration(opts: {
   userId: string;
   projectId: string;
   request: string;
-  model: ModelDef;
+  /** Les modèles de l'offre, essayés dans l'ordre (repli) */
+  modeles: ModelDef[];
+  /** L'offre choisie (gardée sur les messages : « dernière offre utilisée ») */
+  offreId: string;
   images: ReferenceImage[];
 }): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -71,7 +74,7 @@ export function startGeneration(opts: {
       const n = opts.images.length;
       const attachmentNote = n > 0 ? `\n\n📎 ${n} image${n > 1 ? "s" : ""} de référence` : "";
       await db.message.create({
-        data: { projectId: project.id, role: "USER", content: opts.request + attachmentNote, modelId: opts.model.id },
+        data: { projectId: project.id, role: "USER", content: opts.request + attachmentNote, modelId: opts.offreId },
       });
 
       const prompt = buildPrompt({
@@ -83,26 +86,27 @@ export function startGeneration(opts: {
 
       let raw = "";
       let usage = { inputTokens: 0, outputTokens: 0 };
-      const events = withRetry(() =>
-        streamCompletion({ model: opts.model, system: SYSTEM_PROMPT, prompt, images: opts.images }),
-      );
+      // Le modèle qui a vraiment répondu (facturé à son prix) : le premier qui répond, dans l'ordre de l'offre.
+      let modele = opts.modeles[0];
+      const events = streamAvecRepli(opts.modeles, { system: SYSTEM_PROMPT, prompt, images: opts.images });
       for await (const event of events) {
         if (event.type === "text") {
           raw += event.text;
           send({ t: "delta", v: event.text });
         } else {
           usage = { inputTokens: event.inputTokens, outputTokens: event.outputTokens };
+          if (event.modele) modele = event.modele;
         }
       }
 
       const extracted = extractHtml(raw);
       if (!extracted) {
-        await saveInvalidOutput(opts.model.id, raw);
+        await saveInvalidOutput(modele.id, raw);
         const preview = raw.replace(/\s+/g, " ").trim().slice(0, 220);
         throw new GenerationError(
           preview
-            ? `Le modèle n'a pas renvoyé de page web. Début de sa réponse : « ${preview}${raw.length > 220 ? "…" : ""} ». Aucun crédit n'a été débité : reformule ta demande ou change de modèle.`
-            : "Le modèle a renvoyé une réponse vide. Aucun crédit n'a été débité : réessaie ou change de modèle.",
+            ? `Le modèle n'a pas renvoyé de page web. Début de sa réponse : « ${preview}${raw.length > 220 ? "…" : ""} ». Aucun crédit n'a été débité : reformule ta demande.`
+            : "Le modèle a renvoyé une réponse vide. Aucun crédit n'a été débité : réessaie.",
         );
       }
       const html = extracted.html;
@@ -110,7 +114,7 @@ export function startGeneration(opts: {
         (extracted.repaired
           ? "⚠️ Le code était incomplet (l'IA s'est arrêtée avant la fin) : il a été refermé automatiquement. Si une partie ne fonctionne pas, demande une correction ciblée.\n\n"
           : "") + (extractSummary(html) ?? "Site mis à jour.");
-      const cost = creditsForUsage(opts.model, usage.inputTokens, usage.outputTokens);
+      const cost = creditsForUsage(modele, usage.inputTokens, usage.outputTokens);
 
       const result = await saveVersion({
         projectId: project.id,
@@ -119,16 +123,13 @@ export function startGeneration(opts: {
         summary,
         cost,
         request: opts.request,
-        modelId: opts.model.id,
+        modelId: opts.offreId,
         usage,
       });
 
       send({ t: "done", ...result, creditsUsed: cost, summary });
     } catch (err) {
-      const message = describeProviderError(err, opts.model);
-      if (!(err instanceof GenerationError)) {
-        console.error(`[letou] Erreur de génération (modèle ${opts.model.id} / ${opts.model.apiModel})`, err);
-      }
+      const message = describeProviderError(err, opts.modeles[0]);
       await db.message
         .create({ data: { projectId: opts.projectId, role: "ASSISTANT", content: `⚠️ ${message}` } })
         .catch(() => {});
