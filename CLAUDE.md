@@ -43,7 +43,7 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   dictée, offre + niveau, mode Auto / Plan / Demander, types (seul « Site web » est prêt, les autres « Bientôt »).
   Sans compte : chat seul (`/api/discussion`, offre « chat sans compte », limité par IP) ; le « + », le type, le modèle et
   le micro sont visibles mais verrouillés (listes en `lecture` : on voit les choix, un clic propose de se connecter).
-  Tout le haut est en JetBrains Mono ; Envoyer = le « o » de letou avec ses yeux (`.cr-o`). Listes faites main : `Choix.tsx`.
+  Tout le haut est en JetBrains Mono ; Envoyer = carré orange avec flèche (`.cr-envoi`), jamais le logo. Listes faites main : `Choix.tsx`.
 - **Pied de page** : `PiedDePage.tsx` (styles `lp-*`) : carte calée sur l'en-tête, liens dans `components/site/pied.ts`
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
   table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/admin/pied` (table `Reglage`,

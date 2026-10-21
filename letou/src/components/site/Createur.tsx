@@ -449,19 +449,15 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
             >
               <Icone nom={ecoute ? "arret" : "micro"} />
             </button>
-            {/* Envoyer : le « o » de letou. Yeux fermés tant qu'il n'y a rien à envoyer, ouverts et levés sinon. */}
             <button
               type="submit"
-              className="cr-o"
+              className="cr-envoi"
               disabled={!peutEnvoyer}
               data-occupe={enCours || construction ? "oui" : "non"}
               aria-label={construction ? "Ouverture…" : type === "discussion" || discussion ? "Envoyer" : mode === "auto" ? "Créer maintenant" : "Demander à letou"}
               title={type === "discussion" || discussion ? "Envoyer" : mode === "auto" ? "Créer maintenant" : "Demander à letou"}
             >
-              <span className="cr-o-yeux" aria-hidden="true">
-                <i />
-                <i />
-              </span>
+              <Icone nom="envoyer" />
             </button>
           </div>
         </div>
@@ -478,18 +474,30 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
   );
 }
 
-/** L'effort de réflexion, sous la liste des modèles (comme sur Claude). */
+/** L'effort, comme sur Claude : une ligne « Effort  Moyen › » sous les modèles, qui déplie ses choix. */
 function Effort({ niveaux, valeur, onChange }: { niveaux: Niveau[]; valeur: Niveau | null; onChange: (n: Niveau) => void }) {
+  const [ouvert, setOuvert] = useState(false);
   return (
     <div className="cr-effort">
-      <p>Effort</p>
-      <div role="radiogroup" aria-label="Effort">
-        {niveaux.map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={valeur === n} onClick={() => onChange(n)}>
-            {EFFORT[n]}
-          </button>
-        ))}
-      </div>
+      <button type="button" className="cr-effort-ligne" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
+        <span>Effort</span>
+        <span>{valeur ? EFFORT[valeur] : ""}</span>
+        <Icone nom="chevron" />
+      </button>
+      {ouvert && (
+        <ul className="ch-liste" role="listbox" aria-label="Effort">
+          {niveaux.map((n) => (
+            <li key={n}>
+              <button type="button" role="option" aria-selected={valeur === n} className="ch-option" onClick={() => onChange(n)}>
+                <span className="ch-texte">
+                  <span className="ch-titre">{EFFORT[n]}</span>
+                </span>
+                {valeur === n && <Icone nom="coche" className="ch-coche" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
