@@ -599,9 +599,7 @@ a.lp-lien:hover { color: var(--accent-ink); }
 .lp-champ button:hover:not(:disabled) { background: #f2902f; }
 .lp-champ button:disabled { opacity: 0.55; cursor: default; }
 .lp-champ button svg { width: 1rem; height: 1rem; }
-.lp-seulement-large { display: none; }
-@media (min-width: 400px) { .lp-seulement-large { display: inline; } }
-.lp-piege { position: absolute; left: -100vw; width: 1px; height: 1px; opacity: 0; }
+.lp-piege { position: absolute; left: -100vw; width: 0.0625rem; height: 0.0625rem; opacity: 0; }
 .lp-reseaux { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .lp-reseaux a { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; background: color-mix(in srgb, var(--ink) 6%, transparent); border: 0.0625rem solid var(--line); color: var(--accent-ink); transition: background 0.16s, color 0.16s; }
 .lp-reseaux a:hover { background: #e67a1e; border-color: #e67a1e; color: #3a1c0a; }
@@ -1065,7 +1063,8 @@ html[data-theme="clair"] .dc-pied .cr-saisie { background: var(--surface); box-s
 }
 .dc-reflexion-detail strong { color: var(--muted); }
 .cr-mini { display: none; }
-@media (max-width: 400px) { .cr-mode .cr-moyen { display: none; } .cr-mode .cr-mini { display: inline; } }
+/* Les tailles étant proportionnelles, tous les téléphones ont la même place : « Libre » partout sous 640. */
+@media (max-width: 639px) { .cr-mode .cr-moyen { display: none; } .cr-mode .cr-mini { display: inline; } }
 .adm-modele-actions .adm-tester { width: auto; padding: 0 0.7rem; border: 0.0625rem solid var(--line); border-radius: 999rem; font-family: var(--mono); font-size: 0.75rem; font-weight: 600; color: var(--ink); }
 
 /* La page de discussion (21 oct. 2026, suite) : l'en-tête du site en haut, la discussion jusqu'en bas de l'écran,

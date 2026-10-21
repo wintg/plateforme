@@ -101,8 +101,12 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
 
 ## Règles de l'utilisateur (tous les sites Wintg)
 
-- Sur téléphone, toutes les tailles sont proportionnelles à l'écran (rem lié à la largeur, %, vw/vh), jamais en px fixes,
-  animations JS comprises.
+- Toutes les tailles sont proportionnelles à l'écran, sur téléphone comme sur ordinateur : chacun voit la même page à
+  l'échelle de son écran (écran deux fois plus large = tout deux fois plus grand). 1rem suit la largeur sans plancher
+  ni plafond (letou : `globals.css`, 4.4vw sur téléphone, 1.92vw de 768 à 1023, 1.111vw dès 1024) ; tout le reste en
+  rem, %, vw ou vh, animations JS comprises. Jamais de px fixes (seuls les points de rupture des media queries et les
+  unités internes d'un dessin SVG restent en px). Pas de point de rupture au milieu des téléphones (400 px…) : ils ont tous
+  la même place. Les sites créés par letou suivent la même règle (`lib/ai/prompt.ts`).
 - Jamais de tiret long « — » ni « – » dans les textes des sites : toujours « - ».
 - Pas de `<select>` natif ni d'`alert/confirm/prompt` : listes déroulantes faites main, modale ou bottom sheet.
 - Pas de notification en haut de l'écran sur les pages du site (accueil, contact…) : les messages s'affichent sur place

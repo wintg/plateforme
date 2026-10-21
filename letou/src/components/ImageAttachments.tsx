@@ -74,7 +74,7 @@ export function ImageAttachments({
                 onClick={() => remove(img.id)}
                 disabled={disabled}
                 aria-label={`Retirer l'image ${i + 1}`}
-                className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-[12px] leading-none text-white shadow"
+                className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-[0.75rem] leading-none text-white shadow"
               >
                 ×
               </button>

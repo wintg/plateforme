@@ -330,7 +330,7 @@ export function Editor(props: Props) {
       <div className="flex min-h-0 flex-1">
         {/* Panneau de discussion */}
         <aside
-          className={`${mobilePanel === "chat" ? "flex" : "hidden"} relative w-full flex-col border-r border-stone-200 bg-white md:flex md:w-[380px] md:shrink-0`}
+          className={`${mobilePanel === "chat" ? "flex" : "hidden"} relative w-full flex-col border-r border-stone-200 bg-white md:flex md:w-[23.75rem] md:shrink-0`}
           onDragOver={(e) => {
             if (generating || !e.dataTransfer.types.includes("Files")) return;
             e.preventDefault();
@@ -378,7 +378,7 @@ export function Editor(props: Props) {
                   )}
                   {m.content}
                   {m.creditsUsed != null && (
-                    <span className="mt-1 block text-[11px] text-stone-500">−{formatCredits(m.creditsUsed)} crédits</span>
+                    <span className="mt-1 block text-[0.69rem] text-stone-500">−{formatCredits(m.creditsUsed)} crédits</span>
                   )}
                 </div>
               </div>
@@ -449,7 +449,7 @@ export function Editor(props: Props) {
                 {generating ? "..." : "Envoyer"}
               </button>
             </div>
-            {selectedModel && <p className="mt-1.5 text-[11px] text-stone-500">{selectedModel.description}</p>}
+            {selectedModel && <p className="mt-1.5 text-[0.69rem] text-stone-500">{selectedModel.description}</p>}
           </form>
         </aside>
 

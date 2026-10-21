@@ -51,7 +51,7 @@ const FLAGS: Record<Country, React.ReactNode> = {
 
 export function Flag({ country, className = "h-3.5 w-5" }: { country: Country; className?: string }) {
   return (
-    <svg viewBox="0 0 30 20" className={`inline-block shrink-0 overflow-hidden rounded-[3px] ${className}`} aria-hidden>
+    <svg viewBox="0 0 30 20" className={`inline-block shrink-0 overflow-hidden rounded-[0.1875rem] ${className}`} aria-hidden>
       {FLAGS[country]}
     </svg>
   );
