@@ -11,7 +11,6 @@ export function Partenaires({ liste }: { liste: Partenaire[] }) {
   const moitie = Array.from({ length: passes }, () => liste).flat();
   return (
     <section className="lt-partenaires" aria-label="Nos partenaires">
-      <p>Ils avancent avec nous</p>
       <div className="lt-partenaires-ligne">
         <ul>
           {[0, 1].map((m) =>

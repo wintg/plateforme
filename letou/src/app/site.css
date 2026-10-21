@@ -845,3 +845,6 @@ html[data-theme="clair"] .lt-partenaires img { filter: brightness(0) invert(11%)
 @media (min-width: 768px) { .lt-cadre-carte { border-radius: 2rem; } }
 .lt-cadre-motif { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url("/kit/letou_motif_sombre_carreau.svg") 0 0 / 30rem repeat; opacity: 0.55; }
 html[data-theme="clair"] .lt-cadre-motif { background-image: url("/kit/letou_motif_sable_carreau.png"); opacity: 0.6; }
+/* Seulement les logos qui défilent, sans titre : une bande fine. */
+.lt-partenaires { padding: clamp(1rem, 2vw, 1.5rem) 0; }
+.lt-partenaires-ligne { margin-top: 0; }
