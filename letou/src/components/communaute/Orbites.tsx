@@ -1,95 +1,138 @@
 import { Icone, type NomIcone } from "@/components/site/Icone";
 
 /**
- * Le décor du haut de la page Communauté (21 oct. 2026), façon GitHub Discussions : un seul cercle complet autour du
- * texte, les autres plus grands et coupés par le cadre, et de chaque côté un fil courbe qui relie des bulles
- * (initiales, icônes, le « o » de letou), avec de petits compteurs. Deux scènes : ordinateur (large) et téléphone
- * (en hauteur, les bulles au-dessus et au-dessous du texte). Les coordonnées sont celles du viewBox.
+ * Le décor du haut de la page Communauté, comme GitHub Discussions : des cercles autour du texte (un seul complet, les
+ * autres coupés par le cadre). Les bulles sont posées SUR un cercle, et le fil qui les relie suit ce cercle (un arc) ;
+ * de petites branches s'en détachent à angle droit arrondi, comme un historique git, puis y reviennent. De petits
+ * compteurs sont posés sur les cercles clairs. Deux scènes : ordinateur (large) et téléphone (en hauteur, les arcs
+ * au-dessus et au-dessous du texte). Tout est en coordonnées du viewBox, les angles en degrés (0 = à droite, 90 = en bas).
  */
 
 type P = [number, number];
-type Noeud = {
-  x: number;
-  y: number;
-  r: number;
-  genre: "initiales" | "icone" | "vif" | "o" | "etincelle";
-  texte?: string;
-  icone?: NomIcone;
-  /** Petit compteur à côté de la bulle : icône, nombre, décalage. */
-  compte?: { icone: NomIcone; n: number; dx: number; dy: number };
+type Genre = "initiales" | "icone" | "vif" | "o" | "etincelle";
+type Compte = { icone: NomIcone; n: number; dx: number; dy: number };
+type Noeud = { x: number; y: number; r: number; genre: Genre; texte?: string; icone?: NomIcone; compte?: Compte };
+/** Une bulle posée sur un cercle : angle sur le cercle de rayon R. */
+type Pose = { a: number; R: number; r: number; genre: Genre; texte?: string; icone?: NomIcone; compte?: Compte };
+/** Un compteur seul, posé sur un cercle clair. */
+type Marque = { a: number; R: number; icone: NomIcone; n: number };
+type Scene = {
+  l: number;
+  h: number;
+  c: P;
+  cercles: number[];
+  complet?: number;
+  arcs: { R: number; de: number; a: number }[];
+  branches: P[][];
+  poses: Pose[];
+  libres: Noeud[];
+  marques: Marque[];
+  etiquette?: P;
 };
-type Scene = { l: number; h: number; cercles: number[]; complet: number; fils: P[][]; noeuds: Noeud[]; etiquette?: { x: number; y: number; fil: P[] } };
 
-/** Une courbe douce qui passe par tous les points (Catmull-Rom vers Bézier). */
-function courbe(p: P[]) {
-  const f = (n: number) => Math.round(n * 10) / 10;
-  let d = `M${f(p[0][0])},${f(p[0][1])}`;
-  for (let i = 0; i < p.length - 1; i++) {
-    const p0 = p[i - 1] ?? p[i];
-    const [p1, p2] = [p[i], p[i + 1]];
-    const p3 = p[i + 2] ?? p2;
-    const c1: P = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2: P = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${f(c1[0])},${f(c1[1])} ${f(c2[0])},${f(c2[1])} ${f(p2[0])},${f(p2[1])}`;
-  }
-  return d;
+const rad = (d: number) => (d * Math.PI) / 180;
+const f = (n: number) => Math.round(n * 10) / 10;
+const sur = (c: P, R: number, a: number): P => [c[0] + R * Math.cos(rad(a)), c[1] + R * Math.sin(rad(a))];
+
+/** Un arc du cercle de rayon R, de l'angle « de » à l'angle « a » (sens des aiguilles d'une montre si a > de). */
+function arc(c: P, R: number, de: number, a: number) {
+  const [x1, y1] = sur(c, R, de);
+  const [x2, y2] = sur(c, R, a);
+  const grand = Math.abs(a - de) > 180 ? 1 : 0;
+  const sens = a > de ? 1 : 0;
+  return `M${f(x1)},${f(y1)} A${R},${R} 0 ${grand} ${sens} ${f(x2)},${f(y2)}`;
 }
 
+/** Une branche faite de segments droits (horizontaux ou verticaux) dont les coins sont arrondis. */
+function branche(p: P[], rayon = 22) {
+  let d = `M${f(p[0][0])},${f(p[0][1])}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [a, b, c] = [p[i - 1], p[i], p[i + 1]];
+    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const r = Math.min(rayon, l1 / 2, l2 / 2);
+    const avant: P = [b[0] + ((a[0] - b[0]) / l1) * r, b[1] + ((a[1] - b[1]) / l1) * r];
+    const apres: P = [b[0] + ((c[0] - b[0]) / l2) * r, b[1] + ((c[1] - b[1]) / l2) * r];
+    d += ` L${f(avant[0])},${f(avant[1])} Q${f(b[0])},${f(b[1])} ${f(apres[0])},${f(apres[1])}`;
+  }
+  const z = p[p.length - 1];
+  return `${d} L${f(z[0])},${f(z[1])}`;
+}
+
+// Ordinateur : centre du texte au milieu ; le fil de gauche et celui de droite suivent le 2e cercle (R = 560).
+const CO: P = [800, 470];
+const R2 = 560;
 const ORDI: Scene = {
   l: 1600,
-  h: 900,
-  cercles: [345, 590, 860],
+  h: 940,
+  c: CO,
+  cercles: [345, R2, 800],
   complet: 345,
-  fils: [
-    // à gauche : un fil qui descend de bulle en bulle, et ses deux branches
-    [[390, -30], [370, 105], [235, 235], [140, 395], [235, 575], [150, 735], [215, 930]],
-    [[235, 235], [300, 320], [292, 412]],
-    [[235, 575], [350, 650], [372, 812]],
-    // à droite
-    [[1235, -30], [1250, 110], [1340, 315], [1385, 555], [1300, 710], [1265, 930]],
-    [[1250, 110], [1365, 150], [1430, 205]],
-    [[1340, 315], [1440, 360], [1480, 430]],
-    [[1300, 710], [1395, 760], [1455, 790]],
+  arcs: [
+    { R: R2, de: 236, a: 124 },
+    { R: R2, de: -64, a: 58 },
   ],
-  noeuds: [
-    { x: 370, y: 105, r: 25, genre: "initiales", texte: "AK" },
-    { x: 235, y: 235, r: 31, genre: "icone", icone: "ecole", compte: { icone: "fleche", n: 4, dx: -58, dy: 18 } },
-    { x: 140, y: 395, r: 23, genre: "initiales", texte: "SA" },
-    { x: 235, y: 575, r: 52, genre: "o" },
-    { x: 150, y: 735, r: 30, genre: "icone", icone: "message", compte: { icone: "message", n: 12, dx: 40, dy: 8 } },
-    { x: 372, y: 812, r: 22, genre: "initiales", texte: "KM" },
-    { x: 1250, y: 110, r: 25, genre: "initiales", texte: "YD" },
-    { x: 1430, y: 205, r: 30, genre: "icone", icone: "message", compte: { icone: "coeur", n: 10, dx: -10, dy: 52 } },
-    { x: 1340, y: 315, r: 31, genre: "icone", icone: "ampoule", compte: { icone: "fleche", n: 8, dx: -74, dy: 6 } },
-    { x: 1480, y: 430, r: 23, genre: "initiales", texte: "EF" },
-    { x: 1385, y: 555, r: 25, genre: "initiales", texte: "AD" },
-    { x: 1300, y: 710, r: 29, genre: "vif", icone: "coche", compte: { icone: "groupe", n: 17, dx: -78, dy: 4 } },
-    { x: 1455, y: 790, r: 22, genre: "etincelle", icone: "etincelle" },
+  branches: [
+    // à gauche : une branche sort du fil vers « Réponse trouvée »
+    [sur(CO, R2, 190), [300, sur(CO, R2, 190)[1]], [300, 423]],
+    // à droite : de l'ampoule, une branche descend par EF et AD puis revient sur le fil
+    [sur(CO, R2, -12), [1445, sur(CO, R2, -12)[1]], [1445, sur(CO, R2, 24)[1]], sur(CO, R2, 24)],
   ],
-  etiquette: { x: 300, y: 430, fil: [] },
+  poses: [
+    { a: 230, R: R2, r: 25, genre: "initiales", texte: "AK" },
+    { a: 212, R: R2, r: 31, genre: "icone", icone: "ecole", compte: { icone: "envoyer", n: 4, dx: -78, dy: 4 } },
+    { a: 199, R: R2, r: 23, genre: "initiales", texte: "SA" },
+    { a: 163, R: R2, r: 50, genre: "o" },
+    { a: 146, R: R2, r: 29, genre: "icone", icone: "message", compte: { icone: "message", n: 12, dx: -82, dy: 4 } },
+    { a: 132, R: R2, r: 22, genre: "initiales", texte: "KM" },
+    { a: -50, R: R2, r: 25, genre: "initiales", texte: "YD" },
+    { a: -30, R: R2, r: 29, genre: "icone", icone: "message", compte: { icone: "coeur", n: 10, dx: 40, dy: 4 } },
+    { a: -12, R: R2, r: 31, genre: "icone", icone: "ampoule" },
+    { a: 24, R: R2, r: 28, genre: "vif", icone: "coche", compte: { icone: "groupe", n: 17, dx: -86, dy: 4 } },
+    { a: 40, R: R2, r: 22, genre: "initiales", texte: "OB" },
+  ],
+  libres: [
+    { x: 1445, y: 440, r: 23, genre: "initiales", texte: "EF" },
+    { x: 1445, y: 560, r: 25, genre: "initiales", texte: "AD" },
+    { x: 1500, y: 800, r: 22, genre: "etincelle", icone: "etincelle" },
+  ],
+  marques: [
+    { a: -62, R: 345, icone: "message", n: 32 },
+    { a: 118, R: 345, icone: "main", n: 35 },
+    { a: 205, R: 800, icone: "envoyer", n: 68 },
+    { a: 56, R: 345, icone: "envoyer", n: 17 },
+  ],
+  etiquette: [292, 440],
 };
 
+// Téléphone : le texte occupe le milieu ; un arc du cercle R = 340 au-dessus et un au-dessous.
+const CT: P = [200, 430];
+const RT = 340;
 const TEL: Scene = {
   l: 400,
-  h: 760,
-  cercles: [205, 330, 470],
-  complet: 0,
-  fils: [
-    // en haut, un fil de gauche à droite au-dessus du texte
-    [[-30, 70], [62, 58], [150, 104], [255, 62], [340, 96], [430, 70]],
-    // en bas, un fil au-dessous des boutons
-    [[-30, 690], [70, 668], [160, 712], [262, 676], [345, 716], [430, 690]],
+  h: 840,
+  c: CT,
+  cercles: [RT, 480, 640],
+  arcs: [
+    { R: RT, de: -146, a: -34 },
+    { R: RT, de: 146, a: 34 },
   ],
-  noeuds: [
-    { x: 62, y: 58, r: 19, genre: "initiales", texte: "AK" },
-    { x: 150, y: 104, r: 22, genre: "icone", icone: "message", compte: { icone: "message", n: 12, dx: 30, dy: 6 } },
-    { x: 255, y: 62, r: 30, genre: "o" },
-    { x: 340, y: 96, r: 18, genre: "initiales", texte: "SA" },
-    { x: 70, y: 668, r: 21, genre: "icone", icone: "ampoule" },
-    { x: 160, y: 712, r: 18, genre: "initiales", texte: "KM" },
-    { x: 262, y: 676, r: 21, genre: "vif", icone: "coche" },
-    { x: 345, y: 716, r: 16, genre: "etincelle", icone: "etincelle" },
+  branches: [
+    // en haut : une petite branche part du « o » et rejoint SA
+    [sur(CT, RT, -80), [sur(CT, RT, -80)[0], 40], [352, 40], [352, sur(CT, RT, -62)[1]]],
   ],
+  poses: [
+    { a: -120, R: RT, r: 19, genre: "initiales", texte: "AK" },
+    { a: -100, R: RT, r: 22, genre: "icone", icone: "message", compte: { icone: "message", n: 12, dx: -20, dy: 40 } },
+    { a: -80, R: RT, r: 29, genre: "o" },
+    { a: -62, R: RT, r: 18, genre: "initiales", texte: "SA" },
+    { a: 120, R: RT, r: 21, genre: "icone", icone: "ampoule" },
+    { a: 101, R: RT, r: 18, genre: "initiales", texte: "KM" },
+    { a: 80, R: RT, r: 21, genre: "vif", icone: "coche" },
+    { a: 62, R: RT, r: 18, genre: "initiales", texte: "AD" },
+  ],
+  libres: [{ x: 352, y: 40, r: 15, genre: "etincelle", icone: "etincelle" }],
+  marques: [],
 };
 
 function Bulle({ n, i, ombre }: { n: Noeud; i: number; ombre: string }) {
@@ -139,8 +182,14 @@ function Bulle({ n, i, ombre }: { n: Noeud; i: number; ombre: string }) {
 }
 
 function Dessin({ s, className, id }: { s: Scene; className: string; id: string }) {
-  const [cx, cy] = [s.l / 2, s.h / 2];
   const ombre = `cm-ombre-${id}`;
+  const noeuds: Noeud[] = [
+    ...s.poses.map(({ a, R, ...n }) => {
+      const [x, y] = sur(s.c, R, a);
+      return { ...n, x, y };
+    }),
+    ...s.libres,
+  ];
   return (
     <svg className={className} viewBox={`0 0 ${s.l} ${s.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
@@ -149,21 +198,37 @@ function Dessin({ s, className, id }: { s: Scene; className: string; id: string 
         </filter>
       </defs>
       {s.cercles.map((r) => (
-        <circle key={r} cx={cx} cy={cy} r={r} className={r === s.complet ? "cm-cercle cm-cercle-plein" : "cm-cercle"} />
+        <circle key={r} cx={s.c[0]} cy={s.c[1]} r={r} className={r === s.complet ? "cm-cercle cm-cercle-plein" : "cm-cercle"} />
       ))}
-      {s.fils.map((f, i) => (
-        <path key={i} d={courbe(f)} className="cm-fil" />
+      {s.arcs.map((a, i) => (
+        <path key={`a${i}`} d={arc(s.c, a.R, a.de, a.a)} className="cm-fil" />
       ))}
-      {s.noeuds.map((n, i) => (
+      {s.branches.map((b, i) => (
+        <path key={`b${i}`} d={branche(b)} className="cm-fil" />
+      ))}
+      {s.marques.map((m, i) => {
+        const [x, y] = sur(s.c, m.R, m.a);
+        return (
+          <g key={`m${i}`} className="cm-n-compte">
+            <svg x={x - 7} y={y - 7} width={14} height={14} viewBox="0 0 24 24">
+              <Icone nom={m.icone} />
+            </svg>
+            <text x={x + 12} y={y}>
+              {m.n}
+            </text>
+          </g>
+        );
+      })}
+      {noeuds.map((n, i) => (
         <Bulle key={i} n={n} i={i} ombre={ombre} />
       ))}
       {s.etiquette && (
         <g className="cm-n-flotte">
-          <rect x={s.etiquette.x - 10} y={s.etiquette.y - 17} width={168} height={34} rx={17} className="cm-n-fond" />
-          <svg x={s.etiquette.x + 2} y={s.etiquette.y - 8} width={16} height={16} viewBox="0 0 24 24" className="cm-n-ok">
+          <rect x={s.etiquette[0]} y={s.etiquette[1] - 17} width={168} height={34} rx={17} className="cm-n-fond" />
+          <svg x={s.etiquette[0] + 12} y={s.etiquette[1] - 8} width={16} height={16} viewBox="0 0 24 24" className="cm-n-ok">
             <Icone nom="coche" />
           </svg>
-          <text x={s.etiquette.x + 24} y={s.etiquette.y} className="cm-n-etiquette">
+          <text x={s.etiquette[0] + 34} y={s.etiquette[1]} className="cm-n-etiquette">
             Réponse trouvée
           </text>
         </g>
