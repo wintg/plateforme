@@ -848,3 +848,6 @@ html[data-theme="clair"] .lt-cadre-motif { background-image: url("/kit/letou_mot
 /* Seulement les logos qui défilent, sans titre : une bande fine. */
 .lt-partenaires { padding: clamp(1rem, 2vw, 1.5rem) 0; }
 .lt-partenaires-ligne { margin-top: 0; }
+/* Même écart au-dessus et au-dessous de la bande des logos, entre les deux grandes cartes (plus serré). */
+.cr-haut { padding-bottom: 0; }
+.lt-partenaires { padding: clamp(0.9rem, 1.6vw, 1.25rem) 0; }
