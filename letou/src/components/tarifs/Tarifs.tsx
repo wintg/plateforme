@@ -202,7 +202,7 @@ function useBarre() {
 /**
  * La page Tarifs, pour montrer les plans (le paiement viendra ensuite, donc pas de bouton d'achat) : la carte au motif
  * en haut, puis un seul grand panneau de choix (le plan et le rythme, chacun sur une ligne ; le plan choisi en grand,
- * ce qu'il donne et ce qu'il ne donne pas ; orange pour le plan mis en avant), puis les crédits en liste, comme un menu.
+ * ce qu'il donne ; orange pour le plan mis en avant), puis les crédits en liste, comme un menu.
  * Tout vient de /wintg/tarifs.
  */
 export function Tarifs({ t }: { t: DonneesTarifs }) {
@@ -402,7 +402,6 @@ function PlanChoisi({
     plan.parPersonne ? personnes : 1,
   );
   const inclus = t.avantages.filter((a) => a.plans.includes(plan.id));
-  const exclus = t.avantages.filter((a) => !a.plans.includes(plan.id));
   return (
     <div className="tf-corps">
       <div className="tf-gauche">
@@ -473,19 +472,6 @@ function PlanChoisi({
             <li className="tf-vide">Le détail arrive bientôt.</li>
           )}
         </ul>
-        {exclus.length > 0 && (
-          <>
-            <p className="tf-liste-titre">Pas inclus</p>
-            <ul className="tf-liste tf-liste-sans">
-              {exclus.map((a) => (
-                <li key={a.id}>
-                  <i aria-hidden="true" />
-                  {a.texte}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </div>
     </div>
   );

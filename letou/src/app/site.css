@@ -1269,7 +1269,7 @@ a.cm-logo:hover { color: var(--accent-ink); border-color: var(--accent); scale: 
 
 /* ================================================================ Tarifs (/tarifs) : pour montrer les plans (pas encore
    de paiement, donc pas de bouton d'achat). En haut la carte au motif ; puis un seul grand panneau de choix (le plan et
-   le rythme, chacun sur une ligne ; le plan choisi en grand, inclus / pas inclus ; orange pour le plan mis en avant) ;
+   le rythme, chacun sur une ligne ; le plan choisi en grand et ce qu'il inclut ; orange pour le plan mis en avant) ;
    puis les crédits en liste, comme un menu. Rien de penché, le même écart partout, tout en rem. */
 .tf, .tf-hero { --tf-espace: clamp(3rem, 7vw, 5rem); }
 .tf-hero { min-height: 0; padding: clamp(3.5rem, 9vw, 6.5rem) 1rem; }
@@ -1304,7 +1304,7 @@ a.cm-logo:hover { color: var(--accent-ink); border-color: var(--accent); scale: 
 .tf-option[data-on="oui"] { background: var(--p-texte, var(--ink)); color: var(--p-fond, var(--bg)); }
 .tf-choix[data-pret="oui"] .tf-option[data-on="oui"] { background: transparent; }
 .tf-option[data-on="oui"] em { color: inherit; opacity: 0.75; }
-/* Le plan choisi : à gauche le nom et le prix, à droite inclus / pas inclus ; il apparaît en fondu à chaque choix */
+/* Le plan choisi : à gauche le nom et le prix, à droite ce qu'il inclut ; il apparaît en fondu à chaque choix */
 .tf-corps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 3rem; padding-top: 2rem; border-top: 0.0625rem solid var(--p-ligne); animation: tf-change 0.45s var(--ease-out) both; }
 @keyframes tf-change { from { opacity: 0; } }
 .tf-gauche { display: flex; flex-direction: column; gap: 1rem; }
@@ -1319,13 +1319,10 @@ a.cm-logo:hover { color: var(--accent-ink); border-color: var(--accent); scale: 
 .tf-detail-fort { font-weight: 700; color: var(--p-texte); }
 .tf-droite { display: grid; align-content: start; gap: 0.75rem; }
 .tf-liste-titre { font-family: var(--mono); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--p-doux); }
-.tf-liste + .tf-liste-titre { margin-top: 0.75rem; }
 .tf-liste { display: grid; gap: 0.6rem; list-style: none; font-size: 0.95rem; font-weight: 600; line-height: 1.35; }
 .tf-liste li { display: flex; align-items: flex-start; gap: 0.65rem; }
 .tf-liste i { flex-shrink: 0; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-top: 0.05rem; border-radius: 50%; background: var(--p-point); color: var(--p-fond); }
 .tf-liste i svg { width: 0.8rem; height: 0.8rem; stroke-width: 3; }
-.tf-liste-sans li { font-weight: 500; color: var(--p-doux); }
-.tf-liste-sans i { background: transparent; border: 0.0625rem solid var(--p-ligne); }
 .tf-liste .tf-vide { font-weight: 500; color: var(--p-doux); }
 .tf-compteur { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; max-width: 18rem; padding: 0.3rem; border-radius: 999rem; border: 0.0625rem solid var(--p-ligne); }
 .tf-compteur button { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: color-mix(in srgb, var(--p-texte) 8%, transparent); font-family: var(--mono); font-size: 1.2rem; font-weight: 700; }
