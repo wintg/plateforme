@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { redirect } from "next/navigation";
 import { DiscussionPage } from "@/components/discussion/DiscussionPage";
-import { Connexion } from "@/components/site/Connexion";
 import { Entete } from "@/components/site/Entete";
 import { getCurrentUser } from "@/lib/auth";
 import { lienCommunaute, lireReglages } from "@/lib/reglages";
@@ -19,12 +19,13 @@ export const viewport: Viewport = { interactiveWidget: "resizes-content" };
  */
 export default async function PageDiscussion() {
   const [user, reglages] = await Promise.all([getCurrentUser(), lireReglages()]);
+  // Il faut un compte pour discuter avec letou : sans compte, la connexion s'ouvre sur l'accueil.
+  if (!user) redirect("/?connexion=email");
   const prenom = user?.name?.trim().split(/\s+/)[0] || null;
   return (
     <div className="lt lt-discussion">
-      <Entete connecte={Boolean(user)} communaute={lienCommunaute(reglages)} />
-      {!user && <Connexion depart={null} erreur={null} />}
-      <DiscussionPage connecte={Boolean(user)} prenom={prenom} />
+      <Entete connecte communaute={lienCommunaute(reglages)} />
+      <DiscussionPage connecte prenom={prenom} />
     </div>
   );
 }

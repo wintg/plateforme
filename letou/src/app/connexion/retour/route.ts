@@ -8,6 +8,8 @@ export async function GET(req: NextRequest) {
   // Parti de l'accueil (cookie posé par /connexion/tchin) : on y revient, la conversation s'ouvre à l'adresse.
   const accueil = req.cookies.get("letou_depuis")?.value === "accueil";
   const adresse = accueil ? `${env.appUrl}/?connexion=email` : `${env.appUrl}/connexion?etape=email`;
+  // Un message tapé sans compte attend sur /discussion (cookie posé par la zone de saisie).
+  const discussion = req.cookies.get("letou_apres")?.value === "discussion";
   const vers = (url: string) => {
     const res = NextResponse.redirect(url);
     if (accueil) res.cookies.delete("letou_depuis");
@@ -23,5 +25,5 @@ export async function GET(req: NextRequest) {
     console.error("Connexion Tchin :", err);
     return vers(`${adresse}&erreur=compte`);
   }
-  return vers(`${env.appUrl}/tableau-de-bord`);
+  return vers(`${env.appUrl}${discussion ? "/discussion" : "/tableau-de-bord"}`);
 }

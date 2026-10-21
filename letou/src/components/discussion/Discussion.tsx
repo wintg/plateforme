@@ -5,7 +5,7 @@ import { Icone } from "@/components/site/Icone";
 import { LetouO } from "@/components/site/LetouO";
 import { Saisie } from "@/components/site/Saisie";
 import type { Niveau } from "@/lib/ai/models";
-import { type PieceJointe, prendreDepart, voirDepart } from "@/lib/discussion";
+import { messageEnAttente, type PieceJointe, prendreDepart, reprendreApresConnexion, voirDepart } from "@/lib/discussion";
 import { markdown } from "@/lib/markdown";
 
 /**
@@ -59,11 +59,12 @@ function lireGarde(): Msg[] {
 
 // Rendue seulement dans le navigateur (DiscussionPage) : elle lit l'onglet dès le départ.
 export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: string | null }) {
-  // Un message venu de l'accueil ouvre une nouvelle discussion ; sinon on reprend celle de l'onglet.
-  const [messages, setMessages] = useState<Msg[]>(() => (voirDepart() ? [] : lireGarde()));
+  // Un message venu de l'accueil (ou tapé avant de se connecter) ouvre une nouvelle discussion ; sinon on reprend
+  // celle de l'onglet.
+  const [messages, setMessages] = useState<Msg[]>(() => (voirDepart() || messageEnAttente() ? [] : lireGarde()));
   const [enCours, setEnCours] = useState(false);
   // Lettres déjà affichées de la réponse en cours (une discussion reprise s'affiche d'un coup).
-  const [vu, setVu] = useState(() => (voirDepart() ? 0 : Number.MAX_SAFE_INTEGER));
+  const [vu, setVu] = useState(() => (voirDepart() || messageEnAttente() ? 0 : Number.MAX_SAFE_INTEGER));
   const [ouvert, setOuvert] = useState<string | null>(null); // la réflexion dépliée
   const fil = useRef<HTMLDivElement>(null);
   const collerEnBas = useRef(true);
@@ -146,8 +147,10 @@ export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: st
     if (demarre.current) return;
     demarre.current = true;
     const depart = prendreDepart();
-    // Le message de l'accueil part juste après le premier affichage de la page.
+    const attente = reprendreApresConnexion();
+    // Le message de l'accueil (ou celui tapé avant de se connecter) part juste après le premier affichage.
     if (depart) queueMicrotask(() => void envoyer(depart.texte, depart.pieces, depart.effort, []));
+    else if (attente) queueMicrotask(() => void envoyer(attente.texte, [], attente.effort, []));
   }, [envoyer]);
 
   // On garde la discussion dans l'onglet (sans les fichiers joints), une fois la réponse finie.

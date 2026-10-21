@@ -44,15 +44,17 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
 - **Accueil = discussion seule** (21 oct. 2026) : la carte du haut (`Createur.tsx`, styles `cr-*`), les logos des
   partenaires de Wintg qui défilent (`wintg.group/partenaires.json`, `lib/partenaires.ts`, sans letou ; `Partenaires.tsx`),
   puis directement le pied. La zone de saisie est partagée (`components/site/Saisie.tsx`) : « + » pour 3 images ou PDF
-  au plus, texte, logo de letou + « Discussion libre », l'effort (les 6 niveaux visibles ; sans compte Faible seulement,
-  connecté Faible ou Moyen, jamais plus : `EFFORTS_DISCUSSION` dans `lib/discussion.ts`), micro (transcrit par OpenAI
+  au plus, texte, logo de letou + « Discussion libre », l'effort (les 6 niveaux visibles, Faible ou Moyen seulement,
+  le reste grisé : `EFFORTS_DISCUSSION` dans `lib/discussion.ts`), micro (transcrit par OpenAI
   `gpt-4o-transcribe` via `/api/transcription`, sinon dictée du navigateur ; `Permissions-Policy` doit garder
   `microphone=(self)`), Envoyer = bouton rond orange avec l'avion de Telegram (devient Arrêter pendant la réponse).
-  Envoyer depuis l'accueil ouvre **`/discussion`** : plein écran, ni pied ni barre latérale (design de la page letou de
+  **Il faut un compte pour utiliser un modèle** (discussion et dictée) : sans compte, Envoyer et le micro gardent le
+  message (sessionStorage + cookie `letou_apres`) et ouvrent la connexion ; après la connexion on arrive sur
+  `/discussion` où il part tout seul. `/discussion` sans compte renvoie vers `/?connexion=email`, l'API répond 401.
+  Envoyer depuis l'accueil ouvre **`/discussion`** : l'en-tête du site, ni pied ni barre latérale (design de la page letou de
   Tchin, `components/discussion/Discussion.tsx`, styles `dc-*`), réponse écrite au fil de l'eau (NDJSON de
-  `/api/discussion`), « letou réfléchit… » puis « Réflexion · N s » dépliable (le détail seulement connecté), historique
-  dans l'onglet (sessionStorage). Les comptes connectés auront ensuite leur propre page avec barre latérale.
-  Toujours l'offre « Discussion de l'accueil » (Proverbe), limitée par IP. Listes faites main : `Choix.tsx`.
+  `/api/discussion`), « letou réfléchit… » puis « Réflexion · N s » dépliable, historique dans l'onglet (sessionStorage).
+  La barre latérale des discussions viendra ensuite. Toujours l'offre « Discussion de l'accueil » (Proverbe), limitée par compte. Listes faites main : `Choix.tsx`.
 - **Pied de page** : `PiedDePage.tsx` (styles `lp-*`) : carte calée sur l'en-tête, liens dans `components/site/pied.ts`
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
   table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/wintg/pied` (table `Reglage`,

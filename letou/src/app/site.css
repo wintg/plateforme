@@ -1065,7 +1065,7 @@ html[data-theme="clair"] .dc-pied .cr-saisie { background: var(--surface); box-s
 }
 .dc-reflexion-detail strong { color: var(--muted); }
 .cr-mini { display: none; }
-@media (max-width: 380px) { .cr-mode .cr-moyen { display: none; } .cr-mode .cr-mini { display: inline; } }
+@media (max-width: 400px) { .cr-mode .cr-moyen { display: none; } .cr-mode .cr-mini { display: inline; } }
 .adm-modele-actions .adm-tester { width: auto; padding: 0 0.7rem; border: 0.0625rem solid var(--line); border-radius: 999rem; font-family: var(--mono); font-size: 0.75rem; font-weight: 600; color: var(--ink); }
 
 /* La page de discussion (21 oct. 2026, suite) : l'en-tête du site en haut, la discussion jusqu'en bas de l'écran,
