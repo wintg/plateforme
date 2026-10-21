@@ -61,12 +61,15 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
   table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/wintg/pied` (table `Reglage`,
   `lib/reglages.ts`), grand logo avec badge rond. Pages `/contact` et `/plan-du-site`.
-- **Communauté** (`/communaute`, 21 oct. 2026) : la même grande carte que le haut de l'accueil (Nuit et motif, Sable
-  en clair, pas de lueurs ni de cartes flottantes, pas de photos), le « o » de letou, « Tu ne crées pas seul. », les
-  boutons « Voir les événements » (event.wintg.group, `SITE_EVENEMENTS` dans `lib/communaute.ts`) et « Devenir
-  ambassadeur » (lien réglé dans `/wintg/pied`, réglage `ambassadeur` ; sans lien, pas de bouton), puis nos réseaux.
-  Les événements et les candidatures d'ambassadeurs se gèrent ailleurs : rien de tout ça dans letou. Pas de Discord,
-  pas de chiffres. L'en-tête, le menu et le pied mènent à `/communaute`.
+- **Communauté** (`/communaute`, 21 oct. 2026), inspirée de GitHub Discussions, « Mind Matters » et « Works with your
+  favorite tools », au kit letou, léger (pas de lueurs ni de couleurs qui ressortent, pas de photos ; styles `cm-*`) :
+  1. la grande carte au motif comme l'accueil : « La maison des créateurs letou » au centre de cercles fins, avec des
+  bulles (icônes, initiales) posées dessus (angle + rayon via `cos()` / `sin()` en `cqw`) ; boutons « Voir les événements »
+  (event.wintg.group, `SITE_EVENEMENTS` dans `lib/communaute.ts`) et « Devenir ambassadeur » (lien réglé dans
+  `/wintg/pied`, réglage `ambassadeur` ; sans lien, pas de bouton) ;
+  2. un grand texte sur plusieurs lignes (une grisée) sur une grille légère, avec de petites cartes d'exemple posées dessus ;
+  3. nos réseaux en rond autour de « Retrouve-nous sur tes réseaux préférés… », cliquables quand le lien est réglé dans
+  `/wintg/pied` (grisés sinon). Les événements et les candidatures se gèrent ailleurs. Pas de Discord, pas de chiffres.
 - **Offres letou** (nos noms, table `Offre`) : Proverbe (léger), Conte (milieu), Épopée (puissant), Légende (Fable 5.1).
   Chaque offre a une liste de modèles réels **écrits à la main** dans `/wintg/modeles` (`Offre.modeles` JSON
   `[{id, entree, sortie}]`, prix USD / million de tokens), essayés dans l'ordre : si l'un ne répond pas avant d'écrire
