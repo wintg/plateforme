@@ -24,7 +24,7 @@ export default async function AdminPied() {
   return (
     <div className="lt">
       <Toasts />
-      <AdminEntete actif="/admin/pied" />
+      <AdminEntete actif="/wintg/pied" />
       <main className="lt-conteneur">
         <PiedAdmin
           champs={CHAMPS}

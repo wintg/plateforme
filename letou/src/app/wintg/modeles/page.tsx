@@ -14,7 +14,7 @@ export default async function AdminModeles() {
   return (
     <div className="lt">
       <Toasts />
-      <AdminEntete actif="/admin/modeles" />
+      <AdminEntete actif="/wintg/modeles" />
       <main className="lt-conteneur">
         <OffresAdmin
           offres={offres.map((o) => ({ ...o, niveaux: o.niveaux as ("low" | "medium" | "high")[], niveauDefaut: o.niveauDefaut as "low" | "medium" | "high" | null }))}

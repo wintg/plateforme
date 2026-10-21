@@ -195,3 +195,27 @@ model AbonneWhatsapp {
   source    String   @default("letou")
   createdAt DateTime @default(now())
 }
+
+/// Les comptes de l'admin (/wintg) : séparés des comptes Tchin des utilisateurs. Mot de passe chiffré (scrypt).
+model AdminCompte {
+  id        String         @id @default(cuid())
+  email     String         @unique
+  /// scrypt$N$r$p$sel$empreinte (le mot de passe lui-même n'est jamais gardé)
+  hash      String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  sessions  AdminSession[]
+}
+
+/// Les sessions de l'admin (cookie letou_admin, 12 h).
+model AdminSession {
+  id        String      @id @default(cuid())
+  /// SHA-256 du jeton du cookie
+  tokenHash String      @unique
+  adminId   String
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+  admin     AdminCompte @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+}

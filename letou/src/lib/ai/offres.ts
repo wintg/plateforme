@@ -5,7 +5,7 @@ import { availableModels, MODELS, type ModelDef, type PublicModel } from "./mode
 
 /**
  * Les offres letou : nos noms de modèles (comme Haiku, Sonnet, Opus chez Anthropic). Chacune pointe vers
- * un modèle du catalogue et peut proposer des niveaux de réflexion. Gérées par l'admin (/admin/modeles).
+ * un modèle du catalogue et peut proposer des niveaux de réflexion. Gérées par l'admin (/wintg/modeles).
  * Une offre n'est proposée que si son modèle a une clé d'API configurée.
  */
 

@@ -50,12 +50,14 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   (`/api/discussion`, limité par IP). Tout le haut est en JetBrains Mono. Listes faites main : `Choix.tsx`.
 - **Pied de page** : `PiedDePage.tsx` (styles `lp-*`) : carte calée sur l'en-tête, liens dans `components/site/pied.ts`
   (un lien sans adresse = « Bientôt » ; on ajoute les vrais liens au fur et à mesure), nouvelles WhatsApp (`/api/lettre`,
-  table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/admin/pied` (table `Reglage`,
+  table `AbonneWhatsapp`), réseaux comme Tchin dont les liens se règlent dans `/wintg/pied` (table `Reglage`,
   `lib/reglages.ts`), grand logo avec badge rond. Pages `/contact` (= Communauté) et `/plan-du-site`.
 - **Offres letou** (nos noms de modèles, table `Offre`) : la plus légère sur OpenAI, celle du milieu sur Gemini, la plus
   puissante sur Claude (elle sert aussi la discussion libre). Effort Faible / Moyen / Élevé sous la liste, comme sur Claude.
-  `letou/src/lib/ai/offres.ts`, gérées dans `/admin/modeles`
-  (rôle ADMIN ou `ADMIN_EMAILS` dans le .env). Une offre n'apparaît que si la clé d'API de son fournisseur est configurée.
+  `letou/src/lib/ai/offres.ts`, gérées dans l'admin. Une offre n'apparaît que si la clé d'API de son fournisseur est configurée.
+- **Admin = `/wintg`**, séparée des comptes utilisateurs (un compte Tchin ne donne jamais accès) : e-mail + mot de passe
+  (tables `AdminCompte` / `AdminSession`, empreinte scrypt, cookie `letou_admin` 12 h, 5 essais / 15 min), `lib/admin.ts`.
+  Pages `/wintg/modeles`, `/wintg/pied`, `/wintg/compte` (changer le mot de passe). Jamais de mot de passe en clair dans le dépôt.
 - **Ne pas modifier Tchin depuis ici** : la copie `tchin/` n'est pas la dernière version du serveur. letou doit marcher
   avec Tchin tel qu'il est en ligne. Les PR #1 (API partenaire) et #2 (e-mail au gabarit letou, session Tchin ouverte
   depuis letou) attendent une mise à jour de Tchin faite par l'utilisateur ; elles ne sont pas en ligne.

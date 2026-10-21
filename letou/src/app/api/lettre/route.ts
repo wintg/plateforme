@@ -6,7 +6,7 @@ import { rateLimit } from "@/lib/rate-limit";
 
 /**
  * Les nouvelles de letou sur WhatsApp (formulaire du pied de page). Même règle de numéro que Tchin
- * (App\Support\LettreWintg) ; les numéros sont gardés dans la base de letou et visibles dans /admin/pied.
+ * (App\Support\LettreWintg) ; les numéros sont gardés dans la base de letou et visibles dans /wintg/pied.
  */
 const schema = z.object({
   indicatif: z.string().max(8).default(""),
