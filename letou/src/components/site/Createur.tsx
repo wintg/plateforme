@@ -63,7 +63,18 @@ type Reconnaissance = {
 // Le « + » : ce qu'on peut joindre pour commencer.
 type Ajout = "image" | "github" | "figma";
 
-export function Createur({ connecte, offres, modeles }: { connecte: boolean; offres: OffrePublique[]; modeles: { nom: string; invite: boolean; niveaux: Niveau[]; niveauDefaut: Niveau | null }[] }) {
+export function Createur({
+  connecte,
+  offres,
+  modeles,
+  sousLaSaisie,
+}: {
+  connecte: boolean;
+  offres: OffrePublique[];
+  modeles: { nom: string; invite: boolean; niveaux: Niveau[]; niveauDefaut: Niveau | null }[];
+  /** Juste sous la zone de saisie, avant toute discussion (les logos des partenaires). */
+  sousLaSaisie?: React.ReactNode;
+}) {
   const router = useRouter();
   const [texte, setTexte] = useState("");
   // Sans compte, on reste en discussion libre.
@@ -474,6 +485,8 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
           </div>
         </div>
       </form>
+
+      {!discussion && sousLaSaisie}
 
 
       {discussion && (
