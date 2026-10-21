@@ -256,7 +256,7 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
       {!discussion ? (
         <div className="cr-titres">
           <h1 className="cr-titre">Que vas-tu créer aujourd&apos;hui ?</h1>
-          <p className="cr-sous">Des sites web, des applications, du motion design et des logos.</p>
+          <p className="cr-sous">Sites web, apps, motion design et logos.</p>
         </div>
       ) : (
         <div className="cr-fil" ref={fil} aria-live="polite">
@@ -391,6 +391,9 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
                 <Icone nom="chevron" />
               </Choix>
             )}
+          </div>
+          <div className="cr-droite">
+            {/* Le modèle à droite, près d'Envoyer, comme sur Claude. */}
             {connecte
               ? offres.length > 0 && (
                   <Choix
@@ -422,8 +425,6 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
                     <Icone nom="chevron" />
                   </Choix>
                 )}
-          </div>
-          <div className="cr-droite">
             {connecte && type !== "discussion" && !discussion && (
               <Choix
                 valeur={mode}
