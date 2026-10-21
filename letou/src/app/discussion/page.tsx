@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { DiscussionPage } from "@/components/discussion/DiscussionPage";
+import { Connexion } from "@/components/site/Connexion";
+import { Entete } from "@/components/site/Entete";
 import { getCurrentUser } from "@/lib/auth";
+import { lienCommunaute, lireReglages } from "@/lib/reglages";
 
 export const metadata: Metadata = {
   title: "Discussion",
@@ -11,14 +14,16 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 /**
- * La discussion avec letou (21 oct. 2026) : plein écran, sans pied de page ni barre latérale, pour tous.
+ * La discussion avec letou (21 oct. 2026) : l'en-tête du site puis la discussion, sans pied de page ni barre latérale.
  * (Les comptes connectés auront ensuite leur page avec la barre latérale de leurs discussions.)
  */
 export default async function PageDiscussion() {
-  const user = await getCurrentUser();
+  const [user, reglages] = await Promise.all([getCurrentUser(), lireReglages()]);
   const prenom = user?.name?.trim().split(/\s+/)[0] || null;
   return (
     <div className="lt lt-discussion">
+      <Entete connecte={Boolean(user)} communaute={lienCommunaute(reglages)} />
+      {!user && <Connexion depart={null} erreur={null} />}
       <DiscussionPage connecte={Boolean(user)} prenom={prenom} />
     </div>
   );

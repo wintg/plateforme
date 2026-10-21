@@ -27,19 +27,38 @@ export const coutUsd = (m: ModelDef, entree: number, sortie: number) => (entree 
 
 const empreinte = (ip: string) => createHash("sha256").update(`letou-visiteur:${ip}`).digest("hex").slice(0, 16);
 
-/** La raison d'un échec en peu de mots, pour l'admin (le détail complet reste dans les journaux du serveur). */
+/** Le message d'erreur du fournisseur, lisible (les SDK renvoient parfois du JSON imbriqué). */
+function detail(err: unknown) {
+  const raw = err instanceof Error ? err.message : String(err);
+  const messages = [...raw.matchAll(/message\\*"\s*:\s*\\*"([^"\\]{5,})/g)].map((m) => m[1]);
+  return (messages.at(-1) ?? raw).replace(/\s+/g, " ").trim().slice(0, 180);
+}
+
+/**
+ * La raison d'un échec, pour l'admin seulement (page Dépenses, bouton Tester) : quelques mots, puis le message du
+ * fournisseur (jamais de clé : pour une clé refusée, on n'ajoute rien).
+ */
 export function raisonEchec(err: unknown): string {
   const status = (err as { status?: unknown })?.status;
   const msg = err instanceof Error ? err.message : String(err);
   if (err instanceof Error && err.name === "SansCle") return "pas de clé";
   if (status === 401 || status === 403) return "clé refusée";
-  if (status === 402 || /quota|credit|billing|insufficient/i.test(msg)) return "plus de crédit";
-  if (status === 404 || /not.?found|does not exist|unknown model/i.test(msg)) return "modèle introuvable";
-  if (status === 429) return "trop de demandes";
-  if (typeof status === "number" && status >= 500) return "panne du fournisseur";
-  if (status === 400) return "demande refusée";
-  if (/abort/i.test(msg)) return "arrêté";
-  return msg.slice(0, 60) || "erreur";
+  const court =
+    status === 402 || /quota|credit|billing|insufficient/i.test(msg)
+      ? "plus de crédit"
+      : status === 404 || /not.?found|does not exist|unknown model/i.test(msg)
+        ? "modèle introuvable"
+        : status === 429
+          ? "trop de demandes"
+          : typeof status === "number" && status >= 500
+            ? "panne du fournisseur"
+            : status === 400
+              ? "demande refusée"
+              : /abort/i.test(msg)
+                ? "arrêté"
+                : "erreur";
+  const d = detail(err);
+  return d && court !== "arrêté" ? `${court} : ${d}` : court;
 }
 
 export function noter(ctx: Contexte | undefined, e: Essai) {

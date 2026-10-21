@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icone } from "@/components/site/Icone";
 import { LetouO } from "@/components/site/LetouO";
@@ -10,8 +9,8 @@ import { type PieceJointe, prendreDepart, voirDepart } from "@/lib/discussion";
 import { markdown } from "@/lib/markdown";
 
 /**
- * La page de discussion avec letou (21 oct. 2026), au design de la page letou de Tchin : plein écran, ni pied de page
- * ni barre latérale. En haut le retour à l'accueil, au centre le titre, à droite « Nouvelle discussion ».
+ * La page de discussion avec letou (21 oct. 2026), au design de la page letou de Tchin : l'en-tête du site, puis la
+ * discussion jusqu'en bas de l'écran ; ni pied de page ni barre latérale. La zone de saisie est celle de l'accueil.
  * La réponse s'écrit au fil de l'eau (lettre après lettre, sans attendre la fin) ; la réflexion de letou se voit
  * (« letou réfléchit… »), son détail seulement pour un compte connecté. L'historique vit dans l'onglet (sessionStorage).
  */
@@ -178,17 +177,6 @@ export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: st
     if (z && collerEnBas.current) z.scrollTop = z.scrollHeight;
   }, [messages, vu]);
 
-  function nouvelle() {
-    arret.current?.abort();
-    setMessages([]);
-    setVu(0);
-    try {
-      sessionStorage.removeItem(CLE);
-    } catch {
-      // indisponible
-    }
-  }
-
   function reessayer() {
     const i = messages.findLastIndex((m) => m.role === "user");
     if (i < 0 || enCours) return;
@@ -202,31 +190,6 @@ export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: st
 
   return (
     <div className="dc">
-      {/* ===== En-tête ===== */}
-      <header className="dc-tete">
-        <div className="dc-col">
-          <Link href="/" className="dc-rond" aria-label="Retour à l'accueil">
-            <Icone nom="chevron" className="dc-retour" />
-          </Link>
-          <p className="dc-titre-page">
-            <span>letou</span>
-            Discussion libre
-          </p>
-          <div className="dc-tete-droite">
-            {messages.length > 0 && (
-              <button type="button" className="dc-rond" onClick={nouvelle} aria-label="Nouvelle discussion" title="Nouvelle discussion">
-                <Icone nom="nouveau" />
-              </button>
-            )}
-            {!connecte && (
-              <Link href="/connexion" className="dc-connexion">
-                Connexion
-              </Link>
-            )}
-          </div>
-        </div>
-      </header>
-
       {/* ===== Le fil ===== */}
       <div
         className="dc-fil"
@@ -289,14 +252,14 @@ export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: st
                   )}
                 </span>
                 <div className="dc-corps">
-                  {/* La réflexion : « letou réfléchit… », puis « Réflexion · 4 s » qu'on déplie (le détail, connecté). */}
+                  {/* La réflexion : « letou réfléchit… », puis « Réflexion · 4 s » qu'on déplie (connecté seulement ; grisé sinon). */}
                   {(m.etat === "attente" || m.pense) && (
                     <div className="dc-reflexion">
                       <button
                         type="button"
                         className="dc-reflexion-bouton"
                         aria-expanded={ouvert === m.id}
-                        disabled={m.etat === "attente"}
+                        disabled={!connecte || m.etat === "attente"}
                         onClick={() => setOuvert((o) => (o === m.id ? null : m.id))}
                       >
                         {m.etat === "attente" || m.etat === "pense" ? (
@@ -304,26 +267,14 @@ export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: st
                         ) : (
                           <span>Réflexion{m.duree ? ` · ${m.duree} s` : ""}</span>
                         )}
-                        {m.etat !== "attente" && <Icone nom="chevron" />}
+                        {connecte && m.etat !== "attente" && <Icone nom="chevron" />}
                       </button>
-                      {ouvert === m.id &&
-                        (connecte ? (
-                          <div
-                            className="dc-reflexion-detail dc-texte"
-                            dangerouslySetInnerHTML={{ __html: markdown(m.reflexion?.trim() || "letou a réfléchi sans laisser de notes.") }}
-                          />
-                        ) : (
-                          <p className="dc-reflexion-verrou">
-                            <Icone nom="cadenas" />
-                            <span>
-                              Le détail de ma réflexion est réservé aux comptes.{" "}
-                              <Link href="/connexion" className="lt-lien">
-                                Connecte-toi
-                              </Link>{" "}
-                              (gratuit, avec ton compte Tchin).
-                            </span>
-                          </p>
-                        ))}
+                      {connecte && ouvert === m.id && (
+                        <div
+                          className="dc-reflexion-detail dc-texte"
+                          dangerouslySetInnerHTML={{ __html: markdown(m.reflexion?.trim() || "letou a réfléchi sans laisser de notes.") }}
+                        />
+                      )}
                     </div>
                   )}
 
@@ -357,7 +308,6 @@ export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: st
           <Saisie
             connecte={connecte}
             focus
-            lignes={1}
             placeholder="Écris à letou…"
             occupe={enCours}
             surArret={() => arret.current?.abort()}
@@ -366,7 +316,7 @@ export function Discussion({ connecte, prenom }: { connecte: boolean; prenom: st
               void envoyer(texte, pieces, effort, messages);
             }}
           />
-          <p className="dc-note">letou peut se tromper : vérifie les informations importantes.</p>
+          <p className="dc-note">letou peut se tromper : vérifie l&apos;essentiel.</p>
         </div>
       </footer>
     </div>

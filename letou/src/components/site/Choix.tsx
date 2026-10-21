@@ -131,7 +131,6 @@ export function Choix<V extends string>({
           {panneau ?? (
             <>
               <p className="ch-entete">{titre}</p>
-              {lecture && <p className="ch-note">Connecte-toi pour choisir</p>}
               {liste}
               {pied}
             </>
@@ -150,7 +149,7 @@ export function Choix<V extends string>({
             />
             <div className="ch-feuille" role="dialog" aria-label={titre}>
               <div className="ch-feuille-tete">
-                <p>{titre}{lecture && <span className="ch-note"> · connecte-toi pour choisir</span>}</p>
+                <p>{titre}</p>
                 <button
                   type="button"
                   className="ch-fermer"
