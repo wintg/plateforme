@@ -27,6 +27,8 @@ export function Choix<V extends string>({
   desactive = false,
   lecture = false,
   pied,
+  panneau,
+  surFermeture,
   surDesactive,
 }: {
   valeur: V | null;
@@ -43,10 +45,23 @@ export function Choix<V extends string>({
   lecture?: boolean;
   /** Sous la liste (ex. le choix de l'effort, comme sur Claude). */
   pied?: React.ReactNode;
+  /** Un second écran qui remplace la liste (ex. l'effort, avec sa flèche retour, comme sur Claude). */
+  panneau?: React.ReactNode;
+  /** Appelé quand la liste se referme. */
+  surFermeture?: () => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [tel, setTel] = useState(false);
   const zone = useRef<HTMLDivElement>(null);
+  const fermeture = useRef(surFermeture);
+
+  useEffect(() => {
+    fermeture.current = surFermeture;
+  });
+
+  useEffect(() => {
+    if (!ouvert) fermeture.current?.();
+  }, [ouvert]);
 
   useEffect(() => {
     if (!ouvert) return;
@@ -113,10 +128,14 @@ export function Choix<V extends string>({
       </button>
       {ouvert && !tel && (
         <div className="ch-bulle" data-vers={vers}>
-          <p className="ch-entete">{titre}</p>
-          {lecture && <p className="ch-note">Connecte-toi pour choisir</p>}
-          {liste}
-          {pied}
+          {panneau ?? (
+            <>
+              <p className="ch-entete">{titre}</p>
+              {lecture && <p className="ch-note">Connecte-toi pour choisir</p>}
+              {liste}
+              {pied}
+            </>
+          )}
         </div>
       )}
       {/* La feuille sort du composant (portail) : un parent flouté ou transformé piégerait son « position: fixed ». */}
@@ -140,8 +159,12 @@ export function Choix<V extends string>({
                   Fermer
                 </button>
               </div>
-              {liste}
-              {pied}
+              {panneau ?? (
+                <>
+                  {liste}
+                  {pied}
+                </>
+              )}
             </div>
           </>,
           document.body,

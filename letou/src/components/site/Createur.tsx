@@ -35,7 +35,7 @@ const TYPES: { id: Type; nom: string; icone: NomIcone; pret: boolean }[] = [
 const MODES: { id: Mode; nom: string; detail: string; icone: NomIcone }[] = [
   { id: "auto", nom: "Auto", detail: "letou construit tout de suite", icone: "eclair" },
   { id: "plan", nom: "Plan", detail: "letou propose un plan, tu valides, puis il construit", icone: "ampoule" },
-  { id: "demander", nom: "Demander", detail: "letou pose ses questions avant de construire", icone: "main" },
+  { id: "demander", nom: "Demander la permission", detail: "letou pose ses questions avant de construire", icone: "main" },
 ];
 
 // L'effort de réflexion, comme sur Claude.
@@ -77,6 +77,8 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
   const [construction, setConstruction] = useState(false);
   const [ecoute, setEcoute] = useState(false);
   const [exemple, setExemple] = useState(0);
+  // Dans la liste des modèles : l'écran « Effort » (comme sur Claude).
+  const [vueEffort, setVueEffort] = useState(false);
   const images = useImageAttachments();
   const fichier = useRef<HTMLInputElement>(null);
   const zoneTexte = useRef<HTMLTextAreaElement>(null);
@@ -402,7 +404,9 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
                     className="cr-puce cr-puce-modele"
                     options={offres.map((o) => ({ valeur: o.id, titre: o.label }))}
                     onChange={choisirOffre}
-                    pied={offre && offre.niveaux.length > 0 && <Effort niveaux={offre.niveaux} valeur={niveau} onChange={setNiveau} />}
+                    surFermeture={() => setVueEffort(false)}
+                    pied={offre && offre.niveaux.length > 0 && <LigneEffort valeur={niveau} onClick={() => setVueEffort(true)} />}
+                    panneau={vueEffort && offre && offre.niveaux.length > 0 ? <Effort niveaux={offre.niveaux} valeur={niveau} onChange={setNiveau} retour={() => setVueEffort(false)} /> : undefined}
                   >
                     <span>{offre?.label}</span>
                     {offre && niveau && offre.niveaux.length > 0 && <span className="cr-effort-court">{EFFORT[niveau]}</span>}
@@ -418,20 +422,28 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
                     surDesactive={() => verrou("choisir ton modèle")}
                     options={modeles.map((m) => ({ valeur: m.nom, titre: m.nom }))}
                     onChange={() => {}}
-                    pied={vitrine.niveaux.length > 0 && <Effort niveaux={vitrine.niveaux} valeur={vitrine.niveauDefaut} onChange={() => verrou("régler l'effort")} />}
+                    surFermeture={() => setVueEffort(false)}
+                    pied={vitrine.niveaux.length > 0 && <LigneEffort valeur={vitrine.niveauDefaut} onClick={() => setVueEffort(true)} />}
+                    panneau={vueEffort && vitrine.niveaux.length > 0 ? <Effort niveaux={vitrine.niveaux} valeur={vitrine.niveauDefaut} onChange={() => verrou("régler l'effort")} retour={() => setVueEffort(false)} /> : undefined}
                   >
                     <span>{vitrine.nom}</span>
                     {vitrine.niveauDefaut && <span className="cr-effort-court">{EFFORT[vitrine.niveauDefaut]}</span>}
                     <Icone nom="chevron" />
                   </Choix>
                 )}
-            {connecte && type !== "discussion" && !discussion && (
+            {!discussion && (
               <Choix
                 valeur={mode}
                 titre="Comment letou travaille"
                 className="cr-puce"
+                lecture={!connecte}
+                surDesactive={() => verrou("choisir comment letou travaille")}
                 options={MODES.map((m) => ({ valeur: m.id, titre: m.nom }))}
-                onChange={(v) => setMode(v)}
+                onChange={(v) => {
+                  setMode(v);
+                  // Un mode sert à créer : on quitte la discussion libre.
+                  if (type === "discussion") setType("site");
+                }}
               >
                 <Icone nom={modeActuel.icone} />
                 <span className="cr-masquer-tel">{modeActuel.nom}</span>
@@ -474,30 +486,44 @@ export function Createur({ connecte, offres, modeles }: { connecte: boolean; off
   );
 }
 
-/** L'effort, comme sur Claude : une ligne « Effort  Moyen › » sous les modèles, qui déplie ses choix. */
-function Effort({ niveaux, valeur, onChange }: { niveaux: Niveau[]; valeur: Niveau | null; onChange: (n: Niveau) => void }) {
-  const [ouvert, setOuvert] = useState(false);
+/** Sous les modèles : la ligne « Effort  Moyen › », qui ouvre l'écran de l'effort (comme sur Claude). */
+function LigneEffort({ valeur, onClick }: { valeur: Niveau | null; onClick: () => void }) {
   return (
     <div className="cr-effort">
-      <button type="button" className="cr-effort-ligne" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
+      <button type="button" className="cr-effort-ligne" onClick={onClick}>
         <span>Effort</span>
         <span>{valeur ? EFFORT[valeur] : ""}</span>
         <Icone nom="chevron" />
       </button>
-      {ouvert && (
-        <ul className="ch-liste" role="listbox" aria-label="Effort">
-          {niveaux.map((n) => (
-            <li key={n}>
-              <button type="button" role="option" aria-selected={valeur === n} className="ch-option" onClick={() => onChange(n)}>
-                <span className="ch-texte">
-                  <span className="ch-titre">{EFFORT[n]}</span>
+    </div>
+  );
+}
+
+/** L'écran de l'effort : une flèche retour, puis Faible, Moyen (recommandé) et Élevé. */
+function Effort({ niveaux, valeur, onChange, retour }: { niveaux: Niveau[]; valeur: Niveau | null; onChange: (n: Niveau) => void; retour: () => void }) {
+  return (
+    <div className="cr-effort-ecran">
+      <div className="cr-effort-tete">
+        <button type="button" onClick={retour} aria-label="Retour aux modèles">
+          <Icone nom="fleche" />
+        </button>
+        <p>Effort</p>
+      </div>
+      <ul className="ch-liste" role="listbox" aria-label="Effort">
+        {niveaux.map((n) => (
+          <li key={n}>
+            <button type="button" role="option" aria-selected={valeur === n} className="ch-option" onClick={() => onChange(n)}>
+              <span className="ch-texte">
+                <span className="ch-titre">
+                  {EFFORT[n]}
+                  {n === "medium" && <span className="ch-badge">Recommandé</span>}
                 </span>
-                {valeur === n && <Icone nom="coche" className="ch-coche" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+              </span>
+              {valeur === n && <Icone nom="coche" className="ch-coche" />}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
