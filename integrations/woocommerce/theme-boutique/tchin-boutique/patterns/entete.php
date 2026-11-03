@@ -23,6 +23,7 @@
 <!-- wp:navigation-link {"label":"Vêtements","url":"/categorie-produit/vetements/","kind":"custom","isTopLevelLink":true} /-->
 <!-- wp:navigation-link {"label":"Maison","url":"/categorie-produit/maison/","kind":"custom","isTopLevelLink":true} /-->
 <!-- wp:navigation-link {"label":"Accessoires","url":"/categorie-produit/accessoires/","kind":"custom","isTopLevelLink":true} /-->
+<!-- wp:navigation-link {"label":"Carte cadeau","url":"/carte-cadeau/","kind":"custom","isTopLevelLink":true} /-->
 <!-- wp:navigation-link {"label":"Comment payer","url":"/#payer","kind":"custom","isTopLevelLink":true} /-->
 <!-- /wp:navigation -->
 

@@ -51,7 +51,7 @@
 <p>Elle utilise une ancienne façon d'encaisser (votre propre formulaire de paiement, ou un abonnement prélevé sur un numéro donné par vous), retirée de l'API. Passez à la feuille en trois étapes : voir <a href="/tchin/reference#retirees">les méthodes retirées</a>.</p>
 
 <h2 id="sans-code">Je n'ai pas de développeur</h2>
-<p>Sans code, créez des <strong>liens de paiement</strong> depuis votre compte Tchin (une adresse à partager, un bouton à coller sur votre site), ou demandez à Letou de les créer pour vous. Les intégrations prêtes à l'emploi (WooCommerce, Shopify…) sont annoncées sur la page Intégration de tchin.tech.</p>
+<p>Sans code, créez des <strong>liens de paiement</strong> depuis votre compte Tchin (une adresse à partager, un bouton à coller sur votre site), ou demandez à Letou de les créer pour vous. Sur WordPress et WooCommerce, l'extension Tchin s'installe en un clic : voir <a href="/tchin/woocommerce">WordPress et WooCommerce</a>. Les autres intégrations (Shopify…) sont annoncées sur la page Intégration de tchin.tech.</p>
 
 <h2 id="aide">Une autre question ?</h2>
 <p>Écrivez-nous sur WhatsApp au <a href="https://wa.me/22873384990" target="_blank" rel="noopener">+228 73 38 49 90</a> avec le <code>token</code> de l'opération concernée, ou depuis <a href="https://tchin.tech" target="_blank" rel="noopener">tchin.tech</a>. Letou, l'assistant de votre compte, connaît cette documentation et écrit le code avec vous. Ne partagez jamais votre clé secrète, même avec nous.</p>

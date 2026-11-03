@@ -148,7 +148,7 @@ TXT]) ?>
   };
 </script>
 TXT]) ?>
-<p>Pour la feuille à vos couleurs, ajoutez <code>apparence</code> à <code>TchinPay.open</code> (facultatif, rien d’autre ne change) : voir <a href="/tchin/paiements/#apparence">Aux couleurs de votre site</a>. Avec WooCommerce, tout se règle sans code : <a href="/tchin/woocommerce">WooCommerce</a>.</p>
+<p>Pour la feuille à vos couleurs, ajoutez <code>apparence</code> à <code>TchinPay.open</code> (facultatif, rien d’autre ne change) : voir <a href="/tchin/paiements/#apparence">Aux couleurs de votre site</a>. Avec WordPress ou WooCommerce, tout se règle sans code : <a href="/tchin/woocommerce">WordPress et WooCommerce</a>.</p>
 <?= captures([['paiement-mobile-money-telephone.png', 'Le client choisit son pays, son réseau et son numéro, puis valide sur son téléphone.', 'tel']]) ?>
 
 <h2 id="webhook">5. Recevoir le résultat (webhook)</h2>

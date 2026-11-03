@@ -250,3 +250,9 @@ img { max-width: 100%; height: auto; }
 	.tb-pied__colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.admin-bar .tb-haut { top: 0; }
 }
+
+/* La page « Carte cadeau » : le bouton Tchin hors de la caisse */
+.tb-cadeau__intro { max-width: 40rem; margin: 0 auto 1.5rem !important; color: var(--brun, #6E5846); font-size: 1.05rem; text-align: center; }
+.tb-page .tchin-bouton { max-width: 30rem; }
+.tb-cadeau__note { max-width: 40rem; margin: 1.5rem auto 0 !important; color: var(--brun, #6E5846); font-size: .9rem; text-align: center; }
+.tb-cadeau__note code { padding: .1rem .4rem; border-radius: .4rem; background: #F4EDE4; font-size: .8rem; overflow-wrap: anywhere; }

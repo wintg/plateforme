@@ -1,0 +1,207 @@
+/*
+ * Tchin : la page de l'extension dans l'administration, entièrement au design de Tchin (encre, crème, orange ;
+ * Slabo 27px). Son propre formulaire, ses onglets ; rien de WooCommerce ni de WordPress n'y est repris. Tailles en rem.
+ */
+@font-face { font-family: 'Tchin Slabo'; src: url('../fonts/slabo-27px.woff2') format('woff2'); font-display: swap; }
+
+body.toplevel_page_tchin #wpcontent, body.toplevel_page_tchin #wpbody-content { background: #FDF6EC; }
+body.toplevel_page_tchin #wpfooter, body.toplevel_page_tchin .woocommerce-layout__header, body.toplevel_page_tchin .woocommerce-layout__activity-panel { display: none !important; }
+body.toplevel_page_tchin #wpbody-content > .notice, body.toplevel_page_tchin #wpbody-content > .updated, body.toplevel_page_tchin #wpbody-content > .error { max-width: 72rem; margin: 1rem auto 0 !important; padding: .6rem 1.1rem !important; border: 0 !important; border-radius: 1rem !important; box-shadow: none !important; font-family: 'Tchin Slabo', Georgia, serif; }
+body.toplevel_page_tchin #wpbody-content > .notice p { margin: 0 !important; padding: 0 !important; font-size: .9rem; }
+body.toplevel_page_tchin .wrap.tchin-r { margin-top: 0; margin-right: 1.25rem; }
+
+.tchin-r { --encre: #161616; --creme: #FDF6EC; --orange: #E17A21; --sable: #EADFD0; --brun: #6E5846; max-width: 72rem; margin: 0 auto 3rem; color: var(--encre); font-family: 'Tchin Slabo', Georgia, 'Times New Roman', serif; font-size: 1rem; line-height: 1.45; }
+.tchin-r *, .tchin-r *::before, .tchin-r *::after { box-sizing: border-box; }
+.tchin-r h1, .tchin-r h2 { margin: 0; color: inherit; font-family: inherit; font-weight: 400; letter-spacing: -.01em; }
+.tchin-r small { font-size: .8rem; }
+.tchin-r [hidden] { display: none !important; }
+
+/* La barre du haut : le logo, les onglets, Enregistrer (elle reste en vue en faisant défiler) */
+.tchin-r__barre { position: sticky; top: 2rem; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem 0 .85rem; background: #FDF6EC; }
+.tchin-r__barre-logo { width: 5.4rem; height: auto; }
+.tchin-r__onglets { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border-radius: 999px; background: #F1E9DF; }
+.tchin-r__onglets a { padding: .5rem 1rem; border-radius: 999px; color: #4A3A2C; font-size: .88rem; line-height: 1.2; text-decoration: none; transition: background-color .15s, color .15s; }
+.tchin-r__onglets a:hover { color: var(--encre); background: rgba(255, 255, 255, .6); }
+.tchin-r__onglets a.actif { background: var(--encre); color: var(--creme); }
+.tchin-r__onglets a:focus { box-shadow: none; }
+.tchin-r__modifie { padding: .35rem .85rem; border-radius: 999px; background: #FDE7D2; color: #8A3A06; font-size: .8rem; }
+.tchin-r__barre .tchin-r__bouton { margin-left: auto; }
+.tchin-r__bouton { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .65rem 1.6rem; border: 0; border-radius: 999px; background: var(--encre); color: var(--creme); font: inherit; font-size: .95rem; line-height: 1; cursor: pointer; transition: background-color .15s, transform .15s; }
+.tchin-r__bouton:hover, .tchin-r__bouton:focus-visible { background: #000; color: var(--creme); }
+.tchin-r__bouton:active { transform: scale(.98); }
+.tchin-r__bouton:disabled { opacity: .55; cursor: wait; }
+.tchin-r__bouton--clair { background: #F1E9DF; color: var(--encre); }
+.tchin-r__bouton--clair:hover, .tchin-r__bouton--clair:focus-visible { background: #E8DDD0; color: var(--encre); }
+.tchin-r__bouton--petit { min-height: 2.25rem; padding: .45rem 1rem; font-size: .85rem; }
+.tchin-r__bouton:focus-visible, .tchin-r a:focus-visible { outline: .125rem solid var(--orange); outline-offset: .15rem; }
+
+/* La tête : noire, le logo blanc, les états */
+.tchin-r__tete { display: grid; grid-template-columns: auto 1fr; gap: 1rem 1.5rem; align-items: center; padding: 1.75rem; border-radius: 1.75rem; background: var(--encre); color: var(--creme); }
+.tchin-r__tete-logo { width: 8rem; height: auto; }
+.tchin-r__tete h2 { font-size: 1.5rem; }
+.tchin-r__tete p { margin: .3rem 0 0; max-width: 40rem; color: rgba(253, 246, 236, .62); font-size: .92rem; }
+.tchin-r__etats { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.tchin-r__etats li { margin: 0; padding: .35rem .85rem; border-radius: 999px; font-size: .8rem; }
+.tchin-r__etats .bon { background: rgba(34, 197, 94, .16); color: #86EFAC; }
+.tchin-r__etats .mauvais { background: rgba(239, 68, 68, .18); color: #FCA5A5; }
+.tchin-r__etats .test { background: rgba(225, 122, 33, .2); color: #FDBA74; }
+.tchin-r__etats .neutre { background: rgba(253, 246, 236, .1); color: rgba(253, 246, 236, .7); }
+
+/* La grille : les réglages à gauche, l'apparence à droite */
+.tchin-r__grille { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.25rem; margin-top: 1.25rem; align-items: start; }
+.tchin-r__colonne { display: grid; gap: 1.25rem; }
+.tchin-r__carte { padding: 1.5rem; border: .0625rem solid var(--sable); border-radius: 1.5rem; background: #FFFFFF; }
+.tchin-r__carte h2 { font-size: 1.2rem; }
+.tchin-r__carte--apparence { position: sticky; top: 6rem; }
+.tchin-r__aide { margin: .35rem 0 0; color: var(--brun); font-size: .88rem; }
+.tchin-r__note { color: var(--brun); }
+
+/* Les champs */
+.tchin-r__champ { display: grid; gap: .4rem; margin-top: 1.15rem; }
+.tchin-r__etiquette { display: flex; align-items: center; gap: .5rem; color: var(--brun); font-size: .85rem; }
+.tchin-r__pastille { padding: .1rem .55rem; border-radius: 999px; background: #DCFCE7; color: #15803D; font-size: .72rem; font-style: normal; }
+.tchin-r .tchin-r__saisie { width: 100%; max-width: none; min-height: 2.9rem; margin: 0; padding: .7rem 1rem; border: .0625rem solid #E5D9CA; border-radius: .9rem; background: #FFFDF9; box-shadow: none; color: var(--encre); font: inherit; font-size: .95rem; transition: border-color .15s, box-shadow .15s; }
+.tchin-r textarea.tchin-r__saisie { min-height: 5.5rem; resize: vertical; }
+.tchin-r .tchin-r__saisie:focus { border-color: var(--encre); outline: 0; box-shadow: 0 0 0 .2rem rgba(225, 122, 33, .2); }
+.tchin-r .tchin-r__saisie--code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; letter-spacing: .01em; }
+.tchin-r__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; }
+.tchin-r__resultat { color: var(--brun); font-size: .85rem; }
+.tchin-r__resultat.bon { color: #15803D; }
+.tchin-r__resultat.mauvais { color: #B91C1C; }
+
+/* L'interrupteur */
+.tchin-r__interrupteur { position: relative; display: flex; align-items: flex-start; gap: .85rem; margin-top: 1.15rem; cursor: pointer; }
+.tchin-r__interrupteur input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.tchin-r__glissiere { position: relative; flex: none; width: 2.75rem; height: 1.6rem; margin-top: .1rem; border-radius: 999px; background: #E5D9CA; transition: background-color .2s; }
+.tchin-r__glissiere::after { content: ''; position: absolute; top: .2rem; left: .2rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #FFFFFF; transition: transform .2s; }
+.tchin-r__interrupteur input:checked + .tchin-r__glissiere { background: var(--encre); }
+.tchin-r__interrupteur input:checked + .tchin-r__glissiere::after { transform: translateX(1.15rem); }
+.tchin-r__interrupteur input:focus-visible + .tchin-r__glissiere { outline: .125rem solid var(--orange); outline-offset: .15rem; }
+.tchin-r__interrupteur b { display: block; font-weight: 400; }
+.tchin-r__interrupteur small { display: block; color: var(--brun); }
+
+/* Le choix du mode : deux segments */
+.tchin-r__segments { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; padding: .3rem; border-radius: 1.1rem; background: #F4EDE4; }
+.tchin-r__segments label { position: relative; cursor: pointer; }
+.tchin-r__segments input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.tchin-r__segments span { display: block; padding: .6rem .9rem; border-radius: .85rem; text-align: center; transition: background-color .15s, color .15s; }
+.tchin-r__segments b { display: block; font-weight: 400; }
+.tchin-r__segments small { color: var(--brun); }
+.tchin-r__segments input:checked + span { background: var(--encre); color: var(--creme); }
+.tchin-r__segments input:checked + span small { color: rgba(253, 246, 236, .6); }
+.tchin-r__segments input:focus-visible + span { outline: .125rem solid var(--orange); outline-offset: .1rem; }
+
+/* Les règles de la caisse, l'alerte des retraits */
+.tchin-r__regles { display: grid; gap: .5rem; margin: 1.25rem 0 0; padding: 1rem 1.1rem; border-radius: 1rem; background: #F8F2EA; list-style: none; }
+.tchin-r__regles li { position: relative; margin: 0; padding-left: 1.1rem; color: #4A3A2C; font-size: .86rem; }
+.tchin-r__regles li::before { content: ''; position: absolute; top: .5rem; left: 0; width: .4rem; height: .4rem; border-radius: 50%; background: var(--orange); }
+.tchin-r__alerte { margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 1rem; background: #FEF3C7; color: #78350F; font-size: .85rem; }
+
+/* L'adresse du webhook, les liens */
+.tchin-r__copie { display: flex; align-items: center; gap: .5rem; padding: .35rem .35rem .35rem 1rem; border-radius: 999px; background: #F4EDE4; }
+.tchin-r__copie code { flex: 1; min-width: 0; padding: 0; background: none; color: var(--encre); font-size: .8rem; overflow-wrap: anywhere; }
+.tchin-r__liens { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 1.25rem 0 0; font-size: .88rem; }
+.tchin-r__liens a { color: #A84A08; }
+
+/* Le sélecteur de couleur maison */
+.tchin-r__couleur { position: relative; }
+.tchin-r__couleur-bouton { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.9rem; padding: .35rem 1rem .35rem .4rem; border: .0625rem solid #E5D9CA; border-radius: 999px; background: #FFFDF9; color: var(--encre); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.tchin-r__couleur-bouton:hover, .tchin-r__couleur-bouton[aria-expanded="true"] { border-color: var(--encre); }
+.tchin-r__couleur-bouton i { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; box-shadow: inset 0 0 0 .0625rem rgba(22, 22, 22, .12); }
+.tchin-r__couleur-bouton span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; }
+.tchin-r__couleur-bouton span em { color: var(--brun); font-family: 'Tchin Slabo', Georgia, serif; font-style: normal; font-size: .85rem; }
+.tchin-r__palette { position: absolute; top: calc(100% + .5rem); left: 0; z-index: 60; display: grid; gap: .75rem; width: min(18rem, 100%); padding: .9rem; border: .0625rem solid var(--sable); border-radius: 1.25rem; background: #FFFFFF; box-shadow: 0 1rem 2rem -1.25rem rgba(23, 19, 16, .45); }
+.tchin-r__sv { position: relative; height: 9.5rem; border-radius: .9rem; background-image: linear-gradient(to top, #000, rgba(0, 0, 0, 0)), linear-gradient(to right, #FFF, rgba(255, 255, 255, 0)); cursor: crosshair; touch-action: none; }
+.tchin-r__sv i { position: absolute; width: 1.1rem; height: 1.1rem; margin: -.55rem 0 0 -.55rem; border: .15rem solid #FFFFFF; border-radius: 50%; box-shadow: 0 0 0 .0625rem rgba(0, 0, 0, .35); pointer-events: none; }
+.tchin-r__teinte { position: relative; height: .95rem; border-radius: 999px; background: linear-gradient(to right, #F00, #FF0, #0F0, #0FF, #00F, #F0F, #F00); cursor: pointer; touch-action: none; }
+.tchin-r__teinte i { position: absolute; top: 50%; width: 1.15rem; height: 1.15rem; margin: -.575rem 0 0 -.575rem; border: .15rem solid #FFFFFF; border-radius: 50%; box-shadow: 0 0 0 .0625rem rgba(0, 0, 0, .35); pointer-events: none; }
+.tchin-r__hex { display: flex; align-items: center; gap: .25rem; padding: 0 .9rem; border: .0625rem solid #E5D9CA; border-radius: 999px; }
+.tchin-r__hex span { color: var(--brun); font-family: ui-monospace, monospace; }
+.tchin-r .tchin-r__hex input { flex: 1; min-width: 0; min-height: 2.4rem; padding: 0; border: 0; background: none; box-shadow: none; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; text-transform: uppercase; }
+.tchin-r .tchin-r__hex input:focus { outline: 0; box-shadow: none; }
+.tchin-r__nuancier { display: grid; grid-template-columns: repeat(10, 1fr); gap: .3rem; }
+.tchin-r__nuancier button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 .0625rem rgba(22, 22, 22, .15); cursor: pointer; }
+.tchin-r__nuancier button:hover, .tchin-r__nuancier button:focus-visible { outline: .125rem solid var(--encre); outline-offset: .1rem; }
+.tchin-r__couleur-tchin { justify-self: start; padding: 0; border: 0; background: none; color: #A84A08; font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+
+/* Le choix du logo */
+.tchin-r__logos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.tchin-r__logo { position: relative; display: grid; gap: .4rem; padding: .6rem; border: .0625rem solid #E5D9CA; border-radius: 1rem; text-align: center; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.tchin-r__logo input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.tchin-r__logo-image { display: block; height: 2.4rem; border-radius: .65rem; background: #FAF5EE center / 72% auto no-repeat; }
+.tchin-r__logo--orange .tchin-r__logo-image { background-image: url('../images/tchin-logo-orange.svg'); }
+.tchin-r__logo--noir .tchin-r__logo-image { background-image: url('../images/tchin-logo-noir.svg'); }
+.tchin-r__logo--accent .tchin-r__logo-image { position: relative; }
+.tchin-r__logo--accent .tchin-r__logo-image::after { content: ''; position: absolute; inset: 0; background: var(--tchin-r-accent, #E17A21); -webkit-mask: url('../images/tchin-logo-noir.svg') center / 72% auto no-repeat; mask: url('../images/tchin-logo-noir.svg') center / 72% auto no-repeat; }
+.tchin-r__logo--aucun .tchin-r__logo-image { border: .0625rem dashed #D6C7B5; background: none; }
+.tchin-r__logo-nom { font-size: .8rem; }
+.tchin-r__logo:has(input:checked) { border-color: var(--encre); box-shadow: 0 0 0 .0625rem var(--encre); }
+.tchin-r__logo:has(input:focus-visible) { outline: .125rem solid var(--orange); outline-offset: .15rem; }
+
+/* L'aperçu : la feuille d'ordinateur en petit, aux couleurs choisies */
+.tchin-r__apercu { --c: #161616; --c-sur: #FDF6EC; --a: #E17A21; --a-sur: #161616; --p: #161616; --p-sur: #FDF6EC; display: grid; grid-template-columns: 44% 1fr; align-items: center; margin-top: 1.4rem; padding: 1rem .75rem; border-radius: 1.25rem; background: #EFE7DC; }
+.tchin-r__apercu-panneau { position: relative; z-index: 1; display: grid; gap: .2rem; padding: 1rem .9rem 1.4rem; border-radius: 1rem; background: var(--p); color: var(--p-sur); transition: background-color .2s, color .2s; }
+.tchin-r__apercu-boutique { display: flex; align-items: center; gap: .4rem; margin-bottom: .6rem; font-size: .72rem; }
+.tchin-r__apercu-boutique i { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--a); }
+.tchin-r__apercu-petit { font-size: .62rem; opacity: .6; }
+.tchin-r__apercu-titre { font-size: .8rem; }
+.tchin-r__apercu-total { margin-top: .5rem; font-size: 1.25rem; line-height: 1; }
+.tchin-r__apercu-total em { color: var(--a); font-size: .62rem; font-style: normal; }
+.tchin-r__apercu-feuille { position: relative; z-index: 2; display: grid; gap: .45rem; margin-left: -.5rem; padding: .9rem; border-radius: 1rem; background: #FFFFFF; box-shadow: 0 .75rem 1.5rem -1rem rgba(23, 19, 16, .4); }
+.tchin-r__apercu-onglets { display: grid; grid-template-columns: repeat(3, 1fr); gap: .15rem; padding: .15rem; border-radius: 999px; background: #F1EBE3; font-size: .6rem; text-align: center; }
+.tchin-r__apercu-onglets i, .tchin-r__apercu-onglets b { padding: .3rem 0; border-radius: 999px; font-style: normal; font-weight: 400; color: rgba(22, 22, 22, .6); }
+.tchin-r__apercu-onglets b { background: var(--c); color: var(--c-sur); }
+.tchin-r__apercu-champ { padding: .45rem .7rem; border: .0625rem solid #E5D9CA; border-radius: 999px; color: rgba(22, 22, 22, .4); font-size: .6rem; }
+.tchin-r__apercu-pastille { justify-self: start; padding: .15rem .5rem; border-radius: 999px; background: var(--a); color: var(--a-sur); font-size: .55rem; }
+.tchin-r__apercu-bouton { padding: .55rem; border-radius: 999px; background: var(--c); color: var(--c-sur); font-size: .68rem; text-align: center; }
+.tchin-r__apercu-definitif { color: rgba(22, 22, 22, .45); font-size: .5rem; line-height: 1.35; text-align: center; }
+.tchin-r__apercu-marque { display: flex; align-items: center; justify-content: center; gap: .3rem; color: rgba(22, 22, 22, .45); font-size: .45rem; letter-spacing: .14em; text-transform: uppercase; }
+.tchin-r__apercu-marque i { display: block; width: 2.3rem; height: .62rem; background: url('../images/tchin-logo-orange.svg') center / contain no-repeat; }
+.tchin-r__apercu[data-logo="noir"] .tchin-r__apercu-marque i { background-image: url('../images/tchin-logo-noir.svg'); }
+.tchin-r__apercu[data-logo="accent"] .tchin-r__apercu-marque i { background: var(--a); -webkit-mask: url('../images/tchin-logo-noir.svg') center / contain no-repeat; mask: url('../images/tchin-logo-noir.svg') center / contain no-repeat; }
+.tchin-r__apercu[data-logo="aucun"] .tchin-r__apercu-marque { display: none; }
+
+/* Les messages de Tchin (après l'enregistrement) */
+.tchin-r__avis { margin: 1rem 0 0; padding: .75rem 1.1rem; border-radius: 1rem; background: #FEE2E2; color: #7F1D1D; font-size: .9rem; }
+.tchin-r__avis--bon { background: #DCFCE7; color: #14532D; }
+
+/* Les onglets Paiements et Retraits */
+.tchin-r__carte--large { margin-top: 1.25rem; }
+.tchin-r__vide { margin: 1.25rem 0 0; padding: 1.5rem; border: .0625rem dashed #D6C7B5; border-radius: 1rem; color: var(--brun); font-size: .9rem; text-align: center; }
+.tchin-r__total { margin: 1rem 0 0; font-size: 1.05rem; }
+.tchin-r__tableau { margin-top: 1rem; overflow-x: auto; }
+.tchin-r__tableau table { width: 100%; border-collapse: separate; border-spacing: 0 .35rem; font-size: .88rem; }
+.tchin-r__tableau th { padding: 0 .8rem; color: var(--brun); font-size: .78rem; font-weight: 400; text-align: left; white-space: nowrap; }
+.tchin-r__tableau td { padding: .65rem .8rem; background: #FAF5EE; vertical-align: middle; }
+.tchin-r__tableau td:first-child { border-radius: .9rem 0 0 .9rem; white-space: nowrap; }
+.tchin-r__tableau td:last-child { border-radius: 0 .9rem .9rem 0; }
+.tchin-r__tableau td a { color: #A84A08; text-decoration: none; }
+.tchin-r__tableau code { padding: 0; background: none; font-size: .75rem; }
+.tchin-r__tableau small { color: var(--brun); }
+.tchin-r__puce-test { padding: .05rem .45rem; border-radius: 999px; background: #FDE7D2; color: #8A3A06; font-size: .7rem; font-style: normal; }
+
+/* Les retraits des vendeurs */
+.tchin-r__retraits { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.tchin-r__retraits li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0; padding: .6rem .8rem; border-radius: .9rem; background: #FAF5EE; }
+.tchin-r__retrait-qui { flex: 1 1 10rem; min-width: 0; font-size: .9rem; }
+.tchin-r__retrait-qui small { display: block; color: var(--brun); font-size: .75rem; }
+.tchin-r__retrait-montant { font-variant-numeric: tabular-nums; }
+.tchin-r__retrait-etat { padding: .2rem .65rem; border-radius: 999px; background: #EFE7DC; font-size: .75rem; }
+.tchin-r__retrait-etat--completed { background: #DCFCE7; color: #15803D; }
+.tchin-r__retrait-etat--processing, .tchin-r__retrait-etat--pending { background: #FEF3C7; color: #92400E; }
+.tchin-r__retrait-etat--failed, .tchin-r__retrait-etat--cancelled { background: #FEE2E2; color: #B91C1C; }
+.tchin-r a.tchin-r__bouton { text-decoration: none; }
+
+@media (max-width: 960px) {
+	.tchin-r__grille { grid-template-columns: minmax(0, 1fr); }
+	.tchin-r__carte--apparence { position: static; }
+}
+@media (max-width: 600px) {
+	body.toplevel_page_tchin .wrap.tchin-r { margin-right: .75rem; }
+	.tchin-r__onglets { order: 3; width: 100%; }
+	.tchin-r__barre { top: 2.875rem; }
+	.tchin-r__tete { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; }
+	.tchin-r__carte { padding: 1.15rem; }
+	.tchin-r__logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+html:has(body.toplevel_page_tchin), body.toplevel_page_tchin, body.toplevel_page_tchin #wpwrap { background: #FDF6EC; }

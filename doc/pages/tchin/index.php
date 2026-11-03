@@ -42,7 +42,7 @@
     ['/tchin/webhooks', 'Être prévenu', 'Chaque changement d’état arrive sur votre serveur, signé avec votre clé secrète.'],
     ['/tchin/ia', 'Tchin dans votre IA', 'Le serveur MCP de Tchin : ChatGPT, Claude et les autres préparent et suivent des paiements.'],
     ['/tchin/kits', 'Kits', 'Web, PHP, Node.js, Python, Java, Go, Android, iOS, Flutter, React Native, Cordova.'],
-    ['/tchin/woocommerce', 'WooCommerce', 'Le module pour votre boutique : la feuille Tchin à vos couleurs, et les retraits des vendeurs avec Dokan ou WCFM.'],
+    ['/tchin/woocommerce', 'WordPress et WooCommerce', 'Une seule extension : un bouton de paiement dans vos pages, Tchin à la caisse, les retraits des vendeurs avec Dokan ou WCFM, les mises à jour en un clic.'],
 ]) ?>
 
 <h2 id="pays-et-moyens">Pays et moyens</h2>

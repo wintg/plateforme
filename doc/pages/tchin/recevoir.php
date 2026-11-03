@@ -84,7 +84,7 @@ TXT], 'Réponse (201)') ?>
 TXT]) ?>
 <p>Sans JavaScript, donnez le lien <code>url</code> au client (e-mail, message) : la même feuille s'ouvre en page entière. Dans une application mobile, chaque kit a sa fonction <code>receive</code>. La feuille « Recevoir » prend les mêmes couleurs que la feuille de paiement : voir <a href="/tchin/paiements/#apparence">Aux couleurs de votre site</a>.</p>
 <?= note('Pas de remboursement : un envoi vers un mauvais numéro ou une mauvaise adresse ne peut être ni annulé ni repris. La feuille le dit à la personne avant qu’elle valide ; c’est à elle de vérifier son numéro ou son adresse.', 'attention') ?>
-<p>Avec WooCommerce et une place de marché (Dokan ou WCFM Marketplace), les retraits des vendeurs passent par ce même lien : le module le crée quand vous validez la demande, et le vendeur le retrouve dans son tableau de bord (« Recevoir mon argent »).</p>
+<p>Avec WooCommerce et une place de marché (Dokan ou WCFM Marketplace), les retraits des vendeurs passent par ce même lien : l’extension Tchin le crée quand vous validez la demande, et le vendeur le retrouve dans son tableau de bord (« Recevoir mon argent »).</p>
 
 <h2 id="logique">Ce qui se passe</h2>
 <h3>Mobile Money</h3>

@@ -35,7 +35,7 @@ const MENU_TCHIN = [
         'tchin/webhooks' => 'Webhooks et signature',
     ],
     'Intégrations' => [
-        'tchin/woocommerce' => 'WooCommerce',
+        'tchin/woocommerce' => 'WordPress et WooCommerce',
     ],
     'Outils' => [
         'tchin/kits' => 'Kits à télécharger',

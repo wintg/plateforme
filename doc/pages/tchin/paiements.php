@@ -117,7 +117,7 @@ TXT]) ?>
 ]) ?>
 <?= note('Déjà intégré ? Rien ne change : votre code marche tel quel, sans <code>apparence</code> la feuille garde les couleurs de Tchin. Pour vos couleurs, ajoutez seulement <code>apparence</code> à votre appel <code>TchinPay.open</code> : aucun autre changement, ni côté serveur ni dans vos clés. Essayez-le d’abord dans le <a href="https://demo.tchin.tech/">playground</a>.', 'astuce') ?>
 <p>Une valeur qui n'est pas une couleur <code>#RRGGBB</code> (ou un logo hors de la liste) est simplement ignorée : la feuille garde celle de Tchin. Sur la page de paiement sans JavaScript, ajoutez les mêmes réglages à l'adresse : <code>payment_url?couleur=0B6E4F&amp;accent=F2B950&amp;logo=noir</code> (sans le <code>#</code>).</p>
-<?= note('Avec WooCommerce, rien à coder : choisissez les couleurs et le logo dans WooCommerce › Réglages › Paiements › Tchin, avec un aperçu en direct.', 'info') ?>
+<?= note('Avec WordPress ou WooCommerce, rien à coder : choisissez les couleurs et le logo dans le menu Tchin de l’extension, avec un aperçu en direct (voir <a href="/tchin/woocommerce/#apparence">WordPress et WooCommerce</a>).', 'info') ?>
 
 <h3>Dans une application mobile</h3>
 <?= code([

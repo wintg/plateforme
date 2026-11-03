@@ -12,10 +12,10 @@
 <section class="tb-marchands">
 	<div class="tb-marchands__texte">
 		<p class="tb-sur">Vous vendez en ligne ?</p>
-		<h2>Cette boutique tourne avec Tchin pour WooCommerce.</h2>
-		<p>Le même module, sur votre boutique, en quelques minutes : collez vos clés, choisissez vos couleurs, c’est prêt.</p>
+		<h2>Cette boutique tourne avec l’extension Tchin.</h2>
+		<p>La même extension, sur votre site WordPress ou votre boutique WooCommerce, en quelques minutes : collez vos clés, choisissez vos couleurs, c’est prêt. Les mises à jour se font en un clic.</p>
 		<div class="tb-boutons">
-			<a class="tb-bouton tb-bouton--orange" href="https://doc.wintg.group/telechargements/tchin-woocommerce.zip">Télécharger le module</a>
+			<a class="tb-bouton tb-bouton--orange" href="https://doc.wintg.group/telechargements/tchin/tchin.zip">Télécharger l’extension</a>
 			<a class="tb-bouton tb-bouton--contour" href="https://doc.wintg.group/tchin/woocommerce/">Lire le guide</a>
 		</div>
 	</div>
