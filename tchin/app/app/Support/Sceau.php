@@ -111,8 +111,8 @@ class Sceau
 
     public static function compteSain(int $userId): bool
     {
-        if (in_array($userId, self::COMPTES_DEMO, true)) {
-            return false;
+        if (in_array($userId, self::COMPTES_DEMO, true) || Relecture::est($userId)) {
+            return false; // comptes de démonstration et de relecture des annuaires : aucune sortie
         }
         if (! self::actif()) {
             return true;

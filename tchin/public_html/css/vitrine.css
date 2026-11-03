@@ -124,6 +124,21 @@
 .vt .mega__carte--nuit .mega__carte-phrase { color: var(--argile); }
 .vt .mega__carte-image { position: absolute; right: -.5rem; top: 50%; width: 40%; max-height: 120%; object-fit: contain; transform: translateY(-50%); transition: transform .4s var(--mouvement); }
 .vt .mega__carte:hover .mega__carte-image { transform: translateY(-50%) scale(1.05); }
+/* Le méga-menu Produits (1er nov. 2026) : une seule liste, chaque lien avec sa phrase ; deux grandes cartes (crypto, identité)
+   avec leur illustration 3D en bas à droite, coupée par le bord de la carte */
+.vt .mega--riche { grid-template-columns: minmax(0, 1fr) clamp(24rem, 40vw, 36rem); }
+.vt .mega--riche .mega__colonnes { grid-template-columns: minmax(0, 1fr); }
+.vt .mega--riche .mega__colonne ul { gap: .25rem; }
+.vt .mega--riche .mega__lien { align-items: flex-start; gap: 1rem; padding: .75rem .5rem; }
+.vt .mega--riche .mega__icone { width: 2.5rem; height: 2.5rem; border-radius: .75rem; }
+.vt .mega--riche .mega__icone svg { width: 1.25rem; height: 1.25rem; }
+.vt .mega__phrase { display: block; margin-top: .3rem; font: 400 .875rem/1.4 var(--petit); color: var(--taupe); }
+.vt .mega--riche .mega__cartes { gap: 1rem; grid-auto-rows: 1fr; align-content: stretch; }
+.vt .mega--riche .mega__carte { align-items: flex-start; min-height: 12.75rem; padding: 1.5rem; }
+.vt .mega--riche .mega__carte-texte { max-width: 54%; }
+.vt .mega--riche .mega__carte-titre { font-size: 1.25rem; }
+.vt .mega--riche .mega__carte-image { top: auto; right: -5%; bottom: -15%; width: 47%; max-height: none; transform: none; }
+.vt .mega--riche .mega__carte:hover .mega__carte-image { transform: scale(1.04); }
 
 /* La page d'un lien du menu, en attendant son contenu */
 .vt .bandeau-page { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); align-items: end; gap: clamp(1.5rem, 4vw, 4rem); min-height: clamp(22rem, 52vh, 34rem); }
@@ -445,6 +460,8 @@
   .vt .mega { grid-template-columns: minmax(0, 1fr); }
   .vt .mega__cartes { display: none; }
   .vt .entete__reseau { display: none; }
+  /* Produits : les deux grandes cartes restent, côte à côte sous la liste (la crypto et l'identité ne sont que là) */
+  .vt .mega--riche .mega__cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-left: 0; border-top: var(--trait) solid var(--filet); }
 
   .vt .entete__liens a { padding: .6875rem .75rem; }
 }
@@ -560,3 +577,19 @@
   .vt .tarifs-pastilles li { font-size: .8125rem; }
   .vt .tarifs-logos span { width: 2.25rem; height: 2.25rem; }
 }
+/* Tarifs (23 oct. 2026) : la ligne qui défile coupait le haut de la bordure orange d’une carte touchée (elle monte de .19rem) : de l’air en haut et en bas. */
+.tarifs-defile .defile2__ligne { padding-block: .5rem; }
+.tarifs-defile .defile2__ligne + .defile2__ligne { margin-top: -.25rem; }
+
+/* Le pied v2 (23 oct. 2026) : quatre groupes ; une vraie icône de lien externe ; « Bientôt » pour ce qui n'est pas en ligne. */
+.vt .pied__liens { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.vt .pied__colonne .pied__externe { width: .8em; height: .8em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .45; transition: opacity .24s var(--mouvement), transform .24s var(--mouvement); }
+.vt .pied__colonne a:hover .pied__externe { opacity: 1; transform: translate(.1em, -.1em); }
+.vt .pied__bientot { display: inline-flex; align-items: center; gap: .5rem; color: var(--argile); }
+.vt .pied__bientot em { font: 400 .625rem/1 var(--petit); font-style: normal; letter-spacing: .1em; text-transform: uppercase; padding: .3rem .5rem; border-radius: 999rem; background: rgba(230, 122, 30, .16); color: var(--orange); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 900px) { .vt .pied__liens { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vt .pied__bientot { flex-wrap: wrap; row-gap: .35rem; }
+.vt .pied__bientot > span { white-space: nowrap; }
+/* Propulsé par Wintg (23 oct. 2026) : la version courte du kit (sans la devise, illisible en petit) ; sur téléphone, le bas du pied centré. */
+@media (max-width: 640px) { .vt .pied__bas { flex-direction: column; align-items: center; text-align: center; gap: 1rem; padding-bottom: .5rem; } .vt .pied__propulse img { height: 2rem; } }

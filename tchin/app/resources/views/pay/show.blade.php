@@ -229,6 +229,7 @@
         };
     </script>
     <x-slot:head>
+        @include('pay.apparence')
         <style>
             body{background:#FDF6EC;color:#161616;font-family:'Slabo 27px',Georgia,'Times New Roman',serif;margin:0}
         </style>
@@ -269,7 +270,7 @@
         @if ($status === 'success' || session('paid') || $etatAttente === 'completed')
             {{-- ================= PAIEMENT RÉUSSI ================= --}}
             <div class="flex min-h-[100dvh] items-center justify-center p-4" x-data="{ s: {{ $merchant ? 1 : 3 }} }"
-                 x-init="try { localStorage.removeItem('tchin_form_{{ $link->token }}') } catch (_) {} @if ($embed) window.tchinEnvoyer({ status: 'success' }); @elseif ($merchant) window.location.href = @js($redirect); @else let t = setInterval(() => { s--; if (s <= 0) { clearInterval(t); window.location.href = @js($redirect); } }, 1000); @endif">
+                 x-init="(() => { try { localStorage.removeItem('tchin_form_{{ $link->token }}') } catch (_) {} })(); @if ($embed) window.tchinEnvoyer({ status: 'success' }); @elseif ($merchant) window.location.href = @js($redirect); @else let t = setInterval(() => { s--; if (s <= 0) { clearInterval(t); window.location.href = @js($redirect); } }, 1000); @endif">
                 <div class="w-full max-w-sm rounded-4xl border border-ink/10 bg-white p-8 text-center shadow-warm">
                     <div class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-green-100">
                         <span class="grid h-12 w-12 place-items-center rounded-full bg-green-600 text-white"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="h-7 w-7"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -451,7 +452,7 @@
                                     @else {{ $seller }}{{ $verified ? ' · vérifié' : '' }} @endif
                                 </p>
                             </div>
-                            <img src="{{ asset('images/marque/tchin_symbole_blanc.svg') }}" alt="Tchin" class="h-[1.2121rem] w-auto opacity-70">
+                            <img src="{{ asset('images/marque/tchin_symbole_blanc.svg') }}" alt="Tchin" data-tchin-symbole class="h-[1.2121rem] w-auto opacity-70">
                         </div>
 
                         @if ($link->isSandbox())
@@ -898,7 +899,8 @@
                         </div>
 
                         {{-- « Paiement sécurisé par » et le logo sur une seule ligne. --}}
-                        <a href="{{ $tchinUrl }}" target="_blank" rel="noopener" class="mt-5 flex items-center justify-center gap-2 opacity-80 transition-opacity hover:opacity-100 lg:mt-auto lg:pt-6">
+                        <p class="mt-5 px-2 text-center text-[0.6061rem] leading-relaxed text-ink/45 lg:mt-auto lg:pt-6">Un paiement validé est définitif : il ne peut être ni annulé ni remboursé. Vérifiez le montant et le destinataire avant de payer.</p>
+                        <a href="{{ $tchinUrl }}" data-tchin-marque target="_blank" rel="noopener" class="mt-2 flex items-center justify-center gap-2 opacity-80 transition-opacity hover:opacity-100">
                             <span class="text-[0.6061rem] uppercase tracking-[0.16em] text-ink/45">Paiement sécurisé par</span>
                             @if ($tchinLogo)<img src="{{ $tchinLogo }}" alt="Tchin" class="h-4 w-auto object-contain">@else<b class="text-sm">Tchin</b>@endif
                         </a>

@@ -181,7 +181,7 @@ class SubscriptionApiController extends Controller
 
         return response()->json([
             'success'      => true,
-            'message'      => 'Abonnement résilié. La période déjà payée reste acquise au client — aucun remboursement.',
+            'message'      => 'Abonnement résilié. La période déjà payée reste acquise au client : aucun remboursement.',
             'subscription' => $sub->fresh()->toPublicArray(),
         ]);
     }

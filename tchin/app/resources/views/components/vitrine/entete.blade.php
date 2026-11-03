@@ -56,7 +56,7 @@
 
         {{-- Les méga-menus : les colonnes de liens par catégorie à gauche, les cartes mises en avant à droite --}}
         @foreach ($megas as $groupe => $m)
-            <div class="mega" x-show="mega === '{{ $groupe }}'" x-cloak
+            <div @class(['mega', 'mega--riche' => $m['riche'] ?? false]) x-show="mega === '{{ $groupe }}'" x-cloak
                  x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 -translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
                  x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
                  x-on:mouseenter="garder()" x-on:mouseleave="plusTard()">
@@ -69,7 +69,7 @@
                                     <li>
                                         <a class="mega__lien" href="{{ $l['href'] }}" @if ($l['externe']) target="_blank" rel="noopener" @endif>
                                             <span class="mega__icone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ $l['icone'] }}"/></svg></span>
-                                            <span class="mega__nom">{{ $l['titre'] }}@if ($l['externe']) <span class="mega__externe" aria-hidden="true">↗</span>@endif</span>
+                                            <span class="mega__nom">{{ $l['titre'] }}@if ($l['externe']) <span class="mega__externe" aria-hidden="true">↗</span>@endif @if ($m['riche'] ?? false)<span class="mega__phrase">{{ $l['texte'] }}</span>@endif</span>
                                         </a>
                                     </li>
                                 @endforeach
@@ -85,7 +85,7 @@
                                 <span class="mega__carte-titre">{{ $k['titre'] }}</span>
                                 <span class="mega__carte-phrase">{{ $k['texte'] }}</span>
                             </span>
-                            @if ($k['image'])<img class="mega__carte-image" src="{{ $k['image'] }}" alt="" loading="lazy">@endif
+                            @if ($k['image'])<img class="mega__carte-image" src="{{ $k['image'] }}" alt="" loading="lazy" decoding="async">@endif
                         </a>
                     @endforeach
                 </div>

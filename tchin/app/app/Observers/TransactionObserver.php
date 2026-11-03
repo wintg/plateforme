@@ -67,6 +67,11 @@ class TransactionObserver
         // d'une adresse valide.
         $this->cloche($tx);
 
+        // Un retrait qui échoue : WhatsApp aussi (modèle approuvé par Meta) ; l'argent est revenu sur son solde.
+        if (($tx->type ?? null) === 'payout' && $tx->status === 'failed' && $tx->user) {
+            \App\Services\AvisWhatsApp::envoyer($tx->user, 'tchin_retrait_echoue', [\App\Services\AvisWhatsApp::prenom($tx->user), \App\Services\AvisWhatsApp::f((int) $tx->amount)], [], 'tx:'.$tx->id);
+        }
+
         // Une recharge, il l'a faite lui-même : la notification suffit, pas de
         // mail (demandé le 26 sept. 2026).
         if (($tx->type ?? null) === 'deposit') {
@@ -78,11 +83,18 @@ class TransactionObserver
             return;
         }
 
+        // Les e-mails (3 nov. 2026, décidé avec l'utilisateur) : l'encaissement réussi, et l'épargne. Tout le reste
+        // (retraits, transferts, argent reçu, échecs, ajustements) : la cloche et la notification suffisent.
+        $type = $tx->type ?? 'payment';
+        if (in_array($type, ['payment', 'payin'], true) && $tx->status === 'completed') {
+            $mail = new PaymentReceived($tx);
+        } elseif (in_array($type, ['savings_in', 'savings_out'], true)) {
+            $mail = new MouvementCompte($tx);
+        } else {
+            return;
+        }
+
         try {
-            // L'encaissement réussi garde son mail dédié, déjà en place.
-            $mail = (in_array($tx->type ?? 'payment', ['payment', 'payin'], true) && $tx->status === 'completed')
-                ? new PaymentReceived($tx)
-                : new MouvementCompte($tx);
 
             Mail::to($u->email)->send($mail);
         } catch (\Throwable $e) {

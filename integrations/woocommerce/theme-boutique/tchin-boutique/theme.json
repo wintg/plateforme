@@ -1,0 +1,81 @@
+{
+	"$schema": "https://schemas.wp.org/wp/6.7/theme.json",
+	"version": 3,
+	"settings": {
+		"appearanceTools": true,
+		"layout": { "contentSize": "72rem", "wideSize": "84rem" },
+		"color": {
+			"defaultPalette": false,
+			"defaultGradients": false,
+			"defaultDuotone": false,
+			"palette": [
+				{ "slug": "encre", "name": "Encre", "color": "#161616" },
+				{ "slug": "creme", "name": "Crème", "color": "#FDF6EC" },
+				{ "slug": "lin", "name": "Lin", "color": "#F4EDE4" },
+				{ "slug": "sable", "name": "Sable", "color": "#EADFD0" },
+				{ "slug": "orange", "name": "Orange", "color": "#E17A21" },
+				{ "slug": "brun", "name": "Brun", "color": "#6E5846" },
+				{ "slug": "blanc", "name": "Blanc", "color": "#FFFFFF" }
+			]
+		},
+		"typography": {
+			"defaultFontSizes": false,
+			"fluid": false,
+			"fontFamilies": [
+				{
+					"slug": "slabo",
+					"name": "Slabo 27px",
+					"fontFamily": "'Slabo 27px', Georgia, 'Times New Roman', serif",
+					"fontFace": [
+						{ "fontFamily": "Slabo 27px", "fontWeight": "400", "fontStyle": "normal", "fontDisplay": "swap", "src": [ "file:./assets/fonts/slabo-27px.woff2" ] }
+					]
+				}
+			],
+			"fontSizes": [
+				{ "slug": "petit", "name": "Petit", "size": "0.875rem" },
+				{ "slug": "normal", "name": "Normal", "size": "1rem" },
+				{ "slug": "moyen", "name": "Moyen", "size": "1.25rem" },
+				{ "slug": "grand", "name": "Grand", "size": "2rem" },
+				{ "slug": "titre", "name": "Titre", "size": "clamp(2.4rem, 5vw, 4.4rem)" }
+			]
+		},
+		"spacing": {
+			"units": [ "rem", "%", "vw", "vh" ],
+			"defaultSpacingSizes": false,
+			"spacingSizes": [
+				{ "slug": "1", "name": "1", "size": "0.5rem" },
+				{ "slug": "2", "name": "2", "size": "1rem" },
+				{ "slug": "3", "name": "3", "size": "1.5rem" },
+				{ "slug": "4", "name": "4", "size": "2.5rem" },
+				{ "slug": "5", "name": "5", "size": "4rem" }
+			]
+		},
+		"useRootPaddingAwareAlignments": true
+	},
+	"styles": {
+		"color": { "background": "var(--wp--preset--color--creme)", "text": "var(--wp--preset--color--encre)" },
+		"spacing": { "padding": { "left": "1.25rem", "right": "1.25rem" }, "blockGap": "1.25rem" },
+		"typography": { "fontFamily": "var(--wp--preset--font-family--slabo)", "fontSize": "var(--wp--preset--font-size--normal)", "lineHeight": "1.5" },
+		"elements": {
+			"link": {
+				"color": { "text": "var(--wp--preset--color--encre)" },
+				":hover": { "color": { "text": "var(--wp--preset--color--orange)" } }
+			},
+			"heading": { "typography": { "fontWeight": "400", "lineHeight": "1.1", "letterSpacing": "-0.015em" } },
+			"h1": { "typography": { "fontSize": "var(--wp--preset--font-size--titre)" } },
+			"h2": { "typography": { "fontSize": "clamp(1.75rem, 3.2vw, 2.6rem)" } },
+			"h3": { "typography": { "fontSize": "1.35rem" } },
+			"button": {
+				"color": { "background": "var(--wp--preset--color--encre)", "text": "var(--wp--preset--color--creme)" },
+				"border": { "radius": "100rem" },
+				"typography": { "fontSize": "1rem", "lineHeight": "1.2" },
+				"spacing": { "padding": { "top": "0.85rem", "bottom": "0.85rem", "left": "1.6rem", "right": "1.6rem" } },
+				":hover": { "color": { "background": "#000000", "text": "var(--wp--preset--color--creme)" } }
+			}
+		}
+	},
+	"templateParts": [
+		{ "name": "header", "area": "header", "title": "En-tête" },
+		{ "name": "footer", "area": "footer", "title": "Pied de page" }
+	]
+}

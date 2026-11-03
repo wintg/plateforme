@@ -20,6 +20,9 @@
         </main>
 
         <x-vitrine.pied />
+
+        {{-- Le consentement aux cookies (23 oct. 2026). --}}
+        <x-vitrine.cookies />
     </div>
 
     @push('scripts')

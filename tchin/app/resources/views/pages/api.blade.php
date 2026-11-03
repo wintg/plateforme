@@ -1,8 +1,8 @@
 @php
     /*
      * API (refaite le 19 oct. 2026, même dessin que « Mes liens ») : l'en-tête sur une ligne (le titre,
-     * le nombre, puis les comptes test, la vidéo, la documentation, le serveur MCP, les kits d'intégration
-     * et Créer), les applications en liste reliée par la chaîne ; une application touchée = ses actions.
+     * le nombre, puis les comptes test, la vidéo, la documentation, le serveur MCP
+     * et Créer ; les kits d'intégration retirés le 3 nov. 2026), les applications en liste reliée par la chaîne ; une application touchée = ses actions.
      * Sur ordinateur large, toutes les feuilles s'ouvrent dans l'écran de droite (/api?feuille=…).
      */
     use Illuminate\Support\Str;
@@ -11,27 +11,10 @@
     $icFiole = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><path d="M9 3h6M12 3v5.2a5 5 0 0 1-.8 2.7L6.6 18a2 2 0 0 0 1.7 3h7.4a2 2 0 0 0 1.7-3l-4.6-7.1a5 5 0 0 1-.8-2.7"/></svg>';
     $icDoc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>';
     $icMcp = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><rect x="4" y="4" width="16" height="6" rx="2"/><rect x="4" y="14" width="16" height="6" rx="2"/><path d="M8 7h.01M8 17h.01M12 10v4"/></svg>';
-    $icSdk = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>';
     // Les écrans clients du paiement en caisse (20 oct. 2026), pour les comptes Business.
     $icEcran = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="9" r="2.5"/><path d="M8.5 15.5c1.8-1.6 5.2-1.6 7 0M11 18.5h2"/></svg>';
     $caisseOk = \App\Services\PaiementsVisage::autorise(auth()->user());
     $icCles = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>';
-    // Les kits à télécharger (19 oct. 2026) : public_html/sdk/*.zip ; les outils no-code viendront ensuite.
-    $sdks = [
-        ['Sites web', 'Tout langage : une ligne de script', 'tchin-web', 'Web'],
-        ['Android', 'Kotlin', 'tchin-android', 'Kotlin'],
-        ['iOS', 'Swift', 'tchin-ios', 'Swift'],
-        ['Flutter', 'Android et iOS', 'tchin-flutter', 'Appli'],
-        ['React Native', 'Android et iOS', 'tchin-react-native', 'Appli'],
-        ['Cordova', 'Cordova, Capacitor, Ionic', 'tchin-cordova', 'Appli'],
-        ['Identité', 'Vérification KYC', 'tchin-kyc', 'Web'],
-        ['PHP', 'Serveur : paiement, statut, webhook', 'tchin-php', 'Serveur'],
-        ['Node.js', 'Serveur : paiement, statut, webhook', 'tchin-node', 'Serveur'],
-        ['Python', 'Serveur : paiement, statut, webhook', 'tchin-python', 'Serveur'],
-        ['Java', 'Serveur : Java 11+', 'tchin-java', 'Serveur'],
-        ['Go', 'Serveur : Go 1.21+', 'tchin-go', 'Serveur'],
-    ];
-    $sdkBientot = [['WordPress / WooCommerce', 'Extension'], ['Shopify', 'Application'], ['Bubble', 'Plugin no-code']];
     $carteApps = [];
 @endphp
 <x-layouts.app title="API">
@@ -67,7 +50,6 @@
         @if ($caisseOk)
             <button type="button" x-on:click="sheet = 'ecrans'" aria-label="Écrans clients (paiement en caisse)" title="Écrans clients" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white p-2 text-ink/70 ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-brand-300">{!! $icEcran !!}</button>
         @endif
-        <button type="button" x-on:click="sheet = 'sdk'" aria-label="Kits d'intégration (SDK)" title="Kits d'intégration (SDK)" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white p-2 text-ink/70 ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-brand-300">{!! $icSdk !!}</button>
         <button type="button" x-on:click="create()" class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-ink pl-2.5 pr-3 text-[0.7273rem] text-brand-50 transition-colors hover:bg-coal">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
             Créer
@@ -409,38 +391,6 @@
     </div>
     @endif
 
-    {{-- Kits d'intégration (SDK, à venir) --}}
-    <div x-show="sheet === 'sdk'" x-cloak data-feuille class="fixed inset-0 z-[100]">
-        <div class="absolute inset-0 bg-ink/50 backdrop-blur-sm" x-on:click="close()"></div>
-        <div class="absolute inset-x-0 bottom-0 p-3 sm:inset-0 sm:flex sm:items-center sm:justify-center sm:p-4" x-on:click="close()">
-            <div class="mx-auto w-full max-w-sm overflow-y-auto rounded-4xl bg-brand-50 p-5 shadow-warm"  x-on:click.stop>
-                <div class="flex items-center gap-3">
-                    <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink p-2.5 text-brand-300">{!! $icSdk !!}</span>
-                    <div class="min-w-0">
-                        <p class="truncate text-base leading-tight">Kits d’intégration</p>
-                        <p class="mt-0.5 truncate text-[0.7273rem] text-ink/50">La feuille de paiement Tchin dans votre site ou votre appli</p>
-                    </div>
-                </div>
-                <div class="mt-4 grid grid-cols-4 gap-1.5">
-                    {{-- Des tuiles (19 oct. 2026) : tout tient dans la feuille, sans défiler (4 colonnes depuis Java, Go, Cordova, KYC). --}}
-                    @foreach ($sdks as $s)
-                        <a href="{{ asset('sdk/'.$s[2].'.zip') }}" download class="flex min-w-0 flex-col items-center gap-1 rounded-3xl bg-white px-1 py-2.5 text-center ring-1 ring-ink/10 transition hover:ring-ink/30">
-                            <span class="grid h-8 w-8 place-items-center rounded-full bg-ink p-2 text-brand-300">{!! $icSdk !!}</span>
-                            <span class="w-full truncate text-[0.7273rem] leading-tight">{{ $s[0] }}</span>
-                            <span class="flex items-center gap-0.5 text-[0.6061rem] text-ink/45"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3 w-3"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ $s[3] }}</span>
-                        </a>
-                    @endforeach
-                    <a href="{{ asset('sdk/tchin-kits.zip') }}" download class="flex min-w-0 flex-col items-center justify-center gap-1 rounded-3xl bg-ink px-1 py-2.5 text-center text-brand-50 transition hover:bg-coal">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        <span class="w-full truncate text-[0.7273rem] leading-tight">Tout</span>
-                    </a>
-                </div>
-                <p class="mt-3 truncate px-1 text-[0.6667rem] text-ink/50">Bientôt : {{ collect($sdkBientot)->pluck(0)->implode(' · ') }}</p>
-                <button type="button" x-on:click="close()" class="mt-4 w-full rounded-full bg-ink py-2.5 text-[0.7879rem] text-brand-50 transition-colors hover:bg-coal">Fermer</button>
-            </div>
-        </div>
-    </div>
-
     {{-- Compte en vérification --}}
     <div x-show="sheet === 'pending'" x-cloak data-feuille class="fixed inset-0 z-[100]">
         <div class="absolute inset-0 bg-ink/50 backdrop-blur-sm" x-on:click="close()"></div>
@@ -484,7 +434,7 @@
                     if (fe === 'actions' && a) { return this.openActions(a) }
                     if (fe === 'view' && a) { return this.openView(a) }
                     if (fe === 'delete' && a) { this.f = { ...vide(), ...a }; this.sheet = 'delete'; return }
-                    if (['test', 'mcp', 'sdk', 'pending', 'ecrans'].includes(fe)) { this.sheet = fe }
+                    if (['test', 'mcp', 'pending', 'ecrans'].includes(fe)) { this.sheet = fe }
                     return;
                 }
                 // Sur ordinateur large, chaque feuille s'ouvre dans l'écran de droite.

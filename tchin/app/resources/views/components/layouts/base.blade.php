@@ -74,9 +74,9 @@
     @endunless
 
     {{-- Favicon du kit Tchin v1.0 (dossier blanc/ : la pile blanche sur carré orange, conseillé pour les sites). --}}
-    <link rel="icon" href="{{ $assets }}/images/marque/favicon.ico" sizes="48x48">
-    <link rel="icon" href="{{ $assets }}/images/marque/favicon.svg" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="{{ $assets }}/images/marque/apple-touch-icon.png">
+    <link rel="icon" href="{{ $assets }}/images/marque/favicon.ico?v=3" sizes="48x48">
+    <link rel="icon" href="{{ $assets }}/images/marque/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ $assets }}/images/marque/apple-touch-icon.png?v=3">
 
     {{-- Slabo, dans ses DEUX tailles optiques.
 
@@ -112,6 +112,13 @@
         html { font-size: clamp(14px, 4.4vw, 19px); }
         @media (min-width: 768px) { html { font-size: 16px; } }
         [x-cloak] { display: none !important; }
+        /* L'animation de chargement du kit (23 oct. 2026) : les trois pièces Tchin s'écrivent puis s'effacent.
+           Toutes les roues du site (rond qui tourne, bordure de 2) prennent leur place : orange sur fond clair,
+           blanche sur fond sombre. Un seul endroit : rien à changer dans les pages. */
+        .animate-spin.rounded-full.border-2 { animation: none !important; border-color: transparent !important; border-width: 0 !important;
+            background: url('/images/chargement/tchin_orange_petit_x1.gif') center / contain no-repeat !important; transform: scale(1.35); }
+        .animate-spin.rounded-full.border-2[class*="border-white"], .animate-spin.rounded-full.border-2[class*="border-brand-50"] {
+            background-image: url('/images/chargement/tchin_blanc_petit_x1.gif') !important; }
         /* L'écran de droite : ni l'en-tête ni la barre du bas du téléphone (la page du dessous les a). */
         html.ecran .hors-ecran { display: none !important; }
         html.ecran main[data-principal] { padding-top: 1.25rem; padding-bottom: 2rem; }

@@ -1,15 +1,15 @@
 /* Le TPE des comptes Business (20 oct. 2026) : encaisser par visage.
 
    Le marchand saisit le montant, lance : la caméra s'ouvre (devant, ou derrière d'un toucher).
-   Le client montre simplement son visage, sans geste : dès qu'un seul visage est bien placé,
-   de face et net, trois images partent au serveur, qui reconnaît le compte et fait le paiement
+   Le client montre son visage, cligne des yeux puis fait un geste tiré au hasard (ouvrir la bouche ou
+   sourire, 3 nov. 2026 : une photo ou une vidéo ne passe plus) ; ensuite trois images partent au serveur, qui reconnaît le compte et fait le paiement
    (App\Services\PaiementsVisage). Le détecteur (MediaPipe, le même que l'enregistrement du
    visage) ne sert qu'à choisir le bon moment ; tout est revérifié par le serveur. */
 (function () {
     'use strict';
 
-    var MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    var MODELE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+    var MEDIAPIPE = 'https://tchin.tech/vendor/mediapipe/tasks-vision@0.10.14';
+    var MODELE = 'https://tchin.tech/vendor/mediapipe/tasks-vision@0.10.14/face_landmarker.task';
     var IMAGES = 3;
 
     function toast(t, g) { if (window.toast) { window.toast(t, g) } }
@@ -20,7 +20,7 @@
         if (!promesse) {
             promesse = import(MEDIAPIPE + '/vision_bundle.mjs').then(function (v) {
                 return v.FilesetResolver.forVisionTasks(MEDIAPIPE + '/wasm').then(function (fs) {
-                    var o = function (d) { return { baseOptions: { modelAssetPath: MODELE, delegate: d }, runningMode: 'VIDEO', numFaces: 2 } };
+                    var o = function (d) { return { baseOptions: { modelAssetPath: MODELE, delegate: d }, runningMode: 'VIDEO', numFaces: 2, outputFaceBlendshapes: true } };
                     return v.FaceLandmarker.createFromOptions(fs, o('GPU')).catch(function () { return v.FaceLandmarker.createFromOptions(fs, o('CPU')) });
                 });
             });
@@ -183,7 +183,7 @@
             },
             guider(res) {
                 var faces = res.faceLandmarks || [], v = this.$refs.video;
-                var rien = (t) => { prive.tenue = 0; prive.images = []; this.bon = false; this.aide = t };
+                var rien = (t) => { prive.tenue = 0; prive.images = []; prive.cligne = false; prive.yeux = null; prive.defi = null; prive.geste = null; this.bon = false; this.aide = t };
                 if (!faces.length) { return rien('Le client montre son visage') }
                 if (faces.length > 1) { return rien('Un seul visage devant la caméra') }
                 var lm = faces[0], nez = lm[1], jg = lm[234], jd = lm[454];
@@ -198,7 +198,28 @@
                 this.bon = true;
                 prive.tenue++;
                 // Un instant immobile, puis trois images espacées, chacune assez nette.
-                if (prive.tenue < 8 || performance.now() - prive.dernier < 220) { this.aide = 'Ne bougez plus…'; return }
+                if (prive.tenue < 8) { this.aide = 'Ne bougez plus…'; return }
+                // La preuve qu'il est bien là (3 nov. 2026) : un clignement des deux yeux, fermés puis rouverts, avant les images.
+                if (!prive.cligne) {
+                    var bs = ((res.faceBlendshapes || [])[0] || {}).categories || [];
+                    var oeil = (n) => { var c = bs.find((x) => x.categoryName === n); return c ? c.score : 0 };
+                    var ferme = Math.min(oeil('eyeBlinkLeft'), oeil('eyeBlinkRight'));
+                    if (!bs.length) { this.aide = 'Clignez des yeux'; return }
+                    if (prive.yeux !== 'fermes' && ferme > 0.5) { prive.yeux = 'fermes' }
+                    else if (prive.yeux === 'fermes' && ferme < 0.25) { prive.cligne = true; prive.tenue = 0; try { if (navigator.vibrate) { navigator.vibrate(15) } } catch (_) {} }
+                    this.aide = 'Clignez des yeux';
+                    return;
+                }
+                if (!prive.geste) {
+                    var bs2 = ((res.faceBlendshapes || [])[0] || {}).categories || [];
+                    var part = (n) => { var c = bs2.find((x) => x.categoryName === n); return c ? c.score : 0 };
+                    if (!prive.defi) { prive.defi = Math.random() < 0.5 ? 'bouche' : 'sourire' }
+                    var fait = prive.defi === 'bouche' ? part('jawOpen') > 0.45 : Math.min(part('mouthSmileLeft'), part('mouthSmileRight')) > 0.55;
+                    if (fait) { prive.geste = 'cligne+' + prive.defi; prive.tenue = 0; try { if (navigator.vibrate) { navigator.vibrate(15) } } catch (_) {} }
+                    this.aide = prive.defi === 'bouche' ? 'Ouvrez la bouche' : 'Souriez';
+                    return;
+                }
+                if (prive.tenue < 6 || performance.now() - prive.dernier < 220) { this.aide = 'Ne bougez plus…'; return }
                 var x0 = 1, y0 = 1, x1 = 0, y1 = 0;
                 for (var i = 0; i < lm.length; i++) {
                     if (lm[i].x < x0) { x0 = lm[i].x } if (lm[i].x > x1) { x1 = lm[i].x }
@@ -223,6 +244,7 @@
                     fd.append('montant', String(this.nombre()));
                     fd.append('pays', cfg.pays);
                     fd.append('cle', cle());
+                    fd.append('geste', prive.geste || '');
                     for (var k = 0; k < prive.images.length; k++) { fd.append('images[]', await enBlob(prive.images[k]), 'image' + k + '.jpg') }
                     prive.images = [];
                     var r = await fetch(cfg.lancer, { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() } });

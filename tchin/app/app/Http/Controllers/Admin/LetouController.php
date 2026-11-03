@@ -33,6 +33,7 @@ class LetouController extends Controller
             'compte' => ['admin' => LetouRessource::where('origine', 'admin')->count(), 'appris' => LetouRessource::where('origine', 'appris')->count()],
             'stats' => ['discussions' => LetouDiscussion::count(), 'messages' => LetouMessage::count(), 'marchands' => LetouDiscussion::distinct('user_id')->count('user_id')],
             'reglages' => ['chat' => LetouAgent::modeleChat(), 'live' => LetouAgent::modeleLive(), 'transcription' => LetouAgent::modeleVoix(), 'voix' => LetouAgent::voix()],
+            'eleven' => ['cle' => filled(Setting::getSecret('elevenlabs_cle')), 'voix' => Setting::get('elevenlabs_voix'), 'modele' => Setting::get('elevenlabs_modele')],
             'pret' => LetouAgent::pret(),
         ]);
     }
@@ -49,6 +50,24 @@ class LetouController extends Controller
         Setting::put('letou_voix', $d['voix'] ?? null);
 
         return back()->with('ok', 'Réglages de Letou enregistrés.');
+    }
+
+    /** La voix ElevenLabs de Letou (3 nov. 2026) : la clé (gardée chiffrée, vide = inchangée), la voix clonée, le modèle. */
+    public function eleven(Request $request)
+    {
+        $d = $request->validate([
+            'cle' => 'nullable|string|max:200', 'voix' => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9]+$/'],
+            'modele' => ['nullable', 'string', 'max:40', 'regex:/^[a-z0-9_]+$/'], 'retirer' => 'nullable|boolean',
+        ], ['voix.regex' => 'L’ID de la voix : lettres et chiffres seulement.']);
+        if ($request->boolean('retirer')) {
+            Setting::putSecret('elevenlabs_cle', null);
+        } elseif (filled($d['cle'] ?? null)) {
+            Setting::putSecret('elevenlabs_cle', trim($d['cle']));
+        }
+        Setting::put('elevenlabs_voix', trim((string) ($d['voix'] ?? '')) ?: null);
+        Setting::put('elevenlabs_modele', trim((string) ($d['modele'] ?? '')) ?: null);
+
+        return back()->with('ok', 'Voix ElevenLabs enregistrée.');
     }
 
     public function ajouter(Request $request)

@@ -21,8 +21,8 @@
     'use strict';
 
     var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-    var MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    var MODELE_VISAGE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+    var MEDIAPIPE = 'https://tchin.tech/vendor/mediapipe/tasks-vision@0.10.14';
+    var MODELE_VISAGE = 'https://tchin.tech/vendor/mediapipe/tasks-vision@0.10.14/face_landmarker.task';
 
     function toast(texte, genre) { if (window.toast) { window.toast(texte, genre) } }
     function deux(n) { return String(n).padStart(2, '0') }

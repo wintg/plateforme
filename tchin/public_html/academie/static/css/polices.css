@@ -1,0 +1,11 @@
+/* Slabo, la police de Wintg (licence SIL OFL 1.1), hébergée sur le site. */
+@font-face {
+  font-family: "Slabo 27px";
+  src: url("/academie/static/fonts/Slabo27px-Regular.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Slabo 13px";
+  src: url("/academie/static/fonts/Slabo13px-Regular.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}

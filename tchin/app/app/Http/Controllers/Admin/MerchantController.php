@@ -201,6 +201,8 @@ class MerchantController extends Controller
     {
         // set direct : 'blocked' n'est pas dans le $fillable du modèle (update() l'ignorerait).
         $user->blocked = true;
+        // La raison (3 nov. 2026) : Letou l'explique au marchand, qui peut demander le déblocage.
+        $user->motif_blocage = \Illuminate\Support\Str::limit(trim((string) request('motif')), 500, '') ?: null;
         $user->save();
         DB::table('sessions')->where('user_id', $user->id)->delete();
         AdminAuditLog::record('merchant.block', $user);
@@ -211,6 +213,7 @@ class MerchantController extends Controller
     public function unblock(User $user)
     {
         $user->blocked = false;
+        $user->motif_blocage = null;
         $user->save();
         AdminAuditLog::record('merchant.unblock', $user);
 

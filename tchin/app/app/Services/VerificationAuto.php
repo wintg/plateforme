@@ -104,6 +104,14 @@ class VerificationAuto
             return 'conseil';
         }
 
+        // Déjà deux refus automatiques cette semaine : on ne refuse plus une 3e fois, l'équipe regarde (3 nov. 2026).
+        if ($rapport['decision'] === 'refuser' && self::refusRecents($kyc) >= 2) {
+            $kyc->forceFill(['auto_decision' => 'manuel'])->save();
+            self::prevenir($kyc, 'manuel', 'troisième essai de suite : le moteur aurait refusé ('.($rapport['motif'] ?? '-').')');
+
+            return 'manuel';
+        }
+
         match ($rapport['decision']) {
             'approuver' => DecisionKyc::approuver($kyc),
             'refuser'   => DecisionKyc::refuser($kyc, $rapport['motif'] ?? null),
@@ -112,6 +120,34 @@ class VerificationAuto
         self::prevenir($kyc, $rapport['decision'], $rapport['motif'] ?? null);
 
         return $rapport['decision'];
+    }
+
+    /** Les refus automatiques de ce compte ces 7 derniers jours (hors ce dossier). */
+    private static function refusRecents(KycSubmission $kyc): int
+    {
+        return KycSubmission::where('user_id', $kyc->user_id)->whereKeyNot($kyc->id)->where('status', 'rejected')
+            ->where('decide_par', 'auto')->where('created_at', '>=', now()->subDays(7))->count();
+    }
+
+    /** Les dossiers qui attendent l'équipe depuis plus d'une heure : un rappel Telegram, au plus toutes les 3 heures. */
+    public static function rappeler(): int
+    {
+        $n = 0;
+        foreach (KycSubmission::where('status', 'pending')->where('auto_decision', 'manuel')->where('created_at', '<=', now()->subHour())->get() as $kyc) {
+            if (! \Illuminate\Support\Facades\Cache::add('kyc_rappel:'.$kyc->id, 1, now()->addHours(3))) {
+                continue;
+            }
+            try {
+                (new Telegram())->message('⏰ <b>KYC #'.$kyc->id.' attend l’équipe depuis '.$kyc->created_at->diffForHumans(null, true).'</b>'."\n"
+                    .'👤 '.e(trim($kyc->prenom.' '.$kyc->nom))."\n"
+                    .'👉 <a href="'.rtrim(config('tchin.url'), '/').'/wintg/verifications/'.$kyc->id.'">Trancher le dossier</a>');
+                $n++;
+            } catch (\Throwable $e) {
+                Log::warning('Telegram rappel KYC #'.$kyc->id.' : '.$e->getMessage());
+            }
+        }
+
+        return $n;
     }
 
     /** L'équipe reçoit le verdict sur Telegram, sous le message du dossier. Jamais bloquant. */

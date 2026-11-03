@@ -8,8 +8,8 @@
 (function () {
     'use strict';
 
-    var MEDIAPIPE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    var MODELE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+    var MEDIAPIPE = 'https://tchin.tech/vendor/mediapipe/tasks-vision@0.10.14';
+    var MODELE = 'https://tchin.tech/vendor/mediapipe/tasks-vision@0.10.14/face_landmarker.task';
 
     function toast(t, g) { if (window.toast) { window.toast(t, g) } }
 

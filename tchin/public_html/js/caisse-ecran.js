@@ -1,6 +1,6 @@
 /* L'écran client du paiement en caisse (20 oct. 2026) : tchin.tech/caisse, sur une tablette ou un
    téléphone face au client. Il attend un paiement envoyé par la caisse du marchand (API), montre le
-   montant, ouvre la caméra ; le client montre son visage (trois images, sans geste), puis tape son
+   montant, ouvre la caméra ; le client montre son visage, cligne et fait un geste tiré au hasard (trois images), puis tape son
    Tchin PIN. Le serveur fait tout le reste (App\Services\Caisse, App\Services\PaiementsVisage).
    Les outils de caméra viennent de js/tpe.js (window.tchinVisageOutils). */
 (function () {
@@ -148,7 +148,7 @@
             },
             guider(res) {
                 var faces = res.faceLandmarks || [], v = this.$refs.video, o = outils();
-                var rien = (t) => { prive.tenue = 0; prive.images = []; this.bon = false; this.aide = t };
+                var rien = (t) => { prive.tenue = 0; prive.images = []; prive.cligne = false; prive.yeux = null; prive.defi = null; prive.geste = null; this.bon = false; this.aide = t };
                 if (!faces.length) { return rien('Regardez la caméra') }
                 if (faces.length > 1) { return rien('Une seule personne devant la caméra') }
                 var lm = faces[0], nez = lm[1], jg = lm[234], jd = lm[454];
@@ -161,7 +161,27 @@
                 if (Math.abs(tour - 0.5) > 0.12) { return rien('Regardez bien en face') }
                 this.bon = true;
                 prive.tenue++;
-                if (prive.tenue < 8 || performance.now() - prive.dernier < 220) { this.aide = 'Ne bougez plus…'; return }
+                if (prive.tenue < 8) { this.aide = 'Ne bougez plus…'; return }
+                // La preuve qu'il est bien là (3 nov. 2026) : un clignement des deux yeux, fermés puis rouverts, avant les images.
+                if (!prive.cligne) {
+                    var bs = ((res.faceBlendshapes || [])[0] || {}).categories || [];
+                    var oeil = (n) => { var c = bs.find((x) => x.categoryName === n); return c ? c.score : 0 };
+                    var ferme = Math.min(oeil('eyeBlinkLeft'), oeil('eyeBlinkRight'));
+                    if (bs.length && prive.yeux !== 'fermes' && ferme > 0.5) { prive.yeux = 'fermes' }
+                    else if (bs.length && prive.yeux === 'fermes' && ferme < 0.25) { prive.cligne = true; prive.tenue = 0 }
+                    this.aide = 'Clignez des yeux';
+                    return;
+                }
+                if (!prive.geste) {
+                    var bs2 = ((res.faceBlendshapes || [])[0] || {}).categories || [];
+                    var part = (n) => { var c = bs2.find((x) => x.categoryName === n); return c ? c.score : 0 };
+                    if (!prive.defi) { prive.defi = Math.random() < 0.5 ? 'bouche' : 'sourire' }
+                    var fait = prive.defi === 'bouche' ? part('jawOpen') > 0.45 : Math.min(part('mouthSmileLeft'), part('mouthSmileRight')) > 0.55;
+                    if (fait) { prive.geste = 'cligne+' + prive.defi; prive.tenue = 0; try { if (navigator.vibrate) { navigator.vibrate(15) } } catch (_) {} }
+                    this.aide = prive.defi === 'bouche' ? 'Ouvrez la bouche' : 'Souriez';
+                    return;
+                }
+                if (prive.tenue < 6 || performance.now() - prive.dernier < 220) { this.aide = 'Ne bougez plus…'; return }
                 var x0 = 1, y0 = 1, x1 = 0, y1 = 0;
                 for (var i = 0; i < lm.length; i++) {
                     if (lm[i].x < x0) { x0 = lm[i].x } if (lm[i].x > x1) { x1 = lm[i].x }
@@ -183,6 +203,7 @@
                 try {
                     var fd = new FormData();
                     fd.append('id', jeton);
+                    fd.append('geste', prive.geste || '');
                     for (var k = 0; k < images.length; k++) { fd.append('images[]', await outils().enBlob(images[k]), 'image' + k + '.jpg') }
                     await appel(cfg.visage, null, fd);
                     this.suivreVite(jeton);

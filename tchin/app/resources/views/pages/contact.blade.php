@@ -26,8 +26,8 @@
 
 <x-layouts.vitrine title="Contact" :description="'Contactez Tchin sur WhatsApp au '.$whatsappAffiche.' ou par e-mail à '.$email.', et retrouvez-nous sur nos réseaux.'">
 
-    {{-- ===== La tête : la phrase, les deux actions, et une conversation pour donner le ton ===== --}}
-    <section class="panneau panneau--nuit panneau--motif contact-tete" aria-labelledby="titre-contact">
+    {{-- ===== La tête : la phrase et les deux actions (la conversation animée est retirée le 23 oct. 2026) ===== --}}
+    <section class="panneau panneau--nuit panneau--motif contact-tete" style="grid-template-columns: minmax(0, 1fr); min-height: clamp(22rem, 52vh, 34rem); align-items: end" aria-labelledby="titre-contact">
         <div class="contact-tete__texte">
             <p class="etiquette etiquette--sombre entree" style="--i: 0">Contact</p>
             <h1 id="titre-contact" class="entree" style="--i: 1">Une question&nbsp;? <span class="surligne">Écrivez-nous.</span></h1>
@@ -41,20 +41,6 @@
             </p>
         </div>
 
-        <div class="contact-tete__conversation entree" style="--i: 3" aria-hidden="true">
-            <div class="conversation">
-                <div class="conversation__haut">
-                    <img src="{{ asset('images/marque/apple-touch-icon.png') }}" alt="">
-                    <div><strong>Tchin</strong><span>en ligne</span></div>
-                </div>
-                <div class="conversation__fil">
-                    <p class="bulle bulle--client">Bonjour, je voudrais encaisser sur mon site.</p>
-                    <p class="bulle bulle--tchin">Bonjour&nbsp;! Avec plaisir. Créez votre compte, puis une application dans l’onglet API&nbsp;: nous vous guidons pas à pas.</p>
-                    <p class="bulle bulle--client">Parfait, merci&nbsp;!</p>
-                    <p class="bulle bulle--tchin bulle--saisie"><i></i><i></i><i></i></p>
-                </div>
-            </div>
-        </div>
     </section>
 
     {{-- ===== Les deux moyens de nous écrire ===== --}}

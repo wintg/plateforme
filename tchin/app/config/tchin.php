@@ -39,15 +39,13 @@ return [
     // légales, la vérification et le référencement les lisent. La page Contact
     // affiche toutes les lignes.
     'contact' => [
-        'whatsapp'         => '22871230758',
-        'whatsapp_display' => '+228 71 23 07 58',
+        // 23 oct. 2026 : le contact unique de Wintg, pour Tchin aussi (WhatsApp d'assistance et boîte contact@wintg.group).
+        'whatsapp'         => '22873384990',
+        'whatsapp_display' => '+228 73 38 49 90',
         'whatsapp_lignes'  => [
-            ['numero' => '22871230758', 'affiche' => '+228 71 23 07 58'],
-            ['numero' => '22893786694', 'affiche' => '+228 93 78 66 94'],
+            ['numero' => '22873384990', 'affiche' => '+228 73 38 49 90'],
         ],
-        // Annoncée sur la page Contact. Tant que la boîte n'existe pas, le
-        // serveur refuse les messages (fourre-tout du domaine en :fail:).
-        'email'            => 'contact@tchin.tech',
+        'email'            => 'contact@wintg.group',
     ],
 
     // Navigation publique (partagée par les layouts)
@@ -520,6 +518,9 @@ return [
     | renvoyer un jeton de session.
     */
     'partner_key' => env('PARTNER_KEY'),
+
+    // Wintg Académie (24 oct. 2026), servie par cette app.
+    'academie_domaine' => env('ACADEMIE_DOMAINE', 'etude.wintg.group'),
 
     'partner_hosts' => array_filter(explode(',', (string) env('PARTNER_HOSTS', 'kiakou.com'))),
 

@@ -60,7 +60,7 @@ class ApiApp extends Model
             'accepts' => [
                 'mobile_money' => (bool) ($this->moyen_momo ?? true),
                 'crypto'       => self::CRYPTO_PRET && (bool) $this->moyen_crypto,
-                'tchin'        => false, // bientôt
+                'tchin'        => (bool) $this->moyen_tchin, // le compte Tchin (PaiementsTchin)
             ],
             'fees' => [
                 'payments' => $this->fees_on_customer ? 'customer' : 'merchant',

@@ -64,7 +64,9 @@ class CaisseEcranController extends Controller
             'id'       => 'required|string|max:40',
             'images'   => 'required|array|size:'.PaiementsVisage::IMAGES,
             'images.*' => 'required|file|mimes:jpg,jpeg|max:4096',
-        ]);
+            // Les gestes faits devant la caméra (3 nov. 2026) : clignement + un geste tiré au hasard.
+            'geste'    => 'required|in:cligne+bouche,cligne+sourire',
+        ], ['geste.required' => 'Mettez la page à jour : faites les gestes demandés.', 'geste.in' => 'Mettez la page à jour : faites les gestes demandés.']);
         try {
             $p = Caisse::recevoirImages($e, Caisse::paiementDeLEcran($e, $d['id']), $request->file('images'));
         } catch (\DomainException $ex) {

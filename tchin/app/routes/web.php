@@ -31,6 +31,24 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
+| Wintg Académie (24 oct. 2026) : etude.wintg.group, servie par cette app (comptes Tchin)
+|--------------------------------------------------------------------------
+*/
+Route::domain(config('tchin.academie_domaine', 'etude.wintg.group'))->group(function () {
+    Route::get('/', [\App\Http\Controllers\AcademieController::class, 'accueil'])->name('academie');
+    Route::get('/formation/{slug}', [\App\Http\Controllers\AcademieController::class, 'formation'])->where('slug', '[a-z0-9-]+')->name('academie.formation');
+    Route::get('/formation/{slug}/lecon/{n}', [\App\Http\Controllers\AcademieController::class, 'lecon'])->where('slug', '[a-z0-9-]+')->whereNumber('n')->name('academie.lecon');
+    Route::get('/formation/{slug}/quiz', [\App\Http\Controllers\AcademieController::class, 'quiz'])->where('slug', '[a-z0-9-]+')->name('academie.quiz');
+    Route::get('/connexion/tchin', [\App\Http\Controllers\AcademieController::class, 'versTchin'])->name('academie.vers-tchin');
+    Route::get('/connexion/retour', [\App\Http\Controllers\AcademieController::class, 'retour'])->name('academie.retour');
+    Route::post('/connexion/code', [\App\Http\Controllers\AcademieController::class, 'code'])->middleware('throttle:10,1,academie.code')->name('academie.code');
+    Route::post('/connexion/verifier', [\App\Http\Controllers\AcademieController::class, 'verifier'])->middleware('throttle:15,1,academie.verifier')->name('academie.verifier');
+    Route::post('/deconnexion', [\App\Http\Controllers\AcademieController::class, 'deconnexion'])->name('academie.deconnexion');
+    Route::fallback(fn () => abort(404));
+});
+
+/*
+|--------------------------------------------------------------------------
 | Sous-domaine doc.tchin.tech — Documentation
 |--------------------------------------------------------------------------
 */
@@ -59,12 +77,20 @@ Route::domain('doc.tchin.tech')->group(function () {
 | Sous-domaine demo.tchin.tech — Boutique de démonstration
 |--------------------------------------------------------------------------
 */
+// Le playground de l'API (3 nov. 2026), à la place de la boutique de démonstration (DemoController, plus routé).
 Route::domain('demo.tchin.tech')->group(function () {
-    Route::get('/', [DemoController::class, 'index'])->name('demo');
-    Route::post('/payer', [DemoController::class, 'checkout'])->name('demo.checkout');
-    Route::get('/telecharger', [DemoController::class, 'download'])->name('demo.download');
-    Route::post('/retrait', [DemoController::class, 'withdraw'])->name('demo.withdraw');
-    Route::post('/webhook', [DemoController::class, 'webhook'])->name('demo.webhook');
+    Route::get('/', [\App\Http\Controllers\PlaygroundController::class, 'index'])->name('demo');
+    Route::post('/envoyer', [\App\Http\Controllers\PlaygroundController::class, 'envoyer'])->middleware('throttle:40,1,pg.envoyer')->name('pg.envoyer');
+    Route::get('/boite', [\App\Http\Controllers\PlaygroundController::class, 'boiteListe'])->middleware('throttle:90,1,pg.boite')->name('pg.boite');
+    Route::post('/boite/vider', [\App\Http\Controllers\PlaygroundController::class, 'vider'])->middleware('throttle:10,1,pg.vider')->name('pg.vider');
+    Route::post('/serveur', [\App\Http\Controllers\PlaygroundController::class, 'serveur'])->middleware('throttle:10,1,pg.serveur')->name('pg.serveur');
+    Route::post('/application', [\App\Http\Controllers\PlaygroundController::class, 'choisir'])->middleware('throttle:20,1,pg.application')->name('pg.application');
+    Route::post('/sortir', [\App\Http\Controllers\PlaygroundController::class, 'sortir'])->name('pg.sortir');
+    // La connexion comme l'Académie : tchin.tech/sso d'abord (le compte déjà connecté revient seul), sinon le code par e-mail.
+    Route::get('/connexion/tchin', [\App\Http\Controllers\PlaygroundController::class, 'versTchin'])->name('pg.vers-tchin');
+    Route::get('/connexion/retour', [\App\Http\Controllers\PlaygroundController::class, 'retour'])->name('pg.retour');
+    Route::post('/connexion/poser', [\App\Http\Controllers\PlaygroundController::class, 'poserTchin'])->middleware('throttle:10,1,pg.poser')->name('pg.poser');
+    Route::post('/w/{boite}', [\App\Http\Controllers\PlaygroundController::class, 'recevoir'])->where('boite', '[a-z0-9]{24}')->middleware('throttle:600,1,pg.recevoir')->name('pg.recevoir');
 });
 
 /*
@@ -83,14 +109,22 @@ Route::get('/', fn () => view('pages.home'))->name('home');
 Route::permanentRedirect('/fonctionnalites', '/');
 Route::permanentRedirect('/fonctionnalites/{module}', '/');
 // Les liens du menu de l'en-tête (17 oct. 2026) : une page chacun, en attendant leur vrai contenu.
+// La page Encaisser (28 oct. 2026) : sa vraie page, avant la page d attente des autres produits.
+Route::get('/produits/decaisser', fn () => view('pages.decaisser'))->name('decaisser-produit');
+Route::get('/produits/verification-identite', fn () => view('pages.verification-identite'))->name('verification-identite-produit');
+Route::get('/produits/crypto', fn () => view('pages.encaisser-crypto'))->name('encaisser-crypto');
+Route::get('/produits/abonnements', fn () => view('pages.abonnements'))->name('abonnements-produit');
+Route::get('/produits/formulaire-de-paiement', fn () => view('pages.formulaire-de-paiement'))->name('formulaire-de-paiement');
+Route::get('/produits/liens-de-paiement', fn () => view('pages.liens-de-paiement'))->name('liens-de-paiement');
+Route::get('/produits/encaisser', fn () => view('pages.encaisser'))->name('encaisser');
 Route::get('/produits/{page}', fn (string $page) => view('pages.bientot', ['l' => \App\Support\Menu::lien('produits', $page)]))
     ->whereIn('page', \App\Support\Menu::cles('produits'))->name('produit');
+Route::get('/developpeurs/serveur-mcp', fn () => view('pages.serveur-mcp'))->name('serveur-mcp');
+Route::get('/developpeurs/integration', fn () => view('pages.integration'))->name('integration');
 Route::get('/developpeurs/{page}', fn (string $page) => view('pages.bientot', ['l' => \App\Support\Menu::lien('developpeurs', $page)]))
     ->whereIn('page', \App\Support\Menu::cles('developpeurs'))->name('developpeurs');
-Route::get('/agent-ia', fn () => view('pages.bientot', ['l' => [
-    'groupe' => 'Agent IA', 'titre' => 'Letou, l’agent IA de Tchin',
-    'texte' => 'Letou lit votre compte et répond à vos questions avec vos propres chiffres : encaissements, soldes, liens de paiement.',
-]]))->name('agent-ia');
+// La page de Letou, l'agent IA (24 oct. 2026).
+Route::get('/agent-ia', fn () => view('pages.agent-ia'))->name('agent-ia');
 // La lettre WhatsApp de Wintg, depuis le pied de page (17 oct. 2026) : numéros enregistrés chez Wintg.
 Route::post('/lettre-whatsapp', function (\Illuminate\Http\Request $request) {
     if (trim((string) $request->input('site_web')) !== '') {
@@ -117,6 +151,12 @@ Route::view('/partenaires', 'pages.partenaires')->name('partenaires');
 // Contact. Le nom de route reste, pour qu'aucun lien oublié ne casse.
 Route::permanentRedirect('/faq', '/contact')->name('faq');
 Route::view('/legal', 'pages.legal')->name('legal');
+Route::get('/legal/pdf', [\App\Http\Controllers\LegalPdfController::class, 'telecharger'])->middleware('throttle:20,1,legal-pdf')->name('legal.pdf');
+// Le programme d'affiliation et le plan du site (23 oct. 2026), liés depuis le pied de page.
+Route::view('/affiliation', 'pages.affiliation')->name('affiliation');
+// Les trophées (3 nov. 2026) : la Pile d'argent et la Pile d'or, et leurs lauréats ; liée depuis le pied de page.
+Route::view('/trophees', 'pages.trophees')->name('trophees');
+Route::view('/plan-du-site', 'pages.plan')->name('plan');
 // Après la suppression d'un compte (Paramètres) : un mot d'au revoir, une seule fois.
 Route::get('/au-revoir', function () {
     return session('compte_supprime') ? view('pages.compte-supprime') : redirect('/');
@@ -135,6 +175,9 @@ Route::get('/sitemap.xml', function () {
         [$base.'/tarifs', '0.8', 'monthly'],
         [$base.'/contact', '0.6', 'monthly'],
         [$base.'/legal', '0.3', 'yearly'],
+        [$base.'/affiliation', '0.6', 'monthly'],
+        [$base.'/trophees', '0.5', 'monthly'],
+        [$base.'/plan-du-site', '0.2', 'yearly'],
         [$docs.'/', '0.7', 'monthly'],
         [$docs.'/fonctionnement', '0.7', 'monthly'],
         [$docs.'/encaissement', '0.6', 'monthly'],
@@ -194,6 +237,8 @@ Route::get('/verifier/{jeton}/etat', [\App\Http\Controllers\KycWidgetController:
 
 Route::post('/auth/otp/request', [OtpController::class, 'request'])->middleware('throttle:10,1')->name('otp.request');
 Route::post('/auth/otp/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1')->name('otp.verify');
+// La connexion à Tchin depuis WhatsApp (Flow chiffré, appelé par Meta) : voir WhatsAppFluxController.
+Route::post('/whatsapp/flux', \App\Http\Controllers\WhatsAppFluxController::class)->middleware('throttle:120,1,whatsapp.flux')->name('whatsapp.flux');
 
 // Webhook PayDunya (IPN) — appelé par PayDunya (externe), exempté de CSRF
 // Envoi d'argent public : aucune authentification, aucun compte.
@@ -230,11 +275,30 @@ Route::get('/.well-known/oauth-authorization-server', [\App\Http\Controllers\Mcp
 Route::get('/.well-known/oauth-authorization-server/mcp/marchand', [\App\Http\Controllers\McpOAuthController::class, 'serveur']);
 Route::options('/oauth/{chemin}', [\App\Http\Controllers\McpOAuthController::class, 'options'])->where('chemin', 'enregistrer|jeton|revoquer');
 Route::post('/oauth/enregistrer', [\App\Http\Controllers\McpOAuthController::class, 'enregistrer'])->middleware('throttle:30,60,oauth.enregistrer')->name('oauth.enregistrer');
-Route::get('/oauth/autoriser', [\App\Http\Controllers\McpOAuthController::class, 'autoriser'])->middleware('throttle:60,1,oauth.autoriser.page')->name('oauth.autoriser');
-Route::post('/oauth/autoriser', [\App\Http\Controllers\McpOAuthController::class, 'decider'])->middleware('throttle:20,1,oauth.autoriser')->name('oauth.decider');
+Route::get('/oauth/autoriser', [\App\Http\Controllers\McpOAuthController::class, 'autoriser'])->middleware(['notblocked', 'throttle:60,1,oauth.autoriser.page'])->name('oauth.autoriser');
+Route::post('/oauth/autoriser', [\App\Http\Controllers\McpOAuthController::class, 'decider'])->middleware(['notblocked', 'throttle:20,1,oauth.autoriser'])->name('oauth.decider');
 Route::post('/oauth/jeton', [\App\Http\Controllers\McpOAuthController::class, 'jeton'])->middleware('throttle:60,1,oauth.jeton')->name('oauth.jeton');
 Route::post('/oauth/revoquer', [\App\Http\Controllers\McpOAuthController::class, 'revoquer'])->middleware('throttle:30,1,oauth.revoquer')->name('oauth.revoquer');
 Route::post('/mcp-acces/couper', [\App\Http\Controllers\McpOAuthController::class, 'couper'])->middleware(['auth', 'throttle:20,1,mcp.couper'])->name('mcp.couper');
+// Les adresses que cherchent les annuaires et les robots de sécurité (1er nov. 2026).
+Route::redirect('/privacy', '/legal#confidentialite', 301);
+Route::redirect('/confidentialite', '/legal#confidentialite', 301);
+Route::redirect('/terms', '/legal#cgu', 301);
+Route::redirect('/cgu', '/legal#cgu', 301);
+Route::redirect('/mentions-legales', '/legal#mentions', 301);
+// L'édition annuaire du serveur MCP et le compte de relecture des annuaires (1er nov. 2026).
+Route::post('/oauth/relecture', [\App\Http\Controllers\McpOAuthController::class, 'relecture'])->middleware('throttle:5,1,oauth.relecture')->name('oauth.relecture');
+Route::get('/.well-known/oauth-protected-resource/mcp/app', [\App\Http\Controllers\McpOAuthController::class, 'ressource']);
+Route::get('/.well-known/oauth-authorization-server/mcp/app', [\App\Http\Controllers\McpOAuthController::class, 'serveur']);
+Route::get('/.well-known/openai-apps-challenge', [\App\Http\Controllers\Admin\AnnuairesController::class, 'defiOpenai'])->middleware('throttle:60,1,openai.defi');
+// « Ajouter à Cursor » (2 nov. 2026) : un lien https à nous, qui passe par la page officielle de Cursor (elle ouvre Cursor et installe
+// le serveur Tchin complet). La config est {"url":"https://tchin.tech/mcp"} en base64, comme le veut Cursor.
+Route::get('/mcp/cursor', fn () => redirect()->away('https://cursor.com/install-mcp?name=tchin&config='.base64_encode(json_encode(['url' => 'https://tchin.tech/mcp'], JSON_UNESCAPED_SLASHES))))->name('mcp.cursor');
+Route::match(['get', 'post', 'delete', 'options'], '/mcp/app', \App\Http\Controllers\McpController::class)->middleware('throttle:300,1,mcp.app')->name('mcp.app');
+// Les pages des IA (1er nov. 2026) : confirmer une demande préparée par une IA avec le Tchin PIN, ouvrir un relevé PDF.
+Route::get('/ia/confirmer/{jeton}', [\App\Http\Controllers\McpDemandeController::class, 'page'])->middleware(['notblocked', 'throttle:60,1,ia.confirmer.page'])->name('ia.confirmer');
+Route::post('/ia/confirmer/{jeton}', [\App\Http\Controllers\McpDemandeController::class, 'decider'])->middleware(['notblocked', 'throttle:20,1,ia.confirmer'])->name('ia.confirmer.decider');
+Route::get('/ia/fichier/{jeton}', [\App\Http\Controllers\McpDemandeController::class, 'fichier'])->middleware(['notblocked', 'throttle:30,1,ia.fichier'])->name('ia.fichier');
 Route::match(['get', 'post', 'delete', 'options'], '/mcp', \App\Http\Controllers\McpController::class)->middleware('throttle:120,1,mcp')->name('mcp');
 Route::get('/pay/{link}', [PaymentLinkController::class, 'show'])->name('pay.show');
 // L'état d'un paiement en JSON, pour les assistants d'IA qui accompagnent le client (20 oct. 2026). Rien de privé.
@@ -289,11 +353,11 @@ Route::middleware('throttle:10,1,pay.crypto.simuler')->post('/pay/{link}/crypto/
 */
 Route::middleware(['apikey', 'throttle:api'])->prefix('api/v1')->group(function () {
     Route::post('/payments', [PublicApiController::class, 'createPayment']);
-    Route::post('/payments/{token}/charge', [PublicApiController::class, 'chargePayment'])->middleware(\App\Http\Middleware\AncienneApi::class); // paiement direct (SoftPay) : jusqu'au 30 nov. 2026
+    Route::post('/payments/{token}/charge', [PublicApiController::class, 'chargePayment'])->middleware(\App\Http\Middleware\AncienneApi::class); // paiement direct (SoftPay) : retiré (410) depuis le 3 nov. 2026
     Route::get('/payments/{token}/status', [PublicApiController::class, 'paymentStatus']);
     Route::get('/methods', [PublicApiController::class, 'paymentMethods']);
     // Payer en crypto, sans redirection (2 oct. 2026) : le montant unique et l'adresse ; le suivi ; la simulation (sandbox).
-    Route::post('/payments/{token}/crypto', [PublicApiController::class, 'cryptoPayment'])->middleware(\App\Http\Middleware\AncienneApi::class); // jusqu'au 30 nov. 2026
+    Route::post('/payments/{token}/crypto', [PublicApiController::class, 'cryptoPayment'])->middleware(\App\Http\Middleware\AncienneApi::class); // retiré (410) depuis le 3 nov. 2026
     Route::get('/payments/{token}/crypto/{payment}', [PublicApiController::class, 'cryptoPaymentStatus'])->whereUuid('payment');
     Route::post('/payments/{token}/crypto/{payment}/simulate', [PublicApiController::class, 'cryptoPaymentSimulate'])->whereUuid('payment');
     Route::post('/disburse/initiate', [PublicApiController::class, 'disburseInitiate']);
@@ -319,7 +383,7 @@ Route::middleware(['apikey', 'throttle:api'])->prefix('api/v1')->group(function 
     Route::post('/terminal/payments/{id}/cancel', [\App\Http\Controllers\Api\CaisseApiController::class, 'cancel'])->where('id', 'pvc_[a-z0-9]{24}');
 
     // Abonnements récurrents
-    Route::post('/subscriptions', [SubscriptionApiController::class, 'store'])->middleware(\App\Http\Middleware\AncienneApi::class); // avec customer_phone : jusqu'au 30 nov. 2026
+    Route::post('/subscriptions', [SubscriptionApiController::class, 'store'])->middleware(\App\Http\Middleware\AncienneApi::class); // avec customer_phone : retiré (410) depuis le 3 nov. 2026
     Route::get('/subscriptions', [SubscriptionApiController::class, 'index']);
     Route::get('/subscriptions/{reference}', [SubscriptionApiController::class, 'show']);
     Route::post('/subscriptions/{reference}/cancel', [SubscriptionApiController::class, 'cancel']);
@@ -513,12 +577,26 @@ Route::middleware(['auth', 'notblocked'])->group(function () {
     Route::post('/letou/envoyer', [\App\Http\Controllers\LetouController::class, 'envoyer'])->middleware('throttle:20,1,letou.envoyer')->name('letou.envoyer');
     Route::post('/letou/actions/{a}/defi', [\App\Http\Controllers\LetouController::class, 'defiAction'])->whereNumber('a')->middleware('throttle:20,1,letou.action.defi')->name('letou.action.defi');
     Route::post('/letou/actions/{a}/confirmer', [\App\Http\Controllers\LetouController::class, 'confirmerAction'])->whereNumber('a')->middleware('throttle:10,1,letou.action.confirmer')->name('letou.action.confirmer');
+    Route::get('/letou/actions/{a}/cle', [\App\Http\Controllers\LetouController::class, 'cleAction'])->whereNumber('a')->middleware('throttle:10,1,letou.action.cle')->name('letou.action.cle');
     Route::post('/letou/actions/{a}/annuler', [\App\Http\Controllers\LetouController::class, 'annulerAction'])->whereNumber('a')->middleware('throttle:20,1,letou.action.annuler')->name('letou.action.annuler');
     Route::post('/letou/actions/{a}/repondre', [\App\Http\Controllers\LetouController::class, 'repondreAction'])->whereNumber('a')->middleware('throttle:20,1,letou.action.repondre')->name('letou.action.repondre');
     Route::post('/letou/transcrire', [\App\Http\Controllers\LetouController::class, 'transcrire'])->middleware('throttle:20,1,letou.transcrire')->name('letou.transcrire');
     Route::post('/letou/live', [\App\Http\Controllers\LetouController::class, 'live'])->middleware('throttle:10,1,letou.live')->name('letou.live');
     Route::post('/letou/live/{d}/outil', [\App\Http\Controllers\LetouController::class, 'liveOutil'])->whereNumber('d')->middleware('throttle:60,1,letou.live.outil')->name('letou.live.outil');
+    Route::post('/letou/live/{d}/voix', [\App\Http\Controllers\LetouController::class, 'voixLive'])->whereNumber('d')->middleware('throttle:180,1,letou.live.voix')->name('letou.live.voix');
     Route::post('/letou/live/{d}/dit', [\App\Http\Controllers\LetouController::class, 'liveDit'])->whereNumber('d')->middleware('throttle:120,1,letou.live.dit')->name('letou.live.dit');
+    // Letou v3 (21 oct. 2026) : régénérer, modifier, avis, voix, partage, export, mémoire, tâches.
+    Route::post('/letou/messages/{m}/regenerer', [\App\Http\Controllers\LetouController::class, 'regenerer'])->whereNumber('m')->middleware('throttle:20,1,letou.regenerer')->name('letou.regenerer');
+    Route::post('/letou/messages/{m}/modifier', [\App\Http\Controllers\LetouController::class, 'modifier'])->whereNumber('m')->middleware('throttle:20,1,letou.modifier')->name('letou.modifier');
+    Route::post('/letou/messages/{m}/avis', [\App\Http\Controllers\LetouController::class, 'avis'])->whereNumber('m')->middleware('throttle:60,1,letou.avis')->name('letou.avis');
+    Route::get('/letou/messages/{m}/voix', [\App\Http\Controllers\LetouController::class, 'voix'])->whereNumber('m')->middleware('throttle:30,1,letou.voix')->name('letou.voix');
+    Route::get('/letou/discussions/{d}/pdf', [\App\Http\Controllers\LetouController::class, 'exporter'])->whereNumber('d')->middleware('throttle:10,1,letou.pdf')->name('letou.pdf');
+    Route::get('/letou/memoires', [\App\Http\Controllers\LetouController::class, 'memoires'])->name('letou.memoires');
+    Route::delete('/letou/memoires/{memoire}', [\App\Http\Controllers\LetouController::class, 'oublier'])->whereNumber('memoire')->name('letou.oublier');
+    Route::get('/letou/mentions', [\App\Http\Controllers\LetouController::class, 'mentions'])->middleware('throttle:120,1,letou.mentions')->name('letou.mentions');
+    Route::get('/letou/taches', [\App\Http\Controllers\LetouController::class, 'taches'])->name('letou.taches');
+    Route::delete('/letou/taches/{tache}', [\App\Http\Controllers\LetouController::class, 'arreterTache'])->whereNumber('tache')->name('letou.tache.arreter');
+    // Les agents du marchand (21 oct. 2026) : créer, modifier, supprimer, leur confier une tâche.
 
     // API (applications + clés)
     Route::get('/api', [ApiAppController::class, 'index'])->name('api');
@@ -718,6 +796,12 @@ Route::prefix('wintg')->group(function () {
         Route::get('/reseaux', [\App\Http\Controllers\Admin\SocialController::class, 'edit'])->name('admin.social');
         Route::post('/reseaux', [\App\Http\Controllers\Admin\SocialController::class, 'update'])->name('admin.social.update');
 
+        // Les demandes déposées par Letou : déblocages, changements d'identité (3 nov. 2026).
+        Route::get('/demandes', [\App\Http\Controllers\Admin\DemandesCompteController::class, 'index'])->name('admin.demandes');
+        Route::get('/demandes/{demande}', [\App\Http\Controllers\Admin\DemandesCompteController::class, 'show'])->whereNumber('demande')->name('admin.demandes.show');
+        Route::post('/demandes/{demande}/accepter', [\App\Http\Controllers\Admin\DemandesCompteController::class, 'accepter'])->whereNumber('demande')->name('admin.demandes.accepter');
+        Route::post('/demandes/{demande}/refuser', [\App\Http\Controllers\Admin\DemandesCompteController::class, 'refuser'])->whereNumber('demande')->name('admin.demandes.refuser');
+        Route::get('/demandes/{demande}/pieces/{piece}', [\App\Http\Controllers\Admin\DemandesCompteController::class, 'piece'])->whereNumber('demande')->whereNumber('piece')->name('admin.demandes.piece');
         Route::get('/locaux', [\App\Http\Controllers\Admin\LocauxController::class, 'edit'])->name('admin.locaux');
         Route::post('/locaux', [\App\Http\Controllers\Admin\LocauxController::class, 'update'])->name('admin.locaux.update');
 
@@ -728,9 +812,32 @@ Route::prefix('wintg')->group(function () {
         Route::post('/faq/{faq}/supprimer', [\App\Http\Controllers\Admin\FaqController::class, 'destroy'])->name('admin.faq.destroy');
 
         Route::get('/neobanque', [\App\Http\Controllers\Admin\NeobanqueController::class, 'edit'])->name('admin.neobanque');
+        // Les annuaires d'IA (1er nov. 2026) : compte de relecture, jeton de vérification d'OpenAI.
+        Route::get('/annuaires', [\App\Http\Controllers\Admin\AnnuairesController::class, 'edit'])->name('admin.annuaires');
+        Route::post('/annuaires/creer', [\App\Http\Controllers\Admin\AnnuairesController::class, 'creer'])->name('admin.annuaires.creer');
+        Route::post('/annuaires/mdp', [\App\Http\Controllers\Admin\AnnuairesController::class, 'motDePasse'])->name('admin.annuaires.mdp');
+        Route::post('/annuaires/fermer', [\App\Http\Controllers\Admin\AnnuairesController::class, 'fermer'])->name('admin.annuaires.fermer');
+        Route::post('/annuaires/jeton', [\App\Http\Controllers\Admin\AnnuairesController::class, 'jeton'])->name('admin.annuaires.jeton');
+        // Les IA (1er nov. 2026) : traces, évaluations, routeur et cache de Letou.
+        Route::get('/ia', [\App\Http\Controllers\Admin\IaController::class, 'index'])->name('admin.ia');
+        Route::redirect('/ai', '/wintg/ia');
+        Route::post('/ia/reglages', [\App\Http\Controllers\Admin\IaController::class, 'reglages'])->name('admin.ia.reglages');
+        Route::post('/ia/evaluer', [\App\Http\Controllers\Admin\IaController::class, 'evaluer'])->name('admin.ia.evaluer');
         // Letou (21 oct. 2026) : ses ressources d'étude et ses réglages.
+        // Wintg Académie (24 oct. 2026) : les formations.
+        Route::get('/academie', [\App\Http\Controllers\Admin\FormationController::class, 'index'])->name('admin.academie');
+        Route::post('/academie', [\App\Http\Controllers\Admin\FormationController::class, 'enregistrer'])->name('admin.academie.ajouter');
+        Route::post('/academie/{formation}', [\App\Http\Controllers\Admin\FormationController::class, 'enregistrer'])->whereNumber('formation')->name('admin.academie.modifier');
+        Route::get('/academie/{formation}/lecons', [\App\Http\Controllers\Admin\FormationLeconController::class, 'index'])->whereNumber('formation')->name('admin.academie.lecons');
+        Route::post('/academie/{formation}/lecons', [\App\Http\Controllers\Admin\FormationLeconController::class, 'enregistrer'])->whereNumber('formation')->name('admin.academie.lecon.ajouter');
+        Route::post('/academie/{formation}/lecons/{lecon}', [\App\Http\Controllers\Admin\FormationLeconController::class, 'enregistrer'])->whereNumber(['formation', 'lecon'])->name('admin.academie.lecon.modifier');
+        Route::post('/academie/{formation}/lecons/{lecon}/supprimer', [\App\Http\Controllers\Admin\FormationLeconController::class, 'supprimer'])->whereNumber(['formation', 'lecon'])->name('admin.academie.lecon.supprimer');
+        Route::post('/academie/{formation}/lecons/{lecon}/deplacer', [\App\Http\Controllers\Admin\FormationLeconController::class, 'deplacer'])->whereNumber(['formation', 'lecon'])->name('admin.academie.lecon.deplacer');
+        Route::post('/academie/{formation}/media', [\App\Http\Controllers\Admin\FormationLeconController::class, 'media'])->whereNumber('formation')->name('admin.academie.media');
+        Route::post('/academie/{formation}/supprimer', [\App\Http\Controllers\Admin\FormationController::class, 'supprimer'])->whereNumber('formation')->name('admin.academie.supprimer');
         Route::get('/letou', [\App\Http\Controllers\Admin\LetouController::class, 'index'])->name('admin.letou');
         Route::post('/letou/reglages', [\App\Http\Controllers\Admin\LetouController::class, 'reglages'])->name('admin.letou.reglages');
+        Route::post('/letou/eleven', [\App\Http\Controllers\Admin\LetouController::class, 'eleven'])->name('admin.letou.eleven');
         Route::post('/letou/ressources', [\App\Http\Controllers\Admin\LetouController::class, 'ajouter'])->name('admin.letou.ajouter');
         Route::post('/letou/ressources/{r}', [\App\Http\Controllers\Admin\LetouController::class, 'modifier'])->whereNumber('r')->name('admin.letou.modifier');
         Route::post('/letou/ressources/{r}/supprimer', [\App\Http\Controllers\Admin\LetouController::class, 'supprimer'])->whereNumber('r')->name('admin.letou.supprimer');
@@ -773,6 +880,7 @@ Route::prefix('wintg')->group(function () {
 */
 
 Route::get('/sso', [PartnerAuthController::class, 'sso'])->name('partner.sso');
+Route::get('/sso/poser', [\App\Http\Controllers\AcademieController::class, 'poser'])->middleware('throttle:20,1,sso.poser')->name('academie.poser');
 
 Route::middleware(['partner', 'throttle:30,1'])->prefix('api/partner')->group(function () {
     Route::post('/otp/request', [PartnerAuthController::class, 'request'])->name('partner.otp.request');

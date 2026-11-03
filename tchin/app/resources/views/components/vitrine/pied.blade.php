@@ -3,21 +3,35 @@
     $reseaux = \App\Support\Reseaux::actifs();
     $wintg = (array) config('tchin.wintg', []);
     // [libellé, adresse, externe]
+    // 23 oct. 2026 (v2) : quatre groupes. [libellé, adresse (null = pas encore en ligne), externe].
+    $w = rtrim($wintg['url'] ?? 'https://wintg.group', '/');
     $colonnes = [
-        'Tchin' => [
-            ['Accueil', route('home'), false],
-            ['Agent IA', route('agent-ia'), false],
-            ['Tarifs', route('tarifs'), false],
-            ['Contact', route('contact'), false],
+        'Entreprise' => [
+            ['Wintg', $w, true],
+            ['Partenariat', $w.'/partenaires', true],
+            ['Carrières', $w.'/carrieres', true],
+            ['Investisseurs', $w.'/investisseurs', true],
+            ['Actionnaires', $w.'/actionnaires', true],
+        ],
+        'Écosystème' => [
+            ['Letou', 'https://xn--ltou-5oa.dev', true],
+            ['Wintg Chain', 'https://wintg.network', true],
+            ['Event', $wintg['event'] ?? 'https://event.wintg.group', true],
+            ['Meet', 'https://meet.wintg.group', true],
+            ['Académie', 'https://etude.wintg.group', true],
         ],
         'Ressources' => [
-            ['Documentation', \App\Support\Menu::DOCUMENTATION, true],
-            ['Statut', $wintg['statut'] ?? 'https://statut.wintg.group', true],
-            ['Event', $wintg['event'] ?? 'https://event.wintg.group', true],
-            ['Wintg Chain', 'https://wintg.network', true],
+            ['Documentation', \App\Support\Menu::DOCUMENTATION.'/tchin/', true],
+            ['Statut', ($wintg['statut'] ?? 'https://statut.wintg.group').'/tchin/', true],
+            ['Presse et médias', 'https://press.wintg.group/tchin/', true],
+            ['Plan du site', route('plan'), false],
         ],
-        'Légal' => [
-            ['Mentions légales', route('legal'), false],
+        'Aide' => [
+            ['Contact', route('contact'), false],
+            ['Programme d’affiliation', route('affiliation'), false],
+            ['Trophées', route('trophees'), false],
+            ['Mentions légales', route('legal').'#mentions', false],
+            ['Gérer les cookies', '#cookies', false],
         ],
     ];
 @endphp
@@ -60,7 +74,14 @@
                 <h2>{{ $titre }}</h2>
                 <ul>
                     @foreach ($liens as [$libelle, $url, $externe])
-                        <li><a href="{{ $url }}" @if ($externe) target="_blank" rel="noopener" @endif>{{ $libelle }}@if ($externe)<span class="pied__externe" aria-hidden="true">↗</span>@endif</a></li>
+                        <li>
+                            @if ($url === null)
+                                {{-- Pas encore en ligne : le nom, et « Bientôt ». --}}
+                                <span class="pied__bientot"><span>{{ $libelle }}</span><em>Bientôt</em></span>
+                            @else
+                                <a href="{{ $url }}" @if ($externe) target="_blank" rel="noopener" @endif>{{ $libelle }}@if ($externe)<svg class="pied__externe" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="sr-only"> (nouvel onglet)</span>@endif</a>
+                            @endif
+                        </li>
                     @endforeach
                 </ul>
             </nav>
@@ -70,7 +91,7 @@
     <div class="pied__bas">
         <span>© {{ date('Y') }} Tchin, une solution Wintg · Lomé, Togo</span>
         <a class="pied__propulse" href="{{ $wintg['url'] ?? 'https://wintg.group' }}" target="_blank" rel="noopener" aria-label="Propulsé par Wintg">
-            <img src="{{ asset('images/marque/wintg_propulse_par_logo_entier_blanc.svg') }}" alt="Propulsé par Wintg" loading="lazy">
+            <img src="{{ asset('images/marque/wintg_propulse_par_blanc.svg') }}" alt="Propulsé par Wintg" loading="lazy">
         </a>
     </div>
 </footer>

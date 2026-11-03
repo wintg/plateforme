@@ -62,6 +62,10 @@ class SecuriteController extends Controller
         } catch (\DomainException $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
         }
+        // L'e-mail de sécurité (3 nov. 2026), comme depuis Letou.
+        \App\Services\AvisEmail::envoyer($request->user(), 'Votre Tchin PIN a changé',
+            'Votre Tchin PIN vient d’être changé depuis Paramètres › Sécurité. Si ce n’est pas vous, changez-le tout de suite et répondez à ce message.',
+            route('parametres'), 'Ouvrir mes paramètres', 'pin:'.now()->timestamp, 'connexion');
 
         return response()->json(['ok' => true]);
     }

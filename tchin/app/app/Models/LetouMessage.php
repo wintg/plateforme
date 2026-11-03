@@ -9,9 +9,9 @@ class LetouMessage extends Model
 {
     protected $table = 'letou_messages';
 
-    protected $fillable = ['discussion_id', 'role', 'texte', 'carte', 'live'];
+    protected $fillable = ['discussion_id', 'role', 'texte', 'carte', 'live', 'humeur', 'etapes', 'reponse_avant', 'avis', 'visuels', 'voix'];
 
-    protected $casts = ['carte' => 'array', 'live' => 'boolean'];
+    protected $casts = ['carte' => 'array', 'live' => 'boolean', 'etapes' => 'array', 'visuels' => 'array'];
 
     public function discussion()
     {

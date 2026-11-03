@@ -7,7 +7,13 @@
  *     token: '…',                               // rendu par POST /api/v1/payments (champ « token »)
  *     onSuccess: function (r) { … },           // r.token, r.status = 'success'
  *     onPending: function (r) { … },           // le client valide sur son téléphone
- *     onClose: function (r) { … }              // r.reason : closed | success | replaced
+ *     onClose: function (r) { … },             // r.reason : closed | success | replaced
+ *     apparence: {                              // facultatif : aux couleurs de votre site
+ *       couleur: '#0B6E4F',                     // boutons, onglet actif, menus (noir de Tchin par défaut)
+ *       accent: '#F2B950',                      // montants, pastilles, voyants (orange de Tchin par défaut)
+ *       panneau: '#0B3D2E',                     // la carte de gauche sur ordinateur (par défaut : couleur)
+ *       logo: 'orange'                          // orange | noir | accent | aucun (ni logo ni « sécurisé par »)
+ *     }
  *   });
  *
  *   // Décaisser : le client choisit où recevoir (Mobile Money ou crypto), dans la même feuille.
@@ -16,12 +22,14 @@
  *     onSuccess: function (r) { … },           // l'argent est parti (test : tout de suite)
  *     onPending: function (r) { … },           // l'envoi est en cours chez le réseau
  *     onFailed: function (r) { … },            // échec ou lien annulé
- *     onClose: function (r) { … }
+ *     onClose: function (r) { … },
+ *     apparence: { … }                          // les mêmes choix que pour open
  *   });
  *
  * La feuille de paiement de Tchin monte du bas de l'écran (téléphone et ordinateur) : Mobile Money,
- * crypto ou compte Tchin. Elle est servie par Tchin : son contenu ne se modifie pas. Le paiement fait
- * foi côté serveur seulement (votre callback_url signé, ou GET /api/v1/payments/{token}/status).
+ * crypto ou compte Tchin. Elle est servie par Tchin : seules ses couleurs et le logo se choisissent
+ * (apparence). Le paiement fait foi côté serveur seulement (votre callback_url signé, ou
+ * GET /api/v1/payments/{token}/status).
  */
 (function () {
     'use strict';
@@ -73,6 +81,21 @@
         return t;
     }
 
+    // L'apparence choisie (couleurs en #RRGGBB, logo parmi 4 choix), passée à la page dans son adresse.
+    function apparence(opts) {
+        var a = opts.apparence || opts.appearance || {};
+        var q = '', accent = null;
+        var hex = function (v) { v = String(v || '').replace(/^#/, ''); return /^[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : null };
+        [['couleur', a.couleur || a.color], ['accent', a.accent], ['panneau', a.panneau || a.panel]].forEach(function (c) {
+            var v = hex(c[1]);
+            if (v) { q += '&' + c[0] + '=' + v; if (c[0] === 'accent') { accent = '#' + v } }
+        });
+        var logo = String(a.logo || '').toLowerCase();
+        logo = ({ black: 'noir', none: 'aucun', hidden: 'aucun' })[logo] || logo;
+        if (['orange', 'noir', 'accent', 'aucun'].indexOf(logo) !== -1) { q += '&logo=' + logo }
+        return { q: q, accent: accent };
+    }
+
     function ouvrir(opts, chemin) {
         opts = opts || {};
         chemin = chemin || 'pay';
@@ -96,10 +119,13 @@
         cadre.title = chemin === 'pay' ? 'Paiement Tchin' : 'Recevoir avec Tchin';
         // La biométrie (Tchin ID), copier le montant et l'adresse crypto.
         cadre.allow = 'publickey-credentials-get *; clipboard-write; payment';
-        cadre.src = ORIGINE + '/' + chemin + '/' + encodeURIComponent(token) + '?embed=1&vue=feuille';
+        var look = apparence(opts);
+        cadre.src = ORIGINE + '/' + chemin + '/' + encodeURIComponent(token) + '?embed=1&vue=feuille' + look.q;
         var attente = document.createElement('div');
         attente.className = 'attente';
-        attente.appendChild(document.createElement('i'));
+        var roue = document.createElement('i');
+        if (look.accent) { roue.style.borderTopColor = look.accent }
+        attente.appendChild(roue);
         boite.appendChild(cadre);
         boite.appendChild(attente);
         racine.appendChild(style);

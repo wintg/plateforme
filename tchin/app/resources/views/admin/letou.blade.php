@@ -98,5 +98,32 @@
             </div>
             <button class="mt-4 rounded-full bg-ink px-5 py-2.5 text-sm text-brand-50 transition-colors hover:bg-brand-500">Enregistrer</button>
         </form>
+
+        {{-- La voix ElevenLabs (3 nov. 2026) : la clé est collée ici par l'administrateur, gardée chiffrée, jamais réaffichée. --}}
+        <form method="POST" action="{{ route('admin.letou.eleven') }}" class="mt-4 rounded-[1.5rem] border border-ink/10 bg-white p-5">
+            @csrf
+            <p class="text-sm">Voix ElevenLabs</p>
+            <p class="mt-0.5 text-xs text-ink/50">La voix clonée de Letou pour le live et la lecture des réponses. La clé reste chiffrée et ne se réaffiche jamais : laissez le champ vide pour la garder.</p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <label class="block sm:col-span-3">
+                    <span class="text-xs text-ink/55">Clé API {{ $eleven['cle'] ? '(enregistrée)' : '(pas encore)' }}</span>
+                    <input type="password" name="cle" autocomplete="off" placeholder="{{ $eleven['cle'] ? '•••••••• (vide = garder la clé actuelle)' : 'Collez la clé ElevenLabs' }}" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
+                </label>
+                <label class="block sm:col-span-2">
+                    <span class="text-xs text-ink/55">ID de la voix clonée</span>
+                    <input name="voix" value="{{ $eleven['voix'] }}" placeholder="ex. 21m00Tcm4TlvDq8ikWAM" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
+                </label>
+                <label class="block">
+                    <span class="text-xs text-ink/55">Modèle</span>
+                    <input name="modele" value="{{ $eleven['modele'] }}" placeholder="eleven_v3" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
+                </label>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <button class="rounded-full bg-ink px-5 py-2.5 text-sm text-brand-50 transition-colors hover:bg-brand-500">Enregistrer la voix</button>
+                @if ($eleven['cle'])
+                    <label class="flex items-center gap-2 text-xs text-ink/55"><input type="checkbox" name="retirer" value="1"> Retirer la clé</label>
+                @endif
+            </div>
+        </form>
     </div>
 </x-layouts.admin>

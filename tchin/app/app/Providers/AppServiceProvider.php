@@ -63,6 +63,8 @@ class AppServiceProvider extends ServiceProvider
          */
         \App\Models\Transaction::observe(\App\Observers\TransactionObserver::class);
         \App\Models\Envoi::observe(\App\Observers\EnvoiObserver::class);
+        // Identité, compte suspendu ou réactivé, e-mail, numéro, suppression : WhatsApp (3 nov. 2026).
+        \App\Models\User::observe(\App\Observers\UserObserver::class);
 
         // Débit de l'API publique : compté par clé marchand (à défaut par IP).
         // Sans plafond, un client bavard ou un abus fait tomber le service pour tous.

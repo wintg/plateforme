@@ -27,8 +27,13 @@ class TpeVisage extends Command
             return self::SUCCESS;
         }
         $fin = microtime(true) + max(0, (int) $this->option('veille'));
+        // 21 oct. 2026 : 5 lectures par seconde en continu chargeaient le serveur. Rapide (0,2 s) tant qu'il y a
+        // du travail ou un paiement récent ; au calme, une lecture toutes les 0,7 s.
+        $calme = 0;
         do {
+            $travail = false;
             foreach (PaiementVisage::where('statut', 'analyse')->orderBy('id')->limit(5)->get() as $p) {
+                $travail = true;
                 try {
                     $this->line('TPE #'.$p->id.' → '.PaiementsVisage::traiter($p));
                 } catch (\Throwable $e) {
@@ -41,13 +46,18 @@ class TpeVisage extends Command
             }
             // Les visages à enregistrer : quelques secondes de moins qu'avec kyc:verifier (pris une seule fois).
             foreach (\App\Models\VisagePaiement::where('statut', 'analyse')->orderBy('id')->limit(3)->get() as $e) {
+                $travail = true;
                 try {
                     $this->line('Visage #'.$e->id.' → '.\App\Services\EnrolementVisage::traiter($e));
                 } catch (\Throwable $ex) {
                     Log::error('Visage #'.$e->id.' : '.$ex->getMessage());
                 }
             }
-            usleep(200000);
+            $calme = $travail ? 0 : $calme + 1;
+            if ($calme > 0 && $calme % 25 === 0 && PaiementVisage::where('created_at', '>', now()->subMinutes(2))->exists()) {
+                $calme = 0; // un paiement vient d'être lancé : on reste vif
+            }
+            usleep($calme > 25 ? 700000 : 200000);
         } while (microtime(true) < $fin);
 
         return self::SUCCESS;

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wintg</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, 'Times New Roman', serif; background: #FFF8EF; color: #171310; }
+  header { display: flex; align-items: center; gap: .7rem; padding: 1.1rem 6%; background: #171310; color: #FFF8EF; }
+  header img { height: 1.6rem; }
+  header span { margin-left: auto; font-size: .85rem; color: #B5A08C; }
+  main { padding: 6% 6% 10%; max-width: 70rem; margin: 0 auto; }
+  h1 { font-weight: 400; font-size: 1.9rem; margin: 0; }
+  p { color: #6E5846; line-height: 1.6; }
+  .carte { margin-top: 1.4rem; background: #fff; border-radius: 1.4rem; padding: 1.4rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); max-width: 26rem; }
+  .prix { font-size: 1.6rem; margin-top: .6rem; }
+  .bouton { display: block; margin-top: 1.2rem; padding: .9rem; border-radius: 999px; background: #E67A1E; color: #3A1C0A; text-align: center; }
+</style>
+</head>
+<body>
+  <header><img src="https://wintg.group/static/img/wintg_logo_blanc.svg" alt="Wintg"><span>Boutique Wintg</span></header>
+  <main>
+    <h1 id="titre">Wintg Cloud</h1>
+    <p id="texte">Hébergement, noms de domaine et outils d'équipe pour les entreprises africaines.</p>
+    <div class="carte">
+      <div id="produit">Pack Pro, 12 mois</div>
+      <div class="prix" id="prix">25 000 F</div>
+      <span class="bouton" id="bouton">Payer avec Tchin</span>
+    </div>
+  </main>
+  <script src="https://tchin.tech/js/tchin-pay.js"></script>
+  <script src="https://tchin.tech/js/tchin-kyc.js"></script>
+  <script>
+    // ?t=jeton&m=pay|receive : ouvre la vraie feuille Tchin, comme le ferait le site du marchand.
+    var q = new URLSearchParams(location.search);
+    if (q.get('m') === 'receive') {
+      document.getElementById('titre').textContent = 'Remboursement';
+      document.getElementById('texte').textContent = 'Votre commande WG-1042 a été annulée : recevez votre argent.';
+      document.getElementById('produit').textContent = 'Commande WG-1042';
+      document.getElementById('prix').textContent = '15 000 F';
+      document.getElementById('bouton').textContent = 'Recevoir';
+    }
+    if (q.get('m') === 'abo') {
+      document.getElementById('titre').textContent = 'Wintg Meet';
+      document.getElementById('produit').textContent = 'Business, chaque mois';
+      document.getElementById('prix').textContent = '10 000 F / mois';
+      document.getElementById('bouton').textContent = 'S’abonner';
+    }
+    if (q.get('m') === 'kyc') {
+      document.getElementById('titre').textContent = 'Ouvrir un compte';
+      document.getElementById('texte').textContent = 'Vérifiez votre identité en une minute : pièce d’identité et selfie.';
+      document.getElementById('produit').textContent = 'Compte Wintg Business';
+      document.getElementById('prix').textContent = 'Gratuit';
+      document.getElementById('bouton').textContent = 'Vérifier mon identité';
+    }
+    window.addEventListener('load', function () {
+      if (q.get('m') === 'kyc') { return TchinKYC.open({ id: q.get('t') }) }
+      var o = { token: q.get('t') };
+      q.get('m') === 'receive' ? TchinPay.receive(o) : TchinPay.open(o);
+    });
+  </script>
+</body>
+</html>

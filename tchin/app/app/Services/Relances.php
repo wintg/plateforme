@@ -170,43 +170,28 @@ class Relances
             return $faits;
         }
 
-        // 1. Les formulaires remplis (ou e-mails tapés sur un encaissement) mais pas payés, jusqu'à 24 h :
-        //    au bout d'une heure, ou de 10 minutes sur un lien de test (19 oct. 2026, pour l'essayer).
-        $abandons = ReponseFormulaire::whereNotNull('email')->whereNull('relance_le')
-            ->whereBetween('updated_at', [now()->subDay(), now()->subMinutes(10)])->with('lien.user')->limit(50)->get();
-        foreach ($abandons as $r) {
-            if ($r->lien && ! $r->lien->isSandbox() && $r->updated_at->gt(now()->subHour())) {
-                continue;
-            }
-            if (! $r->lien || ! $r->lien->active || in_array($r->statut(), ['paye', 'en_attente'], true)
-                || Transaction::where('payment_link_id', $r->payment_link_id)->where('customer_email', $r->email)->where('created_at', '>', $r->created_at)->whereIn('status', ['completed', 'pending', 'failed'])->exists()) {
-                $r->forceFill(['relance_le' => now()])->save();
-                continue;
-            }
-            $sorte = $r->statut() === 'echoue' ? 'echec' : 'abandon';
-            if (self::envoyer($r->lien, $r->email, $sorte, $r->jeton)) {
-                $faits[$sorte === 'echec' ? 'echecs' : 'abandons']++;
-            }
-            $r->forceFill(['relance_le' => now()])->save();
-        }
-
-        // 2. Les paiements réels échoués (liens d'encaissement) dont on connaît l'e-mail.
+        // 3 nov. 2026 (décidé avec l'utilisateur) : plus d'e-mail « abandon » au bout d'une heure. Seulement l'échec,
+        // juste après l'échec (la commande passe chaque minute) : les paiements réels échoués dont on connaît l'e-mail,
+        // formulaires compris (le lien rouvre alors la réponse du client).
         $echecs = Transaction::where('status', 'failed')->where('env', 'live')->whereNotNull('payment_link_id')
-            ->whereBetween('created_at', [now()->subDay(), now()->subMinutes(10)])
-            ->whereNotNull('customer_email')->where('customer_email', 'not like', '%@pay.tchin.tech')->limit(50)->get();
+            ->where('created_at', '>=', now()->subDay())
+            ->whereNotNull('customer_email')->where('customer_email', 'not like', '%@pay.tchin.tech')->latest('id')->limit(50)->get();
         foreach ($echecs as $tx) {
             if (! Cache::add('relance_echec_'.$tx->id, 1, now()->addDays(3))) {
                 continue;
             }
             $l = PaymentLink::with('user')->find($tx->payment_link_id);
-            // Un formulaire est déjà relancé par sa réponse ; un client qui a réessayé et payé n'est pas relancé.
-            if (! $l || ! $l->active || $l->kind === 'formulaire' || $l->api_app_id
+            // Un client qui a réessayé et payé n'est pas relancé.
+            if (! $l || ! $l->active || $l->api_app_id
                 || Transaction::where('payment_link_id', $l->id)->where('customer_email', $tx->customer_email)->where('status', 'completed')->where('created_at', '>', $tx->created_at)->exists()) {
                 continue;
             }
-            if (self::envoyer($l, (string) $tx->customer_email, 'echec', null, $tx)) {
+            $reponse = $l->kind === 'formulaire'
+                ? ReponseFormulaire::where('payment_link_id', $l->id)->where('email', $tx->customer_email)->latest('id')->first() : null;
+            if (self::envoyer($l, (string) $tx->customer_email, 'echec', $reponse?->jeton, $tx)) {
                 $faits['echecs']++;
             }
+            $reponse?->forceFill(['relance_le' => now()])->save();
         }
 
         return $faits;

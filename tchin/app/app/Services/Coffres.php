@@ -325,6 +325,9 @@ class Coffres
         });
         $c = Coffre::find($v->coffre_id);
         self::avis($c?->user, new Avis('coffre', 'Dépôt reçu', self::f((int) $v->net).' de plus dans votre coffre ('.self::f((int) $c?->solde).' au total).', (int) $v->net, '+', route('banque')));
+        if ($c?->user) {
+            \App\Services\AvisWhatsApp::envoyer($c->user, 'tchin_coffre_depot', [\App\Services\AvisWhatsApp::prenom($c->user), \App\Services\AvisWhatsApp::f((int) $v->net), \App\Services\AvisWhatsApp::f((int) $c->solde)], [], 'versement:'.$v->id);
+        }
     }
 
     private static function manque(CoffreVersement $v, string $motif): void
@@ -518,6 +521,8 @@ class Coffres
         } catch (\Throwable $e) {
             Log::warning('Avis coffre : '.$e->getMessage());
         }
+        // L'épargne garde son e-mail (3 nov. 2026).
+        \App\Services\AvisEmail::envoyer($u, $avis->titre, $avis->texte, $avis->lien ?: route('banque'), 'Voir mon coffre', 'coffre:'.md5($avis->titre.$avis->texte));
     }
 
     private static function alerte(string $texte): void

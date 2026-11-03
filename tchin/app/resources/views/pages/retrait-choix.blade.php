@@ -19,6 +19,7 @@
 @endphp
 <x-layouts.base :title="'Recevoir de '.$nom" :description="$nom.' vous envoie '.$montant.' F CFA : choisissez où le recevoir, en Mobile Money ou en crypto. Avec Tchin.'">
     <x-slot:head>
+        @include('pay.apparence')
         <style>body{background:{{ $feuille ? '#FFFFFF' : '#FDF6EC' }};color:#161616;font-family:'Slabo 27px',Georgia,'Times New Roman',serif;margin:0}</style>
         <style>
             /* 19 oct. 2026 (demandé) : comme la page de paiement. Carte noire = l'application et le montant ; carte blanche = où recevoir. */
@@ -91,7 +92,7 @@
                     <p class="truncate">{{ $nom }}</p>
                     <p class="truncate text-[0.7273rem] text-brand-50/55">vous envoie de l’argent</p>
                 </div>
-                <img src="{{ asset('images/marque/tchin_symbole_blanc.svg') }}" alt="Tchin" class="h-[1.2121rem] w-auto opacity-70">
+                <img src="{{ asset('images/marque/tchin_symbole_blanc.svg') }}" alt="Tchin" data-tchin-symbole class="h-[1.2121rem] w-auto opacity-70">
             </div>
             @if ($lien->test())
                 <p class="relative mt-4 rounded-2xl bg-amber-100 px-4 py-2 text-[0.7273rem] text-amber-800">Mode test : aucun argent réel ne sera envoyé.</p>
@@ -244,7 +245,8 @@
                             class="mt-4 w-full whitespace-nowrap rounded-full py-3 text-sm transition-colors" x-text="envoi ? 'Envoi…' : 'Recevoir'">Recevoir</button>
                 </form>
             @endif
-            <a href="{{ config('tchin.url', 'https://tchin.tech') }}" target="_blank" rel="noopener" class="mt-4 flex items-center justify-center gap-2 opacity-80 transition-opacity hover:opacity-100">
+            <p class="mt-4 px-2 text-center text-[0.6061rem] leading-relaxed text-ink/45">Vérifiez bien votre numéro ou votre adresse : un envoi vers un mauvais numéro ou une mauvaise adresse ne peut être ni annulé ni remboursé.</p>
+            <a href="{{ config('tchin.url', 'https://tchin.tech') }}" data-tchin-marque target="_blank" rel="noopener" class="mt-2 flex items-center justify-center gap-2 opacity-80 transition-opacity hover:opacity-100">
                 <span class="text-[0.6061rem] uppercase tracking-[0.16em] text-ink/45">Versement sécurisé par</span>
                 <img src="{{ \App\Models\Setting::get('logo', config('tchin.logo')) }}" alt="Tchin" class="h-4 w-auto object-contain">
             </a>

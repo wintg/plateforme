@@ -35,24 +35,32 @@ class RelancerComptesInactifs extends Command
         $max   = max(0, (int) $this->option('max'));
         $seuil = now()->subDays($jours);
 
-        $cibles = User::query()
-            ->where('blocked', false)
-            ->where(function ($q) {
-                // Vérification non approuvée...
-                $q->where('kyc_status', '!=', 'approved')
-                    // ...ou compte vérifié mais jamais mis en service.
-                    // Sous-requêtes plutôt que whereDoesntHave : le modèle User
-                    // n'expose pas de relation « apps ».
-                    ->orWhere(fn ($q2) => $q2
-                        ->whereNotExists(fn ($s) => $s->selectRaw(1)->from('api_apps')->whereColumn('api_apps.user_id', 'users.id'))
-                        ->whereNotExists(fn ($s) => $s->selectRaw(1)->from('transactions')->whereColumn('transactions.user_id', 'users.id')));
-            })
+        // 3 nov. 2026 (décidé avec l'utilisateur) : la vérification d'identité est relancée CHAQUE JOUR, sans limite,
+        // jusqu'à ce qu'elle soit faite (20 h d'écart : le passage de 9 h le lendemain la reprend).
+        $kyc = User::query()
+            ->where('blocked', false)->whereNull('closed_at')
+            ->where(fn ($q) => $q->where('kyc_status', '!=', 'approved')->orWhereNull('kyc_status'))
+            // Les comptes internes de Tchin (relecture des annuaires, essais) ne sont pas relancés.
+            ->where('email', 'not like', '%@tchin.tech')
+            ->where(fn ($q) => $q->whereNull('relance_activation_at')->orWhere('relance_activation_at', '<=', now()->subHours(20)))
+            ->orderBy('id')
+            ->get();
+
+        // Le compte vérifié mais jamais mis en service : comme avant (tous les 3 jours, 5 fois au plus).
+        $integration = User::query()
+            ->where('blocked', false)->whereNull('closed_at')
+            ->where('kyc_status', 'approved')
+            // Sous-requêtes plutôt que whereDoesntHave : le modèle User n'expose pas de relation « apps ».
+            ->whereNotExists(fn ($s) => $s->selectRaw(1)->from('api_apps')->whereColumn('api_apps.user_id', 'users.id'))
+            ->whereNotExists(fn ($s) => $s->selectRaw(1)->from('transactions')->whereColumn('transactions.user_id', 'users.id'))
             ->where(fn ($q) => $q
                 ->whereNull('relance_activation_at')
                 ->orWhere('relance_activation_at', '<=', $seuil))
             ->when($max > 0, fn ($q) => $q->where('relance_activation_count', '<', $max))
             ->orderBy('id')
             ->get();
+
+        $cibles = $kyc->concat($integration)->unique('id')->values();
 
         if ($cibles->isEmpty()) {
             $this->info('Aucun compte à relancer.');

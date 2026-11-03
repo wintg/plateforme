@@ -80,11 +80,20 @@ class OtpController extends Controller
             \App\Http\Controllers\ReferralController::lierDepuisCookie($request, $user);
         }
 
-        if ($user->blocked) {
+        if ($user->blocked && $user->closed_at) {
             return response()->json(['ok' => false, 'message' => 'Votre compte a été suspendu. Contactez le support.'], 403);
         }
+        if ($user->blocked) {
+            // Suspendu (3 nov. 2026) : il se connecte, mais seulement à Letou (la raison, la demande de déblocage).
+            Auth::login($user);
+            session(['connecte_le' => time()]);
+            $request->session()->regenerate();
 
-        Auth::login($user); // session ~24h (voir SESSION_LIFETIME), pas de "remember" longue durée
+            return response()->json(['ok' => true, 'redirect' => route('letou')]);
+        }
+
+        Auth::login($user); // session d’un mois au plus (SESSION_LIFETIME + middleware SessionUnMois)
+        session(['connecte_le' => time()]);
         $request->session()->regenerate();
 
         return response()->json(['ok' => true, 'redirect' => route('dashboard')]);

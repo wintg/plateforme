@@ -28,7 +28,38 @@
     @keyframes payer-vient { from { opacity: 0; transform: translateY(1.5rem) scale(.96); } }
     @media (min-width: 960px) { .f-contenu .navigation { margin: 0 -4rem; padding: 1.5rem 4rem 1.5rem; } }
     .f-securite a { text-decoration: underline; }
+
+    /* 21 oct. 2026 : la date et l'heure. Le titre du mois prenait le style rond des flèches (« Octobre » sur deux lignes),
+       et le bouton « Payer » flottant recouvrait le calendrier. Sur téléphone, le calendrier et l'horloge s'ouvrent
+       maintenant comme les listes : une feuille posée en bas, au-dessus de tout ; « Payer » s'efface tant qu'un choix est ouvert. */
+    .calendrier__tete .calendrier__titre, .calendrier__tete b { width: auto; height: auto; padding: 0.375rem 0.875rem; border-radius: 999px; background: transparent; color: var(--blanc); font: 400 1.0625rem/1.2 var(--titre); white-space: nowrap; }
+    .calendrier__tete .calendrier__titre:hover { background: var(--surface-2); }
+    .f-contenu .navigation { transition: opacity .2s, transform .2s; }
+    .f-contenu:has(.choix.est-ouvert) .navigation, html.liste-ouverte .f-contenu .navigation { opacity: 0; transform: translateY(1rem); pointer-events: none; }
+    .choix__panneau { z-index: 45; }
+    @media (max-width: 600px) {
+        .choix.est-ouvert::before { content: ""; position: fixed; inset: 0; z-index: 79; background: rgba(23, 19, 16, .5); animation: voile-ouvre .25s ease; }
+        .choix .choix__panneau { position: fixed; z-index: 80; top: auto; left: 0.75rem; right: 0.75rem; bottom: max(0.75rem, env(safe-area-inset-bottom)); width: auto; max-width: none; padding: 1.125rem 1rem 1rem; border-radius: 1.5rem; animation: feuille-monte .35s var(--mouvement); }
+        .choix.vers-le-haut .choix__panneau { top: auto; bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+        .choix .calendrier { width: auto; max-width: none; }
+        .choix .calendrier__date { font-size: 1rem; }
+        .choix .horloge { width: auto; }
+        .choix .horloge__col { max-height: 50vh; }
+        .choix .horloge__col button { padding: 0.75rem 0; font-size: 1.0625rem; }
+        html:has(.choix.est-ouvert) { overflow: hidden; }
+    }
+    /* Les émojis de satisfaction : le libellé tient sous l'émoji (il débordait et se coupait). */
+    .emojis label span, .emojis button span, .emojis small { font-size: 0.625rem; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
 </style>
+<script>
+    /* Sur téléphone, toucher le voile derrière la feuille de la date ou de l'heure la ferme. */
+    document.addEventListener('click', function (e) {
+        var c = e.target;
+        if (c && c.classList && c.classList.contains('choix') && c.classList.contains('est-ouvert')) {
+            var b = c.querySelector('.choix__affiche'); if (b) { b.click(); }
+        }
+    });
+</script>
 <div class="f-ecran">
     <aside class="f-panneau">
         <div class="f-panneau__haut">

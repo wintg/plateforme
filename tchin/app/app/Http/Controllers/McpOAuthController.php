@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\McpOAuth;
+use App\Support\Relecture;
 use App\Support\TchinPin;
 use App\Support\TchinPinRefuse;
 use Illuminate\Http\JsonResponse;
@@ -29,11 +30,11 @@ class McpOAuthController extends Controller
     {
         // Une seule adresse MCP (/mcp) ; /mcp/marchand reste un alias.
         return self::json([
-            'resource' => self::base().(str_ends_with($request->path(), 'mcp/marchand') ? '/mcp/marchand' : '/mcp'),
+            'resource' => self::base().(str_ends_with($request->path(), 'mcp/marchand') ? '/mcp/marchand' : (str_ends_with($request->path(), 'mcp/app') ? '/mcp/app' : '/mcp')),
             'authorization_servers' => [self::base()],
             'scopes_supported' => [McpOAuth::PORTEE, McpOAuth::LECTURE],
             'bearer_methods_supported' => ['header'],
-            'resource_name' => 'Tchin - espace marchand',
+            'resource_name' => 'Tchin',
             'resource_documentation' => 'https://doc.wintg.group/tchin/ia/',
         ]);
     }
@@ -84,12 +85,21 @@ class McpOAuthController extends Controller
         } catch (\InvalidArgumentException $e) {
             return response()->view('mcp.autoriser', ['erreur' => $e->getMessage()], 400);
         }
-        $u = $request->user();
+        // Connecté à Tchin, ou le compte de relecture des annuaires (pages des IA seulement).
+        $u = $request->user() ?? Relecture::session();
+        if ($u && ! \App\Support\CompteActif::est($u)) {
+            return response()->view('mcp.autoriser', ['erreur' => \App\Support\CompteActif::MESSAGE], 403);
+        }
+        $relecture = Relecture::est($u);
+        // Une IA non vérifiée ne montre pas un nom de marque qui n'est pas le sien.
+        $verifie = McpOAuth::verifie($client);
+        $client = clone $client;
+        $client->nom = McpOAuth::nomAffiche($client);
 
         return response()->view('mcp.autoriser', [
-            'erreur' => null, 'client' => $client, 'user' => $u,
+            'erreur' => null, 'client' => $client, 'user' => $u, 'relecture' => $relecture, 'verifie' => $verifie,
             'hote' => parse_url($request->query('redirect_uri'), PHP_URL_HOST),
-            'pin' => $u ? TchinPin::defini($u) : false,
+            'pin' => $u ? ($relecture || TchinPin::defini($u)) : false,
             'kyc' => $u ? ($u->kyc_status ?? 'none') === 'approved' : false,
             'q' => $request->only(['client_id', 'redirect_uri', 'response_type', 'code_challenge', 'code_challenge_method', 'state', 'scope', 'resource']),
         ])->header('X-Frame-Options', 'DENY')->header('Content-Security-Policy', "frame-ancestors 'none'");
@@ -107,17 +117,50 @@ class McpOAuthController extends Controller
         if ($request->input('decision') !== 'autoriser') {
             return response()->json(['ok' => true, 'redirect' => $retour(['error' => 'access_denied'])]);
         }
-        $u = $request->user();
+        $u = $request->user() ?? Relecture::session();
         if (! $u) {
             return response()->json(['ok' => false, 'message' => 'Connectez-vous d’abord.'], 401);
         }
-        try {
-            TchinPin::verifier($u, (string) $request->input('pin', ''));
-        } catch (TchinPinRefuse $e) {
-            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        if (! \App\Support\CompteActif::pourIA($u)) {
+            return response()->json(['ok' => false, 'message' => \App\Support\CompteActif::est($u) ? \App\Support\CompteActif::NON_VERIFIE : \App\Support\CompteActif::MESSAGE], 403);
+        }
+        // Le compte de relecture n'a pas de Tchin PIN : son mot de passe vient d'être vérifié.
+        if (! Relecture::est($u)) {
+            try {
+                TchinPin::verifier($u, (string) $request->input('pin', ''));
+            } catch (TchinPinRefuse $e) {
+                return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+            }
         }
 
         return response()->json(['ok' => true, 'redirect' => $retour(['code' => McpOAuth::code($u, $client, $q, $request->boolean('lecture'))])]);
+    }
+
+    /** Le compte de relecture des annuaires : e-mail + mot de passe, ouvre seulement les pages des IA (pas le site connecté). */
+    public function relecture(Request $request): JsonResponse
+    {
+        // 20 échecs en une heure, toutes adresses confondues : la connexion de relecture se ferme une heure (essais à la chaîne).
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts('relecture-echecs', 20)) {
+            return response()->json(['ok' => false, 'message' => 'Connexion de relecture fermée pour une heure.'], 429);
+        }
+        $u = Relecture::verifier((string) $request->input('email', ''), (string) $request->input('mdp', ''));
+        if (! $u) {
+            \Illuminate\Support\Facades\RateLimiter::hit('relecture-echecs', 3600);
+            \Illuminate\Support\Facades\Log::warning('mcp.relecture.refusee', ['ip' => $request->ip()]);
+            if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts('relecture-echecs', 20) && \Illuminate\Support\Facades\Cache::add('relecture-alerte', 1, now()->addHour())) {
+                try {
+                    app(\App\Services\NotificationEquipe::class)->alerte('🔐 Compte de relecture : 20 mots de passe faux en une heure, connexion fermée une heure. Voir /wintg/annuaires.');
+                } catch (\Throwable $e) {
+                }
+            }
+
+            return response()->json(['ok' => false, 'message' => 'E-mail ou mot de passe incorrect.'], 422);
+        }
+        $request->session()->regenerate();
+        $request->session()->put('ia_relecture', $u->id);
+        \Illuminate\Support\Facades\Log::info('mcp.relecture.connectee', ['ip' => $request->ip()]);
+
+        return response()->json(['ok' => true]);
     }
 
     /** Les jetons : code (PKCE) ou rafraîchissement. */

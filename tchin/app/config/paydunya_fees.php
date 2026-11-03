@@ -8,18 +8,13 @@
 
 return [
 
+    // 23 oct. 2026 (décision) : PayDunya compté à 2,5 % sur l'encaissement, dans tous les pays et à tout volume.
+    // La part du parrain se calcule sur ce qui reste : marge = frais Tchin - 2,5 %.
     'groups' => [
-        // Bénin : Moov, MTN MoMo, Celtiis
-        'BJ' => [[10_000_000, 0.0175], [100_000_000, 0.0150], [null, 0.0125]],
-
-        // Sénégal (OM, Mixx, E-Money, Wizall, Wave), Burkina, Côte d'Ivoire, Togo
-        'STD' => [[10_000_000, 0.0225], [100_000_000, 0.0220], [null, 0.0215]],
-
-        // Cameroun & Mali : absents de la grille PayDunya -> on applique le taux LE PLUS ELEVE (prudent)
-        'MAX' => [[null, 0.0225]],
-
-        // Djamo (CI + SN)
-        'DJAMO' => [[10_000_000, 0.0200], [100_000_000, 0.0175], [null, 0.0150]],
+        'BJ'    => [[null, 0.025]],
+        'STD'   => [[null, 0.025]],
+        'MAX'   => [[null, 0.025]],
+        'DJAMO' => [[null, 0.025]],
     ],
 
     // Un moyen de paiement peut forcer son groupe (prioritaire sur le pays)

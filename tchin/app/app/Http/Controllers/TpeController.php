@@ -20,7 +20,11 @@ class TpeController extends Controller
             'cle'      => 'required|string|max:64|regex:/^[A-Za-z0-9_-]+$/',
             'images'   => 'required|array|size:'.PaiementsVisage::IMAGES,
             'images.*' => 'required|file|mimes:jpg,jpeg|max:4096',
+            // Les gestes faits devant la caméra (3 nov. 2026) : clignement + un geste tiré au hasard.
+            'geste'    => 'required|in:cligne+bouche,cligne+sourire',
         ], [
+            'geste.required' => 'Mettez la page à jour : le client doit faire les gestes demandés.',
+            'geste.in' => 'Mettez la page à jour : le client doit faire les gestes demandés.',
             'montant.min' => 'Au moins '.PaiementsVisage::MINIMUM.' FCFA.',
             'montant.max' => 'Au plus '.number_format(PaiementsVisage::MAXIMUM, 0, ',', ' ').' FCFA.',
         ]);

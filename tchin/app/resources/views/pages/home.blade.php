@@ -52,12 +52,12 @@
         </ul>
     </section>
 
-    {{-- ===== Nos partenaires (espace Wintg, sans Tchin) : défilement infini sur deux lignes, en sens contraires,
-         d'un bord de l'écran à l'autre. Chaque ligne = deux moitiés identiques : la boucle ne se voit pas. ===== --}}
+    {{-- ===== Nos partenaires (espace Wintg, sans Tchin) : défilement infini sur UNE ligne (23 oct. 2026),
+         d'un bord de l'écran à l'autre. La ligne = deux moitiés identiques : la boucle ne se voit pas. ===== --}}
     @if ($partenaires)
         @php
             $passes = (int) max(2, ceil(10 / count($partenaires)));
-            $lignesPartenaires = [$partenaires, array_reverse($partenaires)];
+            $lignesPartenaires = [$partenaires];
         @endphp
         <section class="defile2" aria-label="Nos partenaires">
             <div class="defile2__entete apparait">
@@ -114,39 +114,26 @@
     {{-- ===== Pour les développeurs : un écran d'éditeur, un seul fichier, l'intégration complète déjà écrite ===== --}}
     @php
         $source = <<<'JS'
-// paiement.js · encaisser avec Tchin, de la commande au webhook
+// paiement.js · encaisser avec Tchin
 import express from 'express';
-import crypto from 'node:crypto';
-
 const app = express();
-const TCHIN = 'https://tchin.tech/api/v1';
 const cles = {
   'TCHIN-PUBLIC-KEY': process.env.TCHIN_PUBLIC_KEY,
   'TCHIN-PRIVATE-KEY': process.env.TCHIN_SECRET_KEY,
-  'Content-Type': 'application/json',
 };
 
-// 1. Le client clique sur « Payer » : on crée le paiement chez Tchin
+// 1. Créer le paiement, puis envoyer le client payer
 app.post('/payer', async (req, res) => {
-  const r = await fetch(`${TCHIN}/payments`, {
-    method: 'POST',
-    headers: cles,
-    body: JSON.stringify({ amount: 5000, description: 'Commande #1042', env: 'live' }),
-  });
-  const { payment_url } = await r.json();
-  res.redirect(payment_url); // Mobile Money ou crypto, au choix du client
+  const r = await fetch('https://tchin.tech/api/v1/payments', { method: 'POST', headers: cles,
+    body: JSON.stringify({ amount: 5000, description: 'Commande #1042' }) });
+  res.redirect((await r.json()).payment_url); // Mobile Money ou crypto
 });
 
-// 2. Tchin nous prévient : on vérifie la signature, puis on livre
-app.post('/webhook/tchin', express.urlencoded({ extended: true }), (req, res) => {
-  const d = req.body.data;
-  const chaine = [d.timestamp, d.reference, d.token, d.status, d.amount, d.net, d.mode].join('.');
-  const signe = crypto.createHmac('sha256', process.env.TCHIN_SECRET_KEY).update(chaine).digest('hex');
-  if (signe === d.signature && d.status === 'completed') livrer(d.reference);
+// 2. Tchin prévient : on vérifie la signature, puis on livre
+app.post('/webhook/tchin', (req, res) => {
+  if (signatureValide(req.body.data)) livrer(req.body.data.reference);
   res.sendStatus(200);
 });
-
-app.listen(3000);
 JS;
         // Coloration simple : commentaires, chaînes, mots-clés, nombres, fonctions appelées.
         $colorer = function (string $ligne) {
@@ -162,7 +149,7 @@ JS;
             return $out.e(substr($ligne, $pos));
         };
         $lignesCode = explode("\n", $source);
-        $ligneActive = 29;
+        $ligneActive = 19;
     @endphp
     <section class="panneau panneau--nuit panneau--motif devs" aria-labelledby="titre-dev">
         <div class="devs__entete apparait">

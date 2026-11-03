@@ -74,7 +74,8 @@ class PublicApiController extends Controller
             'success'     => true,
             'token'       => $link->token,
             'payment_url' => $link->url(),
-            'env'         => $env,
+            // test ou live, comme partout ailleurs dans l'API (le nom interne « sandbox » ne sort plus, 3 nov. 2026).
+            'env'         => $env === 'live' ? 'live' : 'test',
         ]);
     }
 
@@ -213,7 +214,7 @@ class PublicApiController extends Controller
                     'code'       => $d,
                     'name'       => \App\Services\DepotsCrypto::DEVISES[$d]['nom'],
                     'type'       => 'crypto',
-                    'network'    => ['USDT' => 'TRON (TRC-20)', 'TRX' => 'TRON', 'BNB' => 'BNB Smart Chain', 'SOL' => 'Solana'][$d],
+                    'network'    => ['USDT' => 'TRON (TRC-20)', 'TRX' => 'TRON', 'BNB' => 'BNB Smart Chain', 'SOL' => 'Solana', 'GRAM' => 'TON'][$d] ?? $d,
                     'logo'       => \App\Services\DepotsCrypto::logo($d),
                     'available'  => \App\Services\DepotsCrypto::ouvert($d),
                     'payout_available' => \App\Services\RetraitsChaines::ouvert($d) || ($d === 'TRX' && \App\Services\RetraitsCrypto::adresse() !== null),
@@ -570,8 +571,8 @@ class PublicApiController extends Controller
     {
         $app = $request->attributes->get('apiApp');
         $data = $request->validate([
-            'currency'     => 'required|string|in:USDT,TRX,BNB,SOL,usdt,trx,bnb,sol',
-            'address'      => 'required|string|max:64',
+            'currency'     => 'required|string|in:USDT,TRX,BNB,SOL,GRAM,usdt,trx,bnb,sol,gram',
+            'address'      => 'required|string|max:70',
             'amount'       => 'required|numeric|min:0.000001|max:1000000',
             'reference'    => 'required|string|min:1|max:100',
             'callback_url' => 'nullable|url|max:255',
@@ -676,7 +677,11 @@ class PublicApiController extends Controller
         $held = $user->countryBalances()->pluck('balance', 'country');
 
         $balances = [];
+        // Les pays de Tchin (Togo, Bénin, Burkina Faso) ; un ancien pays seulement s'il y reste de l'argent (3 nov. 2026).
         foreach (config('operators.countries') as $c) {
+            if (! \App\Support\Pays::actif($c['code']) && (int) ($held[$c['code']] ?? 0) === 0) {
+                continue;
+            }
             $balances[] = [
                 'country' => $c['code'],
                 'name'    => $c['name'],
@@ -693,6 +698,7 @@ class PublicApiController extends Controller
             'crypto'   => [
                 'USDT' => (float) $user->solde_usdt, 'TRX' => (float) $user->solde_trx,
                 'BNB'  => (float) $user->solde_bnb,  'SOL' => (float) $user->solde_sol,
+                'GRAM' => (float) $user->solde_ton,
             ],
         ]);
     }

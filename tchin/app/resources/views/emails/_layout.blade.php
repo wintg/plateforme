@@ -10,6 +10,14 @@
 @php
     $site = rtrim(config('tchin.url', 'https://tchin.tech'), '/');
     $img  = $site.'/email';
+    // Un autre site du groupe peut changer l'en-tête et le pied (24 oct. 2026 : Wintg Académie).
+    $emailLogo = $emailLogo ?? 'tchin_email_logo.png';
+    $emailLogoAlt = $emailLogoAlt ?? 'tchin | Wintg';
+    $emailLien = $emailLien ?? $site;
+    $emailSite = $emailSite ?? 'tchin.tech';
+    $emailPile = $emailPile ?? 'tchin_email_pile.png';
+    $emailSignature = $emailSignature ?? 'Tchin, une solution Wintg';
+    $emailRaison = $emailRaison ?? 'Vous recevez ce message car vous avez un compte sur tchin.tech.';
     $ruban = "background-color:#E67A1E;background-image:url({$img}/tchin_email_motif.png);background-repeat:repeat;background-size:176px 176px;font-size:0;line-height:0;";
 @endphp
 <!doctype html>
@@ -44,7 +52,7 @@
   <tr>
     <td colspan="2" valign="top" style="padding:0">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td class="wg-logo-c" width="300" valign="top" style="width:300px"><a href="{{ $site }}" style="text-decoration:none"><img class="wg-logo" src="{{ $img }}/tchin_email_logo.png" width="300" height="45" alt="tchin | Wintg" style="display:block;border:0"></a></td>
+        <td class="wg-logo-c" width="300" valign="top" style="width:300px"><a href="{{ $emailLien }}" style="text-decoration:none"><img class="wg-logo" src="{{ $img }}/{{ $emailLogo }}" width="300" height="45" alt="{{ $emailLogoAlt }}" style="display:block;border:0"></a></td>
         <td width="14" style="width:14px;font-size:0;line-height:0">&nbsp;</td>
         <td valign="top"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="24" bgcolor="#E67A1E" style="{{ $ruban }}background-position:right top;border-radius:8px 0 0 8px;height:24px">&nbsp;</td></tr></table></td>
       </tr></table>
@@ -61,8 +69,8 @@
 
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:34px"><tr><td style="border-top:1px solid #EADFD0;padding-top:12px;font-family:Georgia,'Times New Roman',serif;font-size:12.5px;line-height:20px;color:#6E5846">
         @hasSection('pied')@yield('pied')<br>@endif
-        Tchin, une solution Wintg · Lomé, Togo · <a href="mailto:contact@wintg.group" style="color:#6E5846;text-decoration:none">contact@wintg.group</a><br>
-        @hasSection('raison')@yield('raison')@else Vous recevez ce message car vous avez un compte sur tchin.tech.@endif
+        {{ $emailSignature }} · Lomé, Togo · <a href="mailto:contact@wintg.group" style="color:#6E5846;text-decoration:none">contact@wintg.group</a><br>
+        @hasSection('raison')@yield('raison')@else {{ $emailRaison }}@endif
       </td></tr></table>
     </td>
   </tr>
@@ -73,7 +81,7 @@
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
         <td height="24" bgcolor="#E67A1E" style="{{ $ruban }}background-position:left top;border-radius:0 8px 8px 8px;height:24px">&nbsp;</td>
         <td width="14" style="width:14px;font-size:0;line-height:0">&nbsp;</td>
-        <td width="124" align="right" valign="middle" style="width:124px;white-space:nowrap;font-family:'Slabo 27px', Georgia, 'Times New Roman', serif;font-size:15px;line-height:24px"><a href="{{ $site }}" style="color:#A84A08;text-decoration:none"><img src="{{ $img }}/tchin_email_pile.png" width="22" height="14" alt="" style="display:inline-block;vertical-align:-1px;border:0;margin-right:6px">tchin.tech</a></td>
+        <td width="124" align="right" valign="middle" style="width:124px;white-space:nowrap;font-family:'Slabo 27px', Georgia, 'Times New Roman', serif;font-size:15px;line-height:24px"><a href="{{ $emailLien }}" style="color:#A84A08;text-decoration:none">@if ($emailPile)<img src="{{ $img }}/{{ $emailPile }}" width="22" height="14" alt="" style="display:inline-block;vertical-align:-1px;border:0;margin-right:6px">@endif{{ $emailSite }}</a></td>
       </tr></table>
     </td>
   </tr>

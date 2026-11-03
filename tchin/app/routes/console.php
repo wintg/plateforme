@@ -15,9 +15,9 @@ Schedule::command('payouts:reconcile')->everyTwoMinutes()->withoutOverlapping();
 // toutes les 5 minutes, on met à jour, et on renotifie le serveur du marchand.
 Schedule::command('payins:reconcile')->everyFiveMinutes()->withoutOverlapping();
 // Les relances des clients des liens de paiement (18 oct. 2026) : abandons, échecs, remises.
-Schedule::command('liens:relancer')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('liens:relancer')->everyMinute()->withoutOverlapping(); // l'e-mail d'échec part juste après l'échec (3 nov. 2026)
 // Le rapport du soir des liens de paiement (PDF + CSV + conseils de Letou), 18 oct. 2026.
-Schedule::command('liens:rapport')->dailyAt('20:30')->withoutOverlapping();
+// Le rapport du soir des liens : arrêté le 3 nov. 2026 (décidé avec l'utilisateur).
 
 // Abonnements : prélèvement des échéances (toutes les heures) et rappel au client
 // trois jours avant (une fois par jour, le matin).
@@ -71,6 +71,8 @@ Schedule::command('comptes:purger')->dailyAt('03:10')->withoutOverlapping();
 // l'envoi (le site ne peut pas lancer le moteur lui-même). En arrière-plan pour
 // ne retarder aucune autre tâche ; verrou de 2 min si elle venait à tomber.
 Schedule::command('kyc:verifier --veille=50')->everyMinute()->withoutOverlapping(2)->runInBackground();
+// Les dossiers KYC qui attendent l'équipe depuis plus d'une heure : un rappel Telegram (3 nov. 2026).
+Schedule::call(fn () => \App\Services\VerificationAuto::rappeler())->everyThirtyMinutes()->name('kyc-rappel')->withoutOverlapping();
 // Le paiement par visage (20 oct. 2026) : guetté toutes les 0,2 s, toute la minute ; chaque paiement n'est pris qu'une fois.
 Schedule::command('tpe:visage --veille=59')->everyMinute()->runInBackground();
 // Le moteur résident des visages (20 oct. 2026) : relancé s'il est tombé, remis à jour avec la base.
@@ -94,5 +96,12 @@ Schedule::command('transferts:avancer')->everyMinute()->withoutOverlapping(5)->r
 Schedule::command('coffres:avancer')->everyMinute()->withoutOverlapping(5)->runInBackground();
 // Letou lit les PDF de ses ressources et apprend des discussions calmes (21 oct. 2026).
 Schedule::command('letou:apprendre')->everyFifteenMinutes()->withoutOverlapping(20)->runInBackground();
+// Les tâches programmées et les alertes de Letou (21 oct. 2026).
+Schedule::command('letou:taches')->everyMinute()->withoutOverlapping(10)->runInBackground();
 // Contrôle d'intégrité : sceaux des transactions, suppressions, cohérence des soldes.
 Schedule::command('tchin:integrite')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
+// Les IA (1er nov. 2026) : les évaluations chaque matin, les traces gardées 30 jours.
+Schedule::command('tchin:evals-ia')->dailyAt('06:00')->withoutOverlapping(10)->runInBackground();
+Schedule::command('tchin:traces-purger')->dailyAt('03:40')->withoutOverlapping();
+// Les trophées gagnés : le marchand (cloche + WhatsApp) et l'équipe (Telegram) le savent dans l'heure (3 nov. 2026).
+Schedule::command('trophees:avertir')->hourly()->withoutOverlapping(10);

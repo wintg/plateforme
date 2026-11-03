@@ -49,12 +49,16 @@ class ReleveMensuel extends Mailable
             ->selectRaw('country, type, COUNT(*) AS n, COALESCE(SUM(amount),0) AS montant, COALESCE(SUM(fee),0) AS frais')
             ->groupBy('country', 'type')->get();
 
-        if ($lignes->isEmpty()) {
-            return null;
-        }
-
+        // Même sans opération dans le mois (3 nov. 2026) : le relevé part, avec les soldes du jour.
         $noms = collect(config('operators.countries'))->pluck('name', 'code');
         $soldes = $user->countryBalances()->pluck('balance', 'country');
+        if ($lignes->isEmpty()) {
+            return [
+                'mois' => self::MOIS[$debut->month].' '.$debut->year, 'operations' => 0, 'entrees' => 0, 'sorties' => 0, 'frais' => 0,
+                'pays' => collect(\App\Support\Pays::actifs())->map(fn ($p) => ['nom' => $p['name'], 'entrees' => 0, 'sorties' => 0,
+                    'solde' => (int) ($soldes[$p['code']] ?? 0)])->sortBy('nom')->values()->all(),
+            ];
+        }
 
         $pays = $lignes->groupBy('country')->map(fn ($l, $code) => [
             'nom'     => $noms[$code] ?? $code,

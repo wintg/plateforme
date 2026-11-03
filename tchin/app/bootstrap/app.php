@@ -22,9 +22,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'notblocked' => \App\Http\Middleware\EnsureNotBlocked::class,
         ]);
         // Webhooks (entrant interne + API publique) -> pas de jeton CSRF
-        $middleware->validateCsrfTokens(except: ['api/paydunya/*', 'api/v1/*', 'api/partner/*', 'webhook', 'verifier/*', 'pay/*', 'retrait/*', 'mcp', 'mcp/*', 'oauth/enregistrer', 'oauth/jeton', 'oauth/revoquer']);
+        $middleware->validateCsrfTokens(except: ['api/paydunya/*', 'api/v1/*', 'api/partner/*', 'webhook', 'verifier/*', 'pay/*', 'retrait/*', 'mcp', 'mcp/*', 'oauth/enregistrer', 'oauth/jeton', 'oauth/revoquer', 'whatsapp/flux', 'w/*']);
         // En-têtes de sécurité (HSTS, anti-sniff, anti-clickjacking…)
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        // Une connexion dure un mois au plus (23 oct. 2026).
+        $middleware->web(append: [\App\Http\Middleware\SessionUnMois::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

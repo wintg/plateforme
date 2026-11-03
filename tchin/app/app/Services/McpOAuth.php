@@ -26,8 +26,38 @@ class McpOAuth
     /** Lecture seule : l'IA lit le compte, ne crée ni ne modifie rien. */
     public const LECTURE = 'marchand.lecture';
 
+    /** Les adresses de retour des IA connues : Claude, ChatGPT, et les outils qui rappellent sur la machine (Claude Code, Codex, Cursor, VS Code). */
+    public const HOTES_CONNUS = ['claude.ai', 'claude.com', 'chatgpt.com', 'chat.openai.com', 'platform.openai.com', 'localhost', '127.0.0.1', 'vscode.dev', 'insiders.vscode.dev'];
+
+    /** Les noms qu'une IA non vérifiée ne peut pas afficher (on ne se fait pas passer pour ChatGPT ou Tchin). */
+    private const MARQUES = '/chat\s*gpt|openai|claude|anthropic|tchin|letou|wintg|gemini|google|copilot|microsoft|cursor|mistral|meta|whatsapp/i';
+
+    /** Toutes ses adresses de retour sont celles d'une IA connue. */
+    public static function verifie(object $client): bool
+    {
+        $uris = (array) ($client->redirect_uris ?? []);
+        foreach ($uris as $u) {
+            if (! in_array(strtolower((string) parse_url($u, PHP_URL_HOST)), self::HOTES_CONNUS, true)) {
+                return false;
+            }
+        }
+
+        return $uris !== [];
+    }
+
+    /** Le nom montré à l'utilisateur : celui de l'IA si elle est vérifiée ; sinon jamais une marque connue. */
+    public static function nomAffiche(object $client): string
+    {
+        $nom = (string) ($client->nom ?? 'Assistant IA');
+
+        return self::verifie($client) || ! preg_match(self::MARQUES, $nom) ? $nom : 'Application non vérifiée';
+    }
+
     /** La portée du jeton vérifié par marchand() (dans cette requête). */
     public static string $portee = self::PORTEE;
+
+    /** Le client (l'IA) du jeton vérifié par marchand(), dans cette requête. */
+    public static ?string $client = null;
 
     /** Enregistrer un client (Claude, ChatGPT…). Lève \InvalidArgumentException. */
     public static function enregistrer(array $d): array
@@ -100,12 +130,31 @@ class McpOAuth
     /** Le marchand a autorisé : un code à usage unique, valable 10 minutes. */
     public static function code(User $u, object $client, array $q, bool $lecture = false): string
     {
+        \App\Support\CompteActif::exigerPourIA($u);
+        // Une IA non vérifiée (adresse de retour inconnue) n'a jamais que la lecture seule.
+        $lecture = $lecture || ! self::verifie($client);
+        $nouvelle = ! DB::table('mcp_jetons')->where('user_id', $u->id)->where('client_id', $client->client_id)->exists();
         $code = Str::random(48);
         Cache::put('mcp-code:'.hash('sha256', $code), [
             'client_id' => $client->client_id, 'user_id' => $u->id, 'redirect_uri' => (string) $q['redirect_uri'],
             'challenge' => (string) $q['code_challenge'], 'portee' => $lecture ? self::LECTURE : self::PORTEE,
+            'ressource' => self::ressource($q['resource'] ?? null),
         ], now()->addMinutes(10));
-        Log::info('mcp.oauth.autorise', ['user' => $u->id, 'client' => $client->client_id, 'nom' => $client->nom]);
+        Log::info('mcp.oauth.autorise', ['user' => $u->id, 'client' => $client->client_id, 'nom' => $client->nom, 'verifie' => self::verifie($client)]);
+        // Le titulaire est prévenu par e-mail de chaque nouvelle IA : si ce n'est pas lui, il coupe l'accès.
+        if ($nouvelle && ! \App\Support\Relecture::est($u) && $u->email) {
+            try {
+                $hote = (string) parse_url((string) $q['redirect_uri'], PHP_URL_HOST);
+                \Illuminate\Support\Facades\Mail::to($u->email)->queue(new \App\Mail\MessageAdmin($u, 'Une IA a été connectée à votre compte Tchin',
+                    'L’application « '.self::nomAffiche($client).' » (retour vers '.$hote.') vient d’être autorisée à accéder à votre compte Tchin'
+                    .($lecture ? ', en lecture seule' : '').', le '.now()->fuseau()->locale('fr')->translatedFormat('j F Y à H:i').".\n\n"
+                    .'Si c’est vous, il n’y a rien à faire. Si ce n’est pas vous, coupez cet accès tout de suite dans Tchin, page API, rubrique Serveur MCP, '
+                    .'puis changez votre Tchin PIN dans Paramètres. Tchin ne vous demandera jamais votre Tchin PIN ni un code par message.',
+                    route('api'), 'Voir les IA connectées'));
+            } catch (\Throwable $e) {
+                Log::warning('mcp.oauth.mail', ['erreur' => $e->getMessage()]);
+            }
+        }
 
         return $code;
     }
@@ -125,7 +174,7 @@ class McpOAuth
             throw new \InvalidArgumentException('invalid_grant');
         }
 
-        return self::emettre((int) $rec['user_id'], $rec['client_id'], $rec['portee'] ?? self::PORTEE);
+        return self::emettre((int) $rec['user_id'], $rec['client_id'], $rec['portee'] ?? self::PORTEE, $rec['ressource'] ?? null);
     }
 
     /** Rafraîchir : le jeton est à usage unique ; un jeton déjà utilisé révoque tout l'accès (vol possible). */
@@ -137,11 +186,27 @@ class McpOAuth
             throw new \InvalidArgumentException('invalid_grant');
         }
         DB::table('mcp_jetons')->where('id', $j->id)->update(['rafraichir_hash' => null, 'revoque_at' => now(), 'updated_at' => now()]);
+        if (! \App\Support\CompteActif::pourIA(User::find($j->user_id))) {
+            throw new \InvalidArgumentException('invalid_grant'); // compte suspendu, fermé ou non vérifié : plus de nouveau jeton
+        }
 
-        return self::emettre((int) $j->user_id, $j->client_id, $j->portee === self::LECTURE ? self::LECTURE : self::PORTEE);
+        return self::emettre((int) $j->user_id, $j->client_id, $j->portee === self::LECTURE ? self::LECTURE : self::PORTEE, $j->ressource ?? null);
     }
 
-    private static function emettre(int $userId, string $clientId, string $portee = self::PORTEE): array
+    /** L'adresse MCP pour laquelle le jeton est demandé (RFC 8707), parmi les nôtres ; /mcp/marchand vaut /mcp. */
+    public static function ressource(?string $r): ?string
+    {
+        $base = rtrim(config('tchin.url', 'https://tchin.tech'), '/');
+        $r = rtrim((string) $r, '/');
+
+        return match ($r) {
+            $base.'/mcp/app' => $base.'/mcp/app',
+            $base.'/mcp', $base.'/mcp/marchand' => $base.'/mcp',
+            default => null,
+        };
+    }
+
+    private static function emettre(int $userId, string $clientId, string $portee = self::PORTEE, ?string $ressource = null): array
     {
         $acces = 'tch_mcp_'.Str::random(48);
         $rafraichir = 'tch_mcr_'.Str::random(48);
@@ -149,14 +214,14 @@ class McpOAuth
             'user_id' => $userId, 'client_id' => $clientId,
             'acces_hash' => hash('sha256', $acces), 'acces_expire_at' => now()->addSeconds(self::ACCES_SECONDES),
             'rafraichir_hash' => hash('sha256', $rafraichir), 'rafraichir_expire_at' => now()->addDays(self::RAFRAICHIR_JOURS),
-            'portee' => $portee, 'created_at' => now(), 'updated_at' => now(),
+            'portee' => $portee, 'ressource' => $ressource, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         return ['access_token' => $acces, 'token_type' => 'Bearer', 'expires_in' => self::ACCES_SECONDES, 'refresh_token' => $rafraichir, 'scope' => $portee];
     }
 
     /** Le marchand derrière un jeton d'accès valable, ou null. */
-    public static function marchand(?string $bearer): ?User
+    public static function marchand(?string $bearer, ?string $ressource = null): ?User
     {
         if (! $bearer || ! str_starts_with($bearer, 'tch_mcp_')) {
             return null;
@@ -165,11 +230,16 @@ class McpOAuth
         if (! $j || $j->revoque_at || now()->greaterThan($j->acces_expire_at)) {
             return null;
         }
+        // Un jeton donné pour une adresse ne sert pas sur l'autre (l'édition annuaire n'ouvre pas le serveur complet).
+        if ($ressource !== null && ! empty($j->ressource) && rtrim($j->ressource, '/') !== rtrim($ressource, '/')) {
+            return null;
+        }
         $u = User::find($j->user_id);
         if (! $u || $u->blocked || $u->closed_at) {
             return null;
         }
         self::$portee = $j->portee === self::LECTURE ? self::LECTURE : self::PORTEE;
+        self::$client = $j->client_id;
         if (! $j->dernier_usage_at || now()->diffInMinutes($j->dernier_usage_at, true) >= 5) {
             DB::table('mcp_jetons')->where('id', $j->id)->update(['dernier_usage_at' => now()]);
         }

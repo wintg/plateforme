@@ -74,7 +74,7 @@
             @if ($user->blocked)
                 <form method="POST" action="{{ route('admin.merchants.unblock', $user->id) }}">@csrf<button class="rounded-full bg-ink px-4 py-2 text-sm text-brand-50 hover:bg-coal">Débloquer</button></form>
             @else
-                <form method="POST" action="{{ route('admin.merchants.block', $user->id) }}" onsubmit="return confirm('Bloquer ce compte ? Le marchand sera déconnecté.')">@csrf<button class="rounded-full border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600 hover:bg-red-100">Bloquer</button></form>
+                <form method="POST" action="{{ route('admin.merchants.block', $user->id) }}" onsubmit="return confirm('Bloquer ce compte ? Le marchand ne verra plus que Letou.')" class="flex items-center gap-2">@csrf<input name="motif" maxlength="500" placeholder="Raison (Letou l’expliquera au marchand)" class="w-64 rounded-full border border-ink/15 px-4 py-2 text-sm"><button class="rounded-full border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600 hover:bg-red-100">Bloquer</button></form>
             @endif
         </div>
     </div>

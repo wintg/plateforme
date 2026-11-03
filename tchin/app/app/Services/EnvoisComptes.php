@@ -153,7 +153,16 @@ class EnvoisComptes
         if ((int) CountryBalance::where('user_id', $u->id)->where('country', $de)->value('balance') < $montant) {
             throw new \DomainException('Solde insuffisant.');
         }
-        if (! Sceau::compteSain($u->id)) {
+        // Les comptes de démonstration (Sceau::COMPTES_DEMO, 21 oct. 2026) : leur argent est fictif. Entre eux, dans le
+        // même pays (aucun transfert PayDunya), l'envoi passe, comme le paiement par visage ; vers un vrai compte, jamais.
+        $demo = in_array($u->id, Sceau::COMPTES_DEMO, true);
+        if ($demo && ! in_array($dest->id, Sceau::COMPTES_DEMO, true)) {
+            throw new \DomainException('Compte de démonstration : son argent est fictif, il ne peut aller que vers un autre compte de démonstration.');
+        }
+        if ($demo && $de !== $vers) {
+            throw new \DomainException('Compte de démonstration : l’envoi reste dans le même pays (même solde des deux côtés).');
+        }
+        if (! $demo && ! Sceau::compteSain($u->id)) {
             throw new \DomainException(self::MESSAGE_SECURITE);
         }
         TchinPin::verifier($u, $pin);
