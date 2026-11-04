@@ -121,9 +121,9 @@ class TelegramAssistant
         self::api('deleteMyCommands');
         self::api('setChatMenuButton', ['menu_button' => ['type' => 'web_app', 'text' => 'Letou', 'web_app' => ['url' => route('telegram.app')]]]);
         self::api('setMyShortDescription', ['short_description' => 'Letou, l’assistance de Tchin : paiements Mobile Money et crypto au Togo, au Bénin et au Burkina Faso.']);
-        self::api('setMyDescription', ['description' => "Bonjour ! Je suis Letou, l’assistant de Tchin.\n\n"
-            ."Posez-moi vos questions sur Tchin : paiements, frais, retraits, vérification d’identité, API.\n\n"
-            ."Connectez votre compte et je m’occupe de vos liens de paiement, de vos ventes et de vos retraits. Tout ce qui fait sortir de l’argent se confirme avec votre Tchin PIN."]);
+        self::api('setMyDescription', ['description' => "Je suis Letou, l’assistant de Tchin 👋\n\n"
+            ."Paiements, retraits, frais : posez votre question, par écrit ou en note vocale.\n\n"
+            ."Avec votre compte, je m’occupe aussi de vos liens de paiement et de vos retraits, en toute sécurité."]);
 
         return ['ok' => (bool) ($w['ok'] ?? false), 'nom' => $nom,
             'message' => ($w['ok'] ?? false) ? 'Assistant Telegram en service : @'.$nom.'.' : 'Telegram refuse le webhook : '.($w['description'] ?? '?')];
@@ -359,12 +359,19 @@ class TelegramAssistant
 
                     return true;
                 }
-                $bonjour = $c->tg_nom ? 'Bonjour '.e(Str::before($c->tg_nom, ' ')).' !' : 'Bonjour !';
-                self::envoyerHtml($c->chat_id, $bonjour." Je suis <b>Letou</b>, l’assistant de Tchin 👋\n\n"
-                    ."Posez-moi vos questions sur Tchin : un paiement, les frais, un retrait, la vérification d’identité, l’API… Je réponds aussi aux notes vocales.\n\n"
-                    .($u ? '✅ Vous êtes connecté : '.e(self::qui($u)).'. Dites-moi ce que vous voulez faire.'
-                        : 'Ouvrez <b>Letou</b> (le bouton à gauche du champ de saisie, ou ci-dessous) et connectez votre compte : je m’occupe aussi de vos liens de paiement, de vos ventes et de vos retraits.'),
-                    self::clavier((bool) $u));
+                // L'accueil (4 nov. 2026, refait) : court, une seule action, le bouton qui ouvre Letou.
+                $prenom = trim(Str::before((string) $c->tg_nom, ' '));
+                if ($prenom !== '' && mb_strtoupper($prenom) === $prenom) {
+                    $prenom = mb_convert_case($prenom, MB_CASE_TITLE); // « DOOGEE » → « Doogee »
+                }
+                $bonjour = $prenom !== '' ? 'Bonjour '.e($prenom).' 👋' : 'Bonjour 👋';
+                self::envoyerHtml($c->chat_id, $u
+                    ? $bonjour."\n\nContent de vous revoir. Vous êtes connecté à votre compte Tchin <b>".e(self::qui($u))."</b>.\n\n"
+                        .'Écrivez-moi ici, ou ouvrez Letou pour tout votre compte.'
+                    : $bonjour."\n\nJe suis <b>Letou</b>, l’assistant de Tchin.\n\n"
+                        ."Une question sur un paiement, un retrait ou les frais ? Écrivez-la ici, ou envoyez une note vocale : je réponds tout de suite.\n\n"
+                        .'Pour vos liens de paiement, vos ventes et vos retraits, ouvrez Letou.',
+                    ['inline_keyboard' => [[['text' => '✨ Ouvrir Letou', 'web_app' => ['url' => route('telegram.app')]]]]]);
 
                 return true;
             case 'aide':

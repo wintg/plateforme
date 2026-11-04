@@ -6,15 +6,17 @@
 --}}
 <x-layouts.base title="Letou">
     <main class="tga" x-data="tgApp()" x-init="demarrer()">
-        <div class="tga-carte bg-white">
+        {{-- L'écran de chargement : les pièces Tchin du kit (images/chargement), jusqu'à l'ouverture de Letou --}}
+        <div class="tga-charge" x-show="etat === 'chargement' || etat === 'ouverture'">
+            <img class="tga-charge__pieces" src="{{ asset('images/chargement/tchin_orange_normal_x1.gif') }}" alt="" width="240" height="240">
+            <p class="tga-charge__nom text-ink">Letou</p>
+            <p class="tga-charge__texte text-ink/55" x-text="etat === 'ouverture' ? 'J’ouvre votre espace…' : 'Un instant…'">Un instant…</p>
+        </div>
+
+        <div class="tga-carte bg-white" x-show="etat !== 'chargement' && etat !== 'ouverture'" x-cloak>
             <img class="tga-letou" x-bind:src="image" src="{{ asset('images/letou/salut.webp') }}" alt="" width="320" height="320">
             <h1 class="tga-titre text-ink">Letou</h1>
             <p class="tga-sous text-ink/55">L’assistant de Tchin</p>
-
-            {{-- Un instant / J'ouvre Letou --}}
-            <div class="tga-bloc" x-show="etat === 'chargement' || etat === 'ouverture'">
-                <p class="tga-texte text-ink/70" x-text="etat === 'ouverture' ? 'J’ouvre Letou…' : 'Un instant…'">Un instant…</p>
-            </div>
 
             {{-- La connexion : l'adresse e-mail --}}
             <form class="tga-bloc" x-show="etat === 'email'" x-cloak x-on:submit.prevent="envoyerEmail()">
@@ -57,6 +59,10 @@
     <style>
         [x-cloak] { display: none !important; }
         .tga { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+        .tga-charge { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; background: #FFF8EF; }
+        .tga-charge__pieces { width: 7rem; height: 7rem; object-fit: contain; }
+        .tga-charge__nom { margin: .5rem 0 0; font-size: 1.35rem; line-height: 1.1; }
+        .tga-charge__texte { margin: 0; font-size: .9rem; }
         .tga-carte { width: 100%; max-width: 26rem; padding: 1.75rem 1.25rem 1.5rem; border-radius: 1.75rem; text-align: center; box-shadow: 0 .5rem 2rem rgba(27, 20, 16, .08); }
         .tga-letou { display: block; width: 8rem; height: 8rem; margin: 0 auto; object-fit: contain; }
         .tga-titre { margin: .5rem 0 0; font-size: 1.6rem; line-height: 1.1; }
@@ -81,7 +87,7 @@
                 const images = { salut: @json(asset('images/letou/salut.webp')), chargement: @json(asset('images/letou/chargement.webp')), erreur: @json(asset('images/letou/erreur.webp')), succes: @json(asset('images/letou/succes.webp')) };
 
                 return {
-                    etat: 'chargement', image: images.chargement, prenom: '', email: '', code: '', masque: '', message: '', envoi: false, init: '',
+                    etat: 'chargement', image: images.salut, prenom: '', email: '', code: '', masque: '', message: '', envoi: false, init: '',
                     demarrer() {
                         this.message = '';
                         if (!tg || !tg.initData) { this.etat = 'hors'; this.image = images.salut; return; }
@@ -96,7 +102,6 @@
                         } catch (e) {}
                         this.init = tg.initData;
                         this.etat = 'chargement';
-                        this.image = images.chargement;
                         this.appel('entrer', {}).then((r) => {
                             if (r.suite) { this.ouvrir(r.suite); return; }
                             if (r.connexion) { this.prenom = r.prenom || ''; this.etat = 'email'; this.image = images.salut; this.$nextTick(() => this.$refs.email && this.$refs.email.focus()); return; }
@@ -117,7 +122,6 @@
                     },
                     ouvrir(adresse) {
                         this.etat = 'ouverture';
-                        this.image = images.succes;
                         try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
                         // Telegram Web montre la mini app dans un cadre : Letou s'ouvre alors dans un onglet.
                         if (['web', 'weba', 'webk'].includes(tg.platform)) { tg.openLink(adresse); this.etat = 'web'; return; }
