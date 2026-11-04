@@ -32,7 +32,7 @@
                 <div class="mt-3 grid grid-cols-2 gap-2">
                     @foreach ($apps as $i => $a)
                         <label class="cursor-pointer">
-                            <input type="radio" name="app" value="{{ $a->id }}" class="peer sr-only" @checked($i === 0)>
+                            <input type="radio" name="app" value="{{ $a->id }}" class="peer sr-only" @checked($appDemande ? (int) $appDemande === (int) $a->id : $i === 0)>
                             <span class="block truncate rounded-full border border-ink/15 bg-white px-3 py-3 text-center text-sm text-ink/70 transition-colors peer-checked:border-ink peer-checked:bg-ink peer-checked:text-brand-50">{{ $a->name }}</span>
                         </label>
                     @endforeach
@@ -163,39 +163,19 @@
         @empty
             @unless ($aRelier)
                 <div class="rounded-3xl bg-white p-4 text-sm text-ink/60 ring-1 ring-ink/10">
-                    Aucune boutique Shopify pour l’instant. Demandez l’app Tchin de votre boutique ci-dessous : une fois installée, elle vous ramènera ici pour la relier à votre compte.
+                    Aucune boutique Shopify pour l’instant. Demandez l’app Tchin de votre boutique (ci-dessous) : une fois installée, elle vous ramènera ici pour la relier à votre compte.
                 </div>
             @endunless
         @endforelse
     </div>
 
-    {{-- Shopify n'autorise l'app qu'une boutique à la fois : le marchand la demande, Wintg la prépare (shopify:demandes). --}}
-    <div class="mt-4 rounded-3xl bg-white ring-1 ring-ink/10">
-        @foreach ($demandes as $d)
-            <div class="flex items-center gap-3 border-b border-ink/10 px-4 py-3">
-                <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm">{{ $d->domaine }}</span>
-                    <span class="block truncate text-[0.6667rem] {{ $d->statut === 'refusee' ? 'text-red-600' : 'text-ink/50' }}">
-                        @if ($d->statut === 'prete') Votre app est prête : installez-la, puis reliez la boutique ici.
-                        @elseif ($d->statut === 'refusee') {{ $d->note ?: 'Demande refusée : écrivez-nous sur WhatsApp.' }}
-                        @else Demande envoyée le {{ $d->created_at->timezone('Africa/Lome')->format('d/m à H\hi') }} : Wintg prépare votre app.
-                        @endif
-                    </span>
-                </span>
-                @if ($d->statut === 'prete' && $d->lien)
-                    <a href="{{ $d->lien }}" target="_blank" rel="noopener" class="shrink-0 rounded-full bg-ink px-4 py-2 text-[0.7273rem] text-brand-50 transition-colors hover:bg-brand-500">Installer</a>
-                @endif
-            </div>
-        @endforeach
-        <form method="POST" action="{{ route('shopify.demande') }}" class="p-4">
-            @csrf
-            <p class="text-sm">Brancher une boutique Shopify</p>
-            <p class="mt-1 text-[0.6667rem] text-ink/50">L’adresse en .myshopify.com de la boutique (Shopify › Réglages › Domaines). Wintg prépare l’app de votre boutique et vous envoie son lien d’installation par e-mail.</p>
-            <div class="mt-3 flex items-center rounded-2xl border border-ink/15 bg-white focus-within:border-brand-500">
-                <input name="domaine" value="{{ old('domaine') }}" maxlength="120" required placeholder="ma-boutique.myshopify.com" autocomplete="off" spellcheck="false" class="min-w-0 flex-1 rounded-2xl bg-transparent px-4 py-3 text-sm outline-none">
-            </div>
-            <button class="mt-3 w-full rounded-full bg-ink py-3 text-sm text-brand-50 transition-colors hover:bg-brand-500">Demander l’app Tchin</button>
-        </form>
-    </div>
+    {{-- Brancher une boutique : la demande se fait en étapes dans la page API (feuille Shopify, écran de droite sur ordinateur). --}}
+    <a href="{{ route('api', ['shopify' => 1]) }}" class="mt-4 flex items-center gap-3 rounded-3xl bg-white p-4 ring-1 ring-ink/10 transition hover:ring-ink/30">
+        <span class="min-w-0 flex-1">
+            <span class="block text-sm">Brancher une boutique Shopify</span>
+            <span class="block text-[0.6667rem] text-ink/50">Depuis la page API : votre boutique, l’application Tchin, puis Wintg prépare votre app.</span>
+        </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4 shrink-0 text-ink/40"><path d="M10 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
 </div>
 </x-layouts.app>

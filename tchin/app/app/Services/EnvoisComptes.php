@@ -167,6 +167,48 @@ class EnvoisComptes
         }
         TchinPin::verifier($u, $pin);
 
+        return self::executerArgent($u, $dest, $de, $vers, $montant, $cle, $via);
+    }
+
+    /**
+     * Shopify (4 nov. 2026) : le remboursement d'un client qui avait payé avec son compte Tchin, vers ce même compte.
+     * Pas de Tchin PIN : le marchand a cliqué « Rembourser » dans son administration Shopify. Les mêmes contrôles que
+     * l'envoi (compte vérifié et sain, solde du pays, comptes de démonstration), les mêmes frais (« transfert vers un
+     * autre compte Tchin », réglés par l'admin, pris dans le montant) et la même trace (relevés, avis, sceau).
+     */
+    public static function rembourserArgent(User $u, User $dest, string $pays, int $montant, string $cle, string $via = 'shopify'): array
+    {
+        if ($deja = self::deja($u, $cle)) {
+            return $deja;
+        }
+        self::expediteur($u);
+        $pays = strtoupper($pays);
+        if (! in_array($pays, self::pays(), true)) {
+            throw new \DomainException('Ce solde ne peut pas rembourser un compte Tchin.');
+        }
+        if ((int) $dest->id === (int) $u->id) {
+            throw new \DomainException('Le client et le marchand sont le même compte.');
+        }
+        if ($montant < self::minimum($pays, $pays) || $montant > self::MAXIMUM) {
+            throw new \DomainException('Montant hors limites pour un remboursement sur compte Tchin.');
+        }
+        if ((int) CountryBalance::where('user_id', $u->id)->where('country', $pays)->value('balance') < $montant) {
+            throw new \DomainException('Solde insuffisant.');
+        }
+        $demo = in_array($u->id, Sceau::COMPTES_DEMO, true);
+        if ($demo !== in_array($dest->id, Sceau::COMPTES_DEMO, true)) {
+            throw new \DomainException('Compte de démonstration : son argent est fictif, il ne va que vers un autre compte de démonstration.');
+        }
+        if (! $demo && ! Sceau::compteSain($u->id)) {
+            throw new \DomainException(self::MESSAGE_SECURITE);
+        }
+
+        return self::executerArgent($u, $dest, $pays, $pays, $montant, $cle, mb_substr($via, 0, 8));
+    }
+
+    /** Le mouvement d'argent d'un envoi entre comptes (après les contrôles) : une seule fois par clé. */
+    private static function executerArgent(User $u, User $dest, string $de, string $vers, int $montant, string $cle, ?string $via): array
+    {
         $frais = (int) self::frais($montant, 'argent');
         $net = $montant - $frais;
         if ($net <= 0) {

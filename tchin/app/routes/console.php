@@ -61,7 +61,7 @@ Schedule::command('envois:reconcile')->everyTwoMinutes()->withoutOverlapping();
 Schedule::command('reseaux:sonder')->everyThirtySeconds()->withoutOverlapping(2);
 
 // Le relevé du mois passé, le 1er au matin, à ceux qui l'ont activé (Paramètres).
-Schedule::command('mail:releve-mensuel')->monthlyOn(1, '07:00')->withoutOverlapping();
+Schedule::command('mail:releve-mensuel')->monthlyOn(1, '07:00')->withoutOverlapping()->runInBackground(); // 6 s entre deux mails : en arrière-plan
 // Comptes supprimés par leur titulaire : effacés pour de bon dix ans après.
 Schedule::command('comptes:purger')->dailyAt('03:10')->withoutOverlapping();
 

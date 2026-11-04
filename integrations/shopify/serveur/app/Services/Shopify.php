@@ -492,7 +492,7 @@ class Shopify
             return 'sans e-mail';
         }
         try {
-            Mail::to($email)->send(new ShopifyRappel($c, self::limite($c), $c->relances >= 2));
+            Mail::to($email)->later(Diffusion::creneau(), new ShopifyRappel($c, self::limite($c), $c->relances >= 2));
         } catch (\Throwable $e) {
             Log::warning('Shopify : relance de '.$c->nom.' ('.$b->domaine.') non envoyée : '.$e->getMessage());
 

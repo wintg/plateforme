@@ -44,7 +44,8 @@ try {
         $q = (string) ($req->data()['query'] ?? '');
         preg_match('/\{\s*(\w+)\(/', $q, $m);
         $mutation = $m[1] ?? '?';
-        $appels[] = $mutation.' → '.parse_url($req->url(), PHP_URL_PATH);
+        // Hors Shopify (avis Telegram, push…), seul l'hôte : jamais l'adresse entière (elle peut contenir une clé).
+        $appels[] = str_ends_with((string) parse_url($req->url(), PHP_URL_HOST), 'myshopify.com') ? $mutation.' → '.parse_url($req->url(), PHP_URL_PATH) : 'avis → '.parse_url($req->url(), PHP_URL_HOST);
         $session = ['paymentSession' => ['id' => 'x', 'nextAction' => ['action' => 'REDIRECT', 'context' => ['redirectUrl' => 'https://'.'essai-paiements.myshopify.com/checkouts/suite']]], 'userErrors' => []];
 
         return Http::response(['data' => [$mutation => str_starts_with($mutation, 'payment') && $mutation !== 'paymentsAppConfigure' ? $session : ['userErrors' => []]]]);
@@ -138,6 +139,25 @@ try {
     echo '   HTTP avec le certificat de Shopify : '.$rep->getStatusCode().' '.$rep->getContent()."\n";
     $rep = $appel('/shopify/paiements/remboursement', $remb($nouvelleId(), '1000', $id1), ['SSL_CLIENT_CERT' => $vrai]);
     echo '   HTTP remboursement : '.$rep->getStatusCode()."\n";
+
+    // 8. Payé avec un compte Tchin : remboursé sur ce compte (frais = tarif « transfert vers un autre compte Tchin »).
+    \Illuminate\Support\Facades\Notification::fake();
+    [$marchandDemo, $clientDemo] = [\App\Models\User::find(133), \App\Models\User::find(134)];
+    $marchandDemo->forceFill(['kyc_status' => 'approved'])->save();
+    \App\Models\CountryBalance::updateOrCreate(['user_id' => 133, 'country' => 'TG'], ['balance' => 50000]);
+    $avantClient = (int) \App\Models\CountryBalance::where('user_id', 134)->where('country', 'TG')->value('balance');
+    $bDemo = ShopifyBoutique::create(['domaine' => 'essai-demo.myshopify.com', 'sorte' => 'paiements', 'client_id' => str_repeat('b', 32), 'user_id' => 133,
+        'jeton_acces' => 'jeton-essai', 'nom' => 'Boutique démo', 'mode' => 'test', 'installee_le' => now()]);
+    $txT = Transaction::create(['user_id' => 133, 'amount' => 8000, 'fee' => 0, 'net' => 8000, 'status' => 'completed', 'env' => 'live', 'type' => 'payment', 'method' => 'tchin', 'country' => 'TG', 'provider_token' => 'tch_essai_rembourse']);
+    Transaction::create(['user_id' => 134, 'amount' => 8000, 'fee' => 0, 'net' => 8000, 'status' => 'completed', 'env' => 'live', 'type' => 'transfer_out', 'method' => 'user-transfer', 'country' => 'TG', 'provider_token' => 'tch_essai_rembourse_out']);
+    echo '8. client retrouvé : #'.(ShopifyPaiements::payeurTchin($txT)?->id ?? 'AUCUN').' · tarif entre comptes (base) : '.\App\Support\Tarifs::transfertComptes()." %\n";
+    $rT = ShopifySession::create(['shopify_boutique_id' => $bDemo->id, 'sorte' => 'remboursement', 'shopify_id' => $nouvelleId(), 'gid' => 'gid://shopify/RefundSession/t1', 'montant' => 3000, 'test' => false, 'statut' => 'ouverte']);
+    echo '   remboursement 3 000 sur compte Tchin : '.ShopifyPaiements::rembourserCompte($rT, $txT, 3000);
+    $apresClient = (int) \App\Models\CountryBalance::where('user_id', 134)->where('country', 'TG')->value('balance');
+    echo ' · le client a reçu '.($apresClient - $avantClient).' F · solde marchand '.(int) \App\Models\CountryBalance::where('user_id', 133)->where('country', 'TG')->value('balance')." F\n";
+    echo '   même remboursement rejoué : un seul envoi = '.$oui(\App\Models\EnvoiCompte::where('cle', 'shopify_'.sha1($rT->shopify_id))->count() === 1 && ShopifyPaiements::rembourserCompte($rT, $txT, 3000) && \App\Models\EnvoiCompte::where('cle', 'shopify_'.sha1($rT->shopify_id))->count() === 1)."\n";
+    $rTest = ShopifySession::create(['shopify_boutique_id' => $bDemo->id, 'sorte' => 'remboursement', 'shopify_id' => $nouvelleId(), 'gid' => 'gid://shopify/RefundSession/t2', 'montant' => 1000, 'test' => true, 'statut' => 'ouverte']);
+    echo '   en mode test : '.ShopifyPaiements::rembourserCompte($rTest, $txT, 1000).' (rien ne bouge)'."\n";
 
     echo "Appels à Shopify :\n";
     foreach (array_count_values($appels) as $a => $k) {

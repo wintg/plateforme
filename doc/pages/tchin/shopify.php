@@ -30,7 +30,7 @@
 
 <h2 id="installer">Installer Tchin sur votre boutique</h2>
 <ol class="doc-etapes">
-  <li><strong>Demandez l’app Tchin de votre boutique</strong> sur <a href="https://tchin.tech/shopify">tchin.tech/shopify</a> (connecté à votre compte), avec l’adresse <code>votre-boutique.myshopify.com</code> (Shopify › Réglages › Domaines). Shopify n’autorise cette app qu’une boutique à la fois : Wintg prépare la vôtre et vous envoie son lien d’installation par e-mail ; il apparaît aussi sur votre page Shopify.</li>
+  <li><strong>Demandez l’app Tchin de votre boutique</strong> dans Tchin, page <a href="https://tchin.tech/api?shopify=1">API</a> › bouton Shopify : l’adresse <code>votre-boutique.myshopify.com</code> (Shopify › Réglages › Domaines), puis l’application Tchin qui recevra les paiements. Shopify n’autorise cette app qu’une boutique à la fois : Wintg prépare la vôtre et vous envoie son lien d’installation par e-mail ; il apparaît aussi dans la feuille Shopify de la page API.</li>
   <li><strong>Installez-la</strong> depuis ce lien. Shopify vous amène sur tchin.tech : connectez-vous, puis reliez la boutique à votre application Tchin (ses frais et ses moyens). Laissez le mode <strong>Test</strong>.</li>
   <li><strong>Le moyen de paiement</strong> : Réglages › Paiements › Moyens de paiement manuels › Créer un moyen personnalisé, nommé exactement « Tchin ». Dans « Instructions », par exemple : « Touchez « Payer avec Tchin » sur cette page pour régler votre commande. »</li>
   <li><strong>Les blocs</strong> : Réglages › Checkout › Personnaliser. Sur la page « Thank you », ajoutez le bloc « Payer avec Tchin » ; sur la page « Order status », le bloc « Payer avec Tchin (commande) ». Enregistrez. Si vous désinstallez puis réinstallez l’app, Shopify retire les blocs : ajoutez-les de nouveau, et reliez de nouveau la boutique sur tchin.tech.</li>
@@ -58,7 +58,7 @@
   <li>Désinstaller l’app coupe tout de suite son accès à la boutique et ferme les liens des commandes en attente.</li>
   <li>Une vérification toutes les 5 minutes rattrape un paiement dont l’avis se serait perdu.</li>
 </ul>
-<?= note('Avec cette app, un paiement validé est définitif : le bouton « Rembourser » de Shopify ne renvoie pas d’argent par Tchin. Quand Tchin sera dans la caisse de Shopify, « Rembourser » enverra au client un lien de retrait : ce que vous aviez reçu pour ce paiement, moins les frais de retrait (les frais Tchin ne sont pas rendus).', 'attention') ?>
+<?= note('Avec cette app, un paiement validé est définitif : le bouton « Rembourser » de Shopify ne renvoie pas d’argent par Tchin. Quand Tchin sera dans la caisse de Shopify, « Rembourser » rendra au client ce que vous aviez reçu pour ce paiement (les frais Tchin ne sont pas rendus) : sur son compte Tchin s’il avait payé avec, sinon par un lien de retrait (Mobile Money ou crypto), moins les frais du moyen choisi.', 'attention') ?>
 
 <h2 id="faq">Questions fréquentes</h2>
 <h3>Pourquoi le client va-t-il sur une page Tchin ?</h3>

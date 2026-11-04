@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Shopify (4 nov. 2026) : les demandes d'app des marchands (tchin.tech/shopify).
+ * Shopify (4 nov. 2026) : les demandes d'app des marchands (page API › Shopify).
  *   php artisan shopify:demandes                                   les demandes en attente
  *   php artisan shopify:demandes --prete=12 --lien=https://…       l'app est prête : le lien part au marchand
  *   php artisan shopify:demandes --refuser=12 --note="…"            refus, avec un mot pour le marchand
@@ -65,7 +65,7 @@ class ShopifyDemandes extends Command
             Mail::to($d->user->email)->send(new MessageAdmin(
                 $d->user,
                 'Votre app Tchin pour Shopify est prête',
-                "L'app Tchin de votre boutique ".$d->domaine." est prête.\n\nInstallez-la avec le bouton ci-dessous : Shopify vous ramènera sur tchin.tech pour relier la boutique à votre application Tchin. Le lien est aussi sur votre page Shopify (tchin.tech/shopify).\n\nEnsuite, dans Shopify : le moyen de paiement manuel « Tchin », les blocs « Payer avec Tchin » et la devise XOF. La marche à suivre est sur votre page Shopify et sur doc.wintg.group/tchin/shopify.",
+                "L'app Tchin de votre boutique ".$d->domaine." est prête.\n\nInstallez-la avec le bouton ci-dessous : Shopify vous ramènera sur tchin.tech pour relier la boutique à votre application Tchin. Le lien est aussi dans Tchin, page API › Shopify.\n\nEnsuite, dans Shopify : le moyen de paiement manuel « Tchin », les blocs « Payer avec Tchin » et la devise XOF. La marche à suivre est sur tchin.tech/shopify et sur doc.wintg.group/tchin/shopify.",
                 $lien,
                 'Installer l’app Tchin',
             ));

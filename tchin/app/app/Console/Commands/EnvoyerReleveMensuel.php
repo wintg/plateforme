@@ -46,7 +46,7 @@ class EnvoyerReleveMensuel extends Command
             try {
                 Mail::to($user->email)->send(new ReleveMensuel($user, $releve));
                 $envoyes++;
-                usleep(200_000);
+                sleep(\App\Services\Diffusion::ECART_S); // 10 mails par minute au plus (4 nov. 2026 : port 25 coupé par l'hébergeur au-delà)
             } catch (\Throwable $e) {
                 $echecs++;
                 Log::warning('Relevé mensuel #'.$user->id.' : '.$e->getMessage());

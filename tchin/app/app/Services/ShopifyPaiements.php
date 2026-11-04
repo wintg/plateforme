@@ -24,8 +24,12 @@ use Illuminate\Support\Str;
  * rejetée. Le client qui renonce repart par l'adresse d'annulation de Shopify (jamais de rejet pour un abandon).
  *
  * Remboursement (règle décidée le 4 nov. 2026, Shopify seulement) : le client récupère la part qui avait été créditée
- * au marchand (paiement moins les frais Tchin), au prorata d'un remboursement partiel, MOINS les frais de retrait :
- * Tchin lui envoie un lien de retrait (LiensRetrait, « au choix » : Mobile Money ou crypto, frais pris dans le montant).
+ * au marchand (paiement moins les frais Tchin, lus dans la transaction), au prorata d'un remboursement partiel, MOINS
+ * les frais du moyen par lequel il la reçoit, tels qu'ils sont en base au moment du remboursement :
+ *  - payé avec son compte Tchin : remboursé sur ce compte (EnvoisComptes::rembourserArgent, tarif « transfert vers un
+ *    autre compte Tchin ») ;
+ *  - sinon : un lien de retrait (LiensRetrait, « au choix ») ; Mobile Money = frais de retrait du réseau (+ transfert
+ *    entre pays), crypto = taux de retrait crypto + frais réels du réseau, pris dans le montant.
  * Quand l'argent est parti : refundSessionResolve ; impossible ou échoué : refundSessionReject avec un message.
  */
 class ShopifyPaiements
@@ -293,6 +297,11 @@ class ShopifyPaiements
         }
         $credite = (int) ($tx->net ?: max(0, (int) $tx->amount - (int) $tx->fee));
         $part = self::part($r->montant, (int) $p->montant, $credite);
+        // Payé avec un compte Tchin (un solde Mobile Money) : remboursé sur ce même compte, tout de suite, sans lien.
+        // Frais : le tarif « transfert vers un autre compte Tchin » réglé par l'admin (EnvoisComptes::frais).
+        if ($tx->method === 'tchin') {
+            return self::rembourserCompte($r, $tx, $part);
+        }
         if ($part < RetraitsArgent::MINIMUM) {
             return self::rejeterRemboursement($r, 'Montant trop petit pour un remboursement Tchin (minimum '.RetraitsArgent::MINIMUM.' F crédités).');
         }
@@ -315,27 +324,73 @@ class ShopifyPaiements
         return 'lien envoyé';
     }
 
+    /** Le client qui a payé avec son compte Tchin : le compte d'où est parti l'argent (sa transaction « _out »). */
+    public static function payeurTchin(Transaction $tx): ?\App\Models\User
+    {
+        if (! $tx->provider_token) {
+            return null;
+        }
+        $out = Transaction::where('provider_token', $tx->provider_token.'_out')->where('type', 'transfer_out')->first();
+
+        return $out ? \App\Models\User::find($out->user_id) : null;
+    }
+
+    /** Remboursement sur le compte Tchin du client (EnvoisComptes, sans Tchin PIN : le marchand a cliqué « Rembourser »). */
+    public static function rembourserCompte(ShopifySession $r, Transaction $tx, int $part): string
+    {
+        $b = $r->boutique;
+        if ($r->test) {
+            // Mode test : rien ne bouge, le remboursement est seulement noté.
+            $r->forceFill(['rembourse' => $part, 'statut' => 'en_attente', 'erreur' => null])->save();
+
+            return self::resoudreRemboursement($r);
+        }
+        $payeur = self::payeurTchin($tx);
+        if (! $payeur) {
+            return self::rejeterRemboursement($r, 'Compte Tchin du client introuvable : remboursez-le directement.');
+        }
+        try {
+            EnvoisComptes::rembourserArgent($b->user, $payeur, (string) $tx->country, $part, 'shopify_'.sha1($r->shopify_id), 'shopify');
+        } catch (\DomainException $e) {
+            return self::rejeterRemboursement($r, $e->getMessage());
+        }
+        $r->forceFill(['rembourse' => $part, 'statut' => 'en_attente', 'erreur' => null])->save();
+        Log::info('Shopify paiements : remboursement '.$r->id.' de '.$b->domaine.' sur le compte Tchin #'.$payeur->id.' ('.$part.' F).');
+
+        return self::resoudreRemboursement($r);
+    }
+
+    /** L'argent est parti : Shopify est prévenu (refundSessionResolve). Réessayé par shopify:paiements s'il ne répond pas. */
+    public static function resoudreRemboursement(ShopifySession $r): string
+    {
+        $res = self::graphql($r->boutique, 'mutation($id: ID!) { refundSessionResolve(id: $id) { refundSession { id } userErrors { field message } } }', ['id' => $r->gid]);
+        $erreurs = $res['data']['refundSessionResolve']['userErrors'] ?? [];
+        if (isset($res['erreur']) || $erreurs) {
+            $r->forceFill(['erreur' => Str::limit('refundSessionResolve : '.($res['erreur'] ?? (string) ($erreurs[0]['message'] ?? 'refus')), 250, '')])->save();
+
+            return 'erreur';
+        }
+        $r->forceFill(['statut' => 'resolue', 'erreur' => null])->save();
+
+        return 'resolue';
+    }
+
     /** Le remboursement en cours : retrait fait → résolu ; échoué, annulé ou jamais récupéré → rejeté. */
     public static function suivreRemboursement(ShopifySession $r): string
     {
         if ($r->statut !== 'en_attente') {
             return $r->statut;
         }
+        // Remboursé sur un compte Tchin : l'argent est déjà parti, il reste à prévenir Shopify.
+        if (! $r->lien_retrait_id && $r->rembourse) {
+            return self::resoudreRemboursement($r);
+        }
         $l = $r->lien_retrait_id ? LienRetrait::find($r->lien_retrait_id) : null;
         if (! $l) {
             return self::rejeterRemboursement($r, 'Lien de retrait introuvable.');
         }
         if ($l->statut === 'paye') {
-            $res = self::graphql($r->boutique, 'mutation($id: ID!) { refundSessionResolve(id: $id) { refundSession { id } userErrors { field message } } }', ['id' => $r->gid]);
-            $erreurs = $res['data']['refundSessionResolve']['userErrors'] ?? [];
-            if (isset($res['erreur']) || $erreurs) {
-                $r->forceFill(['erreur' => Str::limit('refundSessionResolve : '.($res['erreur'] ?? (string) ($erreurs[0]['message'] ?? 'refus')), 250, '')])->save();
-
-                return 'erreur';
-            }
-            $r->forceFill(['statut' => 'resolue', 'erreur' => null])->save();
-
-            return 'resolue';
+            return self::resoudreRemboursement($r);
         }
         if (in_array($l->statut, ['echoue', 'annule'], true)) {
             return self::rejeterRemboursement($r, 'Le retrait du client n’a pas abouti.');

@@ -242,6 +242,7 @@ class ShopifyController extends Controller
             'boutiques' => ShopifyBoutique::where('user_id', $u->id)->with(['apiApp', 'commandes' => fn ($q) => $q->latest('id')->limit(8)])->orderByDesc('id')->get(),
             'apps'      => ApiApp::where('user_id', $u->id)->orderBy('name')->get(['id', 'name']),
             'aRelier'   => $aRelier,
+            'appDemande' => $aRelier ? ShopifyDemande::where('user_id', $u->id)->where('domaine', $aRelier->domaine)->value('api_app_id') : null,
             'pret'      => Shopify::prete(),
             'demandes'  => ShopifyDemande::where('user_id', $u->id)->whereIn('statut', ['nouvelle', 'prete', 'refusee'])->latest('id')->limit(5)->get(),
         ]);
@@ -302,26 +303,36 @@ class ShopifyController extends Controller
      */
     public function demande(Request $request)
     {
+        $repondre = fn (bool $ok, string $message, int $code = 200) => response()->json(['ok' => $ok, 'message' => $message], $code);
+        $u = $request->user();
+        if (($u->kyc_status ?? 'none') !== 'approved') {
+            return $repondre(false, 'Votre compte doit être vérifié pour brancher une boutique.', 403);
+        }
         $domaine = Shopify::domaine($request->input('domaine'));
         if (! $domaine) {
-            return back()->withErrors(['shopify' => 'Indiquez l’adresse en .myshopify.com de votre boutique (Shopify › Réglages › Domaines).'])->withInput();
+            return $repondre(false, 'Indiquez l’adresse en .myshopify.com de votre boutique (Shopify › Réglages › Domaines).', 422);
         }
-        $u = $request->user();
+        $app = ApiApp::where('id', (int) $request->input('app'))->where('user_id', $u->id)->first();
+        if (! $app) {
+            return $repondre(false, 'Choisissez l’application Tchin qui recevra les paiements.', 422);
+        }
         if (ShopifyBoutique::where('domaine', $domaine)->where('user_id', $u->id)->exists()) {
-            return back()->with('ok', 'Cette boutique est déjà reliée à votre compte.');
+            return $repondre(false, 'Cette boutique est déjà reliée à votre compte.', 422);
         }
-        if (ShopifyDemande::where('user_id', $u->id)->where('statut', 'nouvelle')->count() >= 3) {
-            return back()->withErrors(['shopify' => 'Vous avez déjà 3 demandes en cours : Wintg vous répond au plus vite.']);
+        if (ShopifyDemande::where('user_id', $u->id)->where('statut', 'nouvelle')->where('domaine', '!=', $domaine)->count() >= 3) {
+            return $repondre(false, 'Vous avez déjà 3 demandes en cours : Wintg vous répond au plus vite.', 422);
         }
         $d = ShopifyDemande::firstOrNew(['user_id' => $u->id, 'domaine' => $domaine]);
         if ($d->exists && $d->statut === 'prete') {
-            return back()->with('ok', 'L’app de cette boutique est déjà prête : installez-la avec le bouton ci-dessous.');
+            $d->forceFill(['api_app_id' => $app->id])->save();
+
+            return $repondre(true, 'L’app de cette boutique est déjà prête : installez-la depuis la liste.');
         }
-        $d->forceFill(['statut' => 'nouvelle', 'note' => null])->save();
+        $d->forceFill(['statut' => 'nouvelle', 'note' => null, 'api_app_id' => $app->id])->save();
         (new Telegram)->message('🛍 <b>Shopify</b> : demande d’app #'.$d->id.' pour '.e($domaine).' ('.e($u->email).'). php artisan shopify:demandes');
         Log::info('Shopify : demande d’app #'.$d->id.' pour '.$domaine.' (compte #'.$u->id.').');
 
-        return back()->with('ok', 'Demande envoyée : Wintg prépare l’app de votre boutique et vous envoie son lien par e-mail.');
+        return $repondre(true, 'Demande envoyée : Wintg prépare l’app de votre boutique et vous envoie son lien par e-mail.');
     }
 
     // ------------------------------------------------------------------ l'app officielle (Payments Partner)

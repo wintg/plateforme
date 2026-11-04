@@ -16,6 +16,8 @@
     $caisseOk = \App\Services\PaiementsVisage::autorise(auth()->user());
     $icCles = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>';
     $carteApps = [];
+    // Shopify (4 nov. 2026) : la demande d'app de sa boutique, en étapes (pages/_shopify-feuille).
+    $icShopify = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg>';
 @endphp
 <x-layouts.app title="API">
 <script>try { if (document.documentElement.classList.contains('ecran') && new URLSearchParams(window.location.search).get('feuille')) { document.documentElement.classList.add('feuille-seule') } } catch (_) {}</script>
@@ -46,6 +48,7 @@
             </span>
         @endif
         <a href="{{ config('tchin.docs_url') }}" target="_blank" rel="noopener" aria-label="Documentation" title="Documentation" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white p-2 text-ink/70 ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-brand-300">{!! $icDoc !!}</a>
+        <button type="button" x-on:click="openShopify()" aria-label="Shopify" title="Shopify" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white p-2 text-ink/70 ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-brand-300">{!! $icShopify !!}</button>
         <button type="button" x-on:click="sheet = 'mcp'" aria-label="Serveur MCP" title="Serveur MCP" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white p-2 text-ink/70 ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-brand-300">{!! $icMcp !!}</button>
         @if ($caisseOk)
             <button type="button" x-on:click="sheet = 'ecrans'" aria-label="Écrans clients (paiement en caisse)" title="Écrans clients" class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white p-2 text-ink/70 ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-brand-300">{!! $icEcran !!}</button>
@@ -392,6 +395,8 @@
     @endif
 
     {{-- Compte en vérification --}}
+    @include('pages._shopify-feuille')
+
     <div x-show="sheet === 'pending'" x-cloak data-feuille class="fixed inset-0 z-[100]">
         <div class="absolute inset-0 bg-ink/50 backdrop-blur-sm" x-on:click="close()"></div>
         <div class="absolute inset-x-0 bottom-0 p-3 sm:inset-0 sm:flex sm:items-center sm:justify-center sm:p-4" x-on:click="close()">
@@ -434,7 +439,7 @@
                     if (fe === 'actions' && a) { return this.openActions(a) }
                     if (fe === 'view' && a) { return this.openView(a) }
                     if (fe === 'delete' && a) { this.f = { ...vide(), ...a }; this.sheet = 'delete'; return }
-                    if (['test', 'mcp', 'pending', 'ecrans'].includes(fe)) { this.sheet = fe }
+                    if (['test', 'mcp', 'pending', 'ecrans', 'shopify'].includes(fe)) { this.sheet = fe }
                     return;
                 }
                 // Sur ordinateur large, chaque feuille s'ouvre dans l'écran de droite.
@@ -447,10 +452,17 @@
                     if (['actions', 'edit', 'delete', 'view'].includes(v) && this.f.id) { q.set('a', this.f.id) }
                     if (window.tchinEcran.dessus('/api?' + q.toString())) { this.sheet = null }
                 });
+                // /api?shopify=1 (depuis la page Shopify) : la feuille Shopify s'ouvre.
+                if (new URLSearchParams(window.location.search).get('shopify')) { this.$nextTick(() => this.openShopify()) }
                 try {
                     const ok = sessionStorage.getItem('tchin_api_retour');
                     if (ok !== null) { sessionStorage.removeItem('tchin_api_retour'); if (ok) { this.$nextTick(() => window.toast && window.toast(ok, 'ok')) } }
                 } catch (_) {}
+            },
+            openShopify() {
+                if (this.kyc === 'pending') { this.sheet = 'pending'; return }
+                if (this.kyc !== 'approved') { window.location.href = this.verifyUrl; return }
+                this.sheet = 'shopify';
             },
             openTest() {
                 if (this.kyc === 'pending') { this.sheet = 'pending'; return }
