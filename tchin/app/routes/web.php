@@ -242,13 +242,6 @@ Route::post('/whatsapp/flux', \App\Http\Controllers\WhatsAppFluxController::clas
 // L'assistance Telegram (@tchin_ia_bot, 4 nov. 2026) : le webhook signé par Telegram, hors du groupe web (pas de session ni de cookie).
 Route::post('/telegram/assistant', [\App\Http\Controllers\TelegramAssistantController::class, 'recevoir'])
     ->withoutMiddleware('web')->middleware('throttle:600,1,telegram.assistant')->name('telegram.assistant');
-// La mini app Telegram de Letou (4 nov. 2026) : SEULEMENT l'assistant ; ses appels sont signés par Telegram (initData),
-// sans session ni cookie : aucune autre page du site ne s'ouvre dans Telegram.
-Route::get('/telegram/app', [\App\Http\Controllers\TelegramAppController::class, 'page'])->name('telegram.app');
-foreach (['etat' => 60, 'code' => 10, 'verifier' => 20, 'envoyer' => 40, 'action' => 60, 'repondre' => 40, 'nouveau' => 20, 'deconnexion' => 10] as $quoi => $n) {
-    Route::post('/telegram/app/'.$quoi, [\App\Http\Controllers\TelegramAppController::class, $quoi])
-        ->withoutMiddleware('web')->middleware('throttle:'.$n.',1,telegram.app.'.$quoi)->name('telegram.app.'.$quoi);
-}
 
 // Webhook PayDunya (IPN) — appelé par PayDunya (externe), exempté de CSRF
 // Envoi d'argent public : aucune authentification, aucun compte.
