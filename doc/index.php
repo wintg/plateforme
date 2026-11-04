@@ -104,7 +104,7 @@ $liensEntete = [
 <link rel="preload" href="/static/fonts/Slabo27px-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/css/polices.css?v=1">
 <link rel="stylesheet" href="/static/css/site.css?v=1">
-<link rel="stylesheet" href="/assets/doc.css?v=11">
+<link rel="stylesheet" href="/assets/doc.css?v=12">
 </head>
 <body>
 <a class="evitement" href="#contenu">Aller au contenu</a>

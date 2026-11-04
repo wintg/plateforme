@@ -36,6 +36,8 @@ const MENU_TCHIN = [
     ],
     'Intégrations' => [
         'tchin/woocommerce' => 'WordPress et WooCommerce',
+        'tchin/lovable' => 'Lovable',
+        'tchin/replit' => 'Replit',
     ],
     'Outils' => [
         'tchin/kits' => 'Kits à télécharger',

@@ -125,5 +125,36 @@
                 @endif
             </div>
         </form>
+
+        {{-- L'assistance Telegram (4 nov. 2026) : le jeton du bot est collé ici, gardé chiffré, jamais réaffiché ; enregistrer branche le webhook. --}}
+        <form method="POST" action="{{ route('admin.letou.telegram') }}" class="mt-4 rounded-[1.5rem] border border-ink/10 bg-white p-5">
+            @csrf
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm">Assistant Telegram</p>
+                    <p class="mt-0.5 text-xs text-ink/50">Letou sur Telegram pour tout le monde : les questions sur Tchin sans compte, puis le même Letou que sur tchin.tech une fois le compte connecté (e-mail + code), avec les mêmes règles (suspendu, identité non vérifiée, Tchin PIN). Le jeton reste chiffré et ne se réaffiche jamais.</p>
+                </div>
+                @if ($telegram['pret'])
+                    <a href="https://t.me/{{ $telegram['nom'] }}" target="_blank" rel="noopener" class="shrink-0 rounded-full border border-ink/15 px-3 py-1 text-xs">{{ '@'.$telegram['nom'] }}</a>
+                @endif
+            </div>
+            @if ($telegram['pret'])
+                <div class="mt-4 flex gap-3 text-center">
+                    <div class="flex-1 rounded-2xl bg-ink/5 px-3 py-2"><p class="text-lg">{{ $telegram['discussions'] }}</p><p class="text-[0.7rem] text-ink/50">discussions</p></div>
+                    <div class="flex-1 rounded-2xl bg-ink/5 px-3 py-2"><p class="text-lg">{{ $telegram['relies'] }}</p><p class="text-[0.7rem] text-ink/50">comptes connectés</p></div>
+                    <div class="flex-1 rounded-2xl bg-ink/5 px-3 py-2"><p class="text-lg">{{ $telegram['aujourdhui'] }}</p><p class="text-[0.7rem] text-ink/50">actives aujourd’hui</p></div>
+                </div>
+            @endif
+            <label class="mt-4 block">
+                <span class="text-xs text-ink/55">Jeton du bot {{ $telegram['pret'] ? '(enregistré)' : '(pas encore)' }}</span>
+                <input type="password" name="jeton" autocomplete="off" placeholder="{{ $telegram['pret'] ? '•••••••• (vide = garder le jeton actuel)' : 'Collez le jeton donné par @BotFather' }}" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
+            </label>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <button class="rounded-full bg-ink px-5 py-2.5 text-sm text-brand-50 transition-colors hover:bg-brand-500">{{ $telegram['pret'] ? 'Enregistrer et rebrancher' : 'Enregistrer et brancher' }}</button>
+                @if ($telegram['pret'])
+                    <label class="flex items-center gap-2 text-xs text-ink/55"><input type="checkbox" name="retirer" value="1"> Arrêter l’assistant</label>
+                @endif
+            </div>
+        </form>
     </div>
 </x-layouts.admin>

@@ -90,6 +90,7 @@ class ApiApp extends Model
 
     public function logoUrl(): ?string
     {
-        return $this->logo ? Storage::disk('public')->url($this->logo) : null;
+        // Un logo dont le fichier manque donne null : l'initiale s'affiche à la place (4 nov. 2026, image cassée de « cahg »).
+        return $this->logo && Storage::disk('public')->exists($this->logo) ? Storage::disk('public')->url($this->logo) : null;
     }
 }

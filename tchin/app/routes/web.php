@@ -239,6 +239,9 @@ Route::post('/auth/otp/request', [OtpController::class, 'request'])->middleware(
 Route::post('/auth/otp/verify', [OtpController::class, 'verify'])->middleware('throttle:10,1')->name('otp.verify');
 // La connexion à Tchin depuis WhatsApp (Flow chiffré, appelé par Meta) : voir WhatsAppFluxController.
 Route::post('/whatsapp/flux', \App\Http\Controllers\WhatsAppFluxController::class)->middleware('throttle:120,1,whatsapp.flux')->name('whatsapp.flux');
+// L'assistance Telegram (@tchin_ia_bot, 4 nov. 2026) : le webhook signé par Telegram, hors du groupe web (pas de session ni de cookie).
+Route::post('/telegram/assistant', [\App\Http\Controllers\TelegramAssistantController::class, 'recevoir'])
+    ->withoutMiddleware('web')->middleware('throttle:600,1,telegram.assistant')->name('telegram.assistant');
 
 // Webhook PayDunya (IPN) — appelé par PayDunya (externe), exempté de CSRF
 // Envoi d'argent public : aucune authentification, aucun compte.
@@ -838,6 +841,7 @@ Route::prefix('wintg')->group(function () {
         Route::get('/letou', [\App\Http\Controllers\Admin\LetouController::class, 'index'])->name('admin.letou');
         Route::post('/letou/reglages', [\App\Http\Controllers\Admin\LetouController::class, 'reglages'])->name('admin.letou.reglages');
         Route::post('/letou/eleven', [\App\Http\Controllers\Admin\LetouController::class, 'eleven'])->name('admin.letou.eleven');
+        Route::post('/letou/telegram', [\App\Http\Controllers\Admin\LetouController::class, 'telegram'])->name('admin.letou.telegram');
         Route::post('/letou/ressources', [\App\Http\Controllers\Admin\LetouController::class, 'ajouter'])->name('admin.letou.ajouter');
         Route::post('/letou/ressources/{r}', [\App\Http\Controllers\Admin\LetouController::class, 'modifier'])->whereNumber('r')->name('admin.letou.modifier');
         Route::post('/letou/ressources/{r}/supprimer', [\App\Http\Controllers\Admin\LetouController::class, 'supprimer'])->whereNumber('r')->name('admin.letou.supprimer');

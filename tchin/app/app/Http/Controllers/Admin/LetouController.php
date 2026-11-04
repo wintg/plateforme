@@ -34,6 +34,9 @@ class LetouController extends Controller
             'stats' => ['discussions' => LetouDiscussion::count(), 'messages' => LetouMessage::count(), 'marchands' => LetouDiscussion::distinct('user_id')->count('user_id')],
             'reglages' => ['chat' => LetouAgent::modeleChat(), 'live' => LetouAgent::modeleLive(), 'transcription' => LetouAgent::modeleVoix(), 'voix' => LetouAgent::voix()],
             'eleven' => ['cle' => filled(Setting::getSecret('elevenlabs_cle')), 'voix' => Setting::get('elevenlabs_voix'), 'modele' => Setting::get('elevenlabs_modele')],
+            'telegram' => ['pret' => \App\Services\TelegramAssistant::pret(), 'nom' => \App\Services\TelegramAssistant::nom(),
+                'discussions' => \App\Models\TelegramCompte::count(), 'relies' => \App\Models\TelegramCompte::whereNotNull('user_id')->count(),
+                'aujourdhui' => \App\Models\TelegramCompte::where('vu_le', '>=', today())->count()],
             'pret' => LetouAgent::pret(),
         ]);
     }
@@ -68,6 +71,30 @@ class LetouController extends Controller
         Setting::put('elevenlabs_modele', trim((string) ($d['modele'] ?? '')) ?: null);
 
         return back()->with('ok', 'Voix ElevenLabs enregistrée.');
+    }
+
+    /** L'assistance Telegram (4 nov. 2026) : le jeton du bot (chiffré, jamais réaffiché), puis le webhook branché. */
+    public function telegram(Request $request)
+    {
+        $d = $request->validate(['jeton' => ['nullable', 'string', 'max:100', 'regex:/^\d{6,12}:[A-Za-z0-9_-]{30,60}$/'], 'retirer' => 'nullable|boolean'],
+            ['jeton.regex' => 'Ce n’est pas un jeton de bot Telegram (des chiffres, « : », puis des lettres).']);
+        if ($request->boolean('retirer')) {
+            if (\App\Services\TelegramAssistant::pret()) {
+                \App\Services\TelegramAssistant::api('deleteWebhook');
+            }
+            Setting::putSecret('telegram_assistant_token', null);
+
+            return back()->with('ok', 'Assistant Telegram arrêté.');
+        }
+        if (filled($d['jeton'] ?? null)) {
+            Setting::putSecret('telegram_assistant_token', trim($d['jeton']));
+        }
+        if (! \App\Services\TelegramAssistant::pret()) {
+            return back()->withErrors(['jeton' => 'Collez le jeton du bot donné par @BotFather.']);
+        }
+        $r = \App\Services\TelegramAssistant::installer();
+
+        return $r['ok'] ? back()->with('ok', $r['message']) : back()->withErrors(['jeton' => $r['message']]);
     }
 
     public function ajouter(Request $request)

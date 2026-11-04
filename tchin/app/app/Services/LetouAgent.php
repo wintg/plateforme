@@ -141,6 +141,13 @@ class LetouAgent
         if ($u->blocked) {
             $c .= LetouDemandes::consignesSuspendu($u);
         }
+        if (self::$canal === 'telegram') {
+            $c .= ' CANAL TELEGRAM : tu parles sur Telegram (@'.TelegramAssistant::nom().'), pas sur tchin.tech. Tes questions (poser_question, demander_code) et les actions à confirmer apparaissent en BOUTONS sous ton message ; '
+                .'le Tchin PIN se tape sur un clavier à boutons de Telegram : il n’est jamais écrit dans la discussion et tu ne le vois pas. Pas de « @ », pas de live, pas d’image de graphique : '
+                .'donne les chiffres en texte court, ou un fichier PDF ou Excel avec fichier_rapport. Si on t’envoie la photo d’un code QR, demande plutôt le Tchin ID écrit dessous. '
+                .'Ne se font QUE sur tchin.tech : changer le Tchin PIN, activer la biométrie, voir la clé secrète d’une application. '
+                .'MISE EN FORME TELEGRAM : texte court, **gras** et listes courtes, jamais de tableau ni de titre #. Il peut t’envoyer des notes vocales (tu reçois le texte entendu), des photos et des documents.';
+        }
         if (($mem = LetouOutils::memoires($u)) !== '') {
             $c .= "\nCE QUE TU SAIS DE LUI (retenu avec memoriser ; utilise-le sans le répéter) :\n".$mem;
         }
@@ -268,6 +275,9 @@ class LetouAgent
         $defs = array_merge($defs, LetouOutils::definitions($live), LetouCompte::definitions(), LetouDev::definitions(), LetouDemandes::definitions());
         if (self::$suspendu) {
             $defs = array_values(array_filter($defs, fn ($x) => in_array($x['name'], LetouDemandes::POUR_SUSPENDU, true)));
+        }
+        if (self::$canal === 'telegram') { // le clavier du nouveau PIN, l'empreinte, la clé secrète, l'image d'un graphique : sur tchin.tech
+            $defs = array_values(array_filter($defs, fn ($x) => ! in_array($x['name'], TelegramAssistant::PAS_SUR_TELEGRAM, true)));
         }
         if ($live) { // le clavier du Tchin PIN et l'empreinte se font à l'écran, à l'écrit
             $defs = array_values(array_filter($defs, fn ($x) => ! in_array($x['name'], LetouCompte::PAS_EN_LIVE, true)));
@@ -421,6 +431,9 @@ class LetouAgent
 
     /** Le compte qui parle est suspendu (blocked) : seulement les outils de LetouDemandes::POUR_SUSPENDU. */
     public static bool $suspendu = false;
+
+    /** Le canal de la discussion (4 nov. 2026) : 'telegram' pour l'assistance Telegram (TelegramAssistant), sinon tchin.tech. */
+    public static ?string $canal = null;
 
     /** Ce que le marchand a désigné avec « @ » dans le message en cours (données de son compte), ou null. */
     public static ?string $mentions = null;

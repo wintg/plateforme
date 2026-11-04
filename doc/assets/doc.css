@@ -61,6 +61,8 @@ code, pre { font-family: var(--mono); }
 .code-copier:hover { background: var(--orange-ton); }
 .code-bloc { display: none; margin: 0; padding: 18px 20px 20px; overflow-x: auto; color: #F6E7D6; font-size: 13.5px; line-height: 1.7; }
 .code-bloc.actif { display: block; }
+/* Un prompt à copier (Lovable, Replit) : il revient à la ligne au lieu de défiler. */
+.doc-prompt .code-bloc { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Les notes */
 .note { display: grid; gap: 4px; margin: 22px 0; padding: 18px 22px; border-radius: 22px; background: var(--blanc-pur); border: 1px solid var(--filet); }
