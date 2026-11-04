@@ -181,7 +181,7 @@
     // code du moyen de paiement (→ images/operators).
     // Pas les gains de parrainage (et leur retrait) ni l'épargne : l'utilisateur
     // veut les revoir (25 sept. 2026).
-    $txRecentes = $user->transactions()->with(['paymentLink:id,title,logo', 'apiApp:id,name,logo'])
+    $txRecentes = $user->transactions()->with(['paymentLink:id,title,logo,kind', 'apiApp:id,name,logo'])
         ->where(fn ($q) => $q->whereNull('type')->orWhereNotIn('type', ['referral_transfer', 'referral_payout', 'savings_in', 'savings_out']))
         ->latest()->take(6)->get();
     $logosOperateurs = collect(config('operators.methods'))->flatten(1)->pluck('img', 'code');
@@ -858,6 +858,12 @@
                                 } elseif (! $affiche['image']) {
                                     // Sans moyen de paiement (ajustement…) : le logo Tchin seul.
                                     $affiche = ['image' => $tchin, 'initiale' => null, 'pastille' => null, 'pInitiale' => null, 'paire' => null, 'icone' => null];
+                                }
+                                if ($tx->paymentLink?->kind === 'shopify') {
+                                    // Une commande Shopify (4 nov. 2026) : son titre et le logo Shopify en pastille.
+                                    $titre = $tx->paymentLink->title;
+                                    $affiche['pastille'] = asset('images/integrations/shopify.jpg');
+                                    $affiche['pInitiale'] = null;
                                 }
                                 $jour = $tx->created_at->fuseau();
                                 $quand = ($jour->isToday() ? 'Aujourd’hui' : ($jour->isYesterday() ? 'Hier' : $jour->locale('fr')->translatedFormat('j M'))).' · '.$jour->format('H:i');

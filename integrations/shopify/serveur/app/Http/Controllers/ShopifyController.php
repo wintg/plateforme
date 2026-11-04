@@ -230,22 +230,18 @@ class ShopifyController extends Controller
 
     // ------------------------------------------------------------------ le marchand (connecté à Tchin)
 
+    /** L'ancienne page Shopify : tout est dans la page API, onglet Shopify (et la feuille « relier »). */
     public function page(Request $request)
     {
-        $u = $request->user();
-        $aRelier = null;
-        if ($jeton = $request->query('relier')) {
-            $aRelier = ShopifyBoutique::where('liaison', (string) $jeton)->where('liaison_expire', '>', now())->whereNull('user_id')->first();
-        }
+        $jeton = (string) $request->query('relier', '');
 
-        return view('pages.shopify', [
-            'boutiques' => ShopifyBoutique::where('user_id', $u->id)->with(['apiApp', 'commandes' => fn ($q) => $q->latest('id')->limit(8)])->orderByDesc('id')->get(),
-            'apps'      => ApiApp::where('user_id', $u->id)->orderBy('name')->get(['id', 'name']),
-            'aRelier'   => $aRelier,
-            'appDemande' => $aRelier ? ShopifyDemande::where('user_id', $u->id)->where('domaine', $aRelier->domaine)->value('api_app_id') : null,
-            'pret'      => Shopify::prete(),
-            'demandes'  => ShopifyDemande::where('user_id', $u->id)->whereIn('statut', ['nouvelle', 'prete', 'refusee'])->latest('id')->limit(5)->get(),
-        ]);
+        return redirect()->route('api', $jeton !== '' ? ['onglet' => 'shopify', 'relier' => $jeton] : ['onglet' => 'shopify']);
+    }
+
+    /** Une réponse aux feuilles de la page API : JSON (ok, message, et où aller si besoin). */
+    private static function json(bool $ok, string $message, int $code = 200, array $plus = [])
+    {
+        return response()->json(['ok' => $ok, 'message' => $message] + $plus, $code);
     }
 
     public function relier(Request $request)
@@ -255,18 +251,18 @@ class ShopifyController extends Controller
         $app = ApiApp::where('id', $data['app'])->where('user_id', $u->id)->first();
         $b = ShopifyBoutique::where('liaison', $data['jeton'])->where('liaison_expire', '>', now())->whereNull('user_id')->first();
         if (! $app || ! $b) {
-            return redirect()->route('shopify')->withErrors(['shopify' => 'Ce lien a expiré : rouvrez l’app Tchin depuis votre administration Shopify.']);
+            return self::json(false, 'Ce lien a expiré : rouvrez l’app Tchin depuis votre administration Shopify.', 422);
         }
         $b->forceFill(['user_id' => $u->id, 'api_app_id' => $app->id, 'liaison' => null, 'liaison_expire' => null])->save();
         if ($b->sorte === 'paiements') {
             if (! ShopifyPaiements::configurer($b->refresh())) {
-                return redirect()->route('shopify')->withErrors(['shopify' => 'Boutique reliée, mais Shopify n’a pas encore accepté l’activation : rouvrez l’app Tchin depuis Shopify.']);
+                return self::json(false, 'Boutique reliée, mais Shopify n’a pas encore accepté l’activation : rouvrez l’app Tchin depuis Shopify.', 422);
             }
 
-            return redirect()->away(ShopifyPaiements::pageShopify($b));
+            return self::json(true, 'Boutique reliée : activez Tchin dans vos réglages de paiement Shopify.', 200, ['aller' => ShopifyPaiements::pageShopify($b)]);
         }
 
-        return redirect()->route('shopify')->with('ok', 'La boutique '.($b->nom ?: $b->domaine).' est reliée à votre compte.');
+        return self::json(true, 'La boutique '.($b->nom ?: $b->domaine).' est reliée à votre compte.');
     }
 
     public function reglages(Request $request, ShopifyBoutique $boutique)
@@ -276,17 +272,17 @@ class ShopifyController extends Controller
             'app'       => 'required|integer',
             'mode'      => 'required|in:test,live',
             'nom_moyen' => 'required|string|min:2|max:80',
-            'relance'   => 'required|in:0,1',
+            'relance'   => 'required|boolean',
             'annuler'   => 'required|in:0,24,48,72,168',
         ]);
         $app = ApiApp::where('id', $data['app'])->where('user_id', $request->user()->id)->first();
         if (! $app) {
-            return back()->withErrors(['shopify' => 'Application introuvable.']);
+            return self::json(false, 'Application introuvable.', 422);
         }
         $boutique->forceFill(['api_app_id' => $app->id, 'mode' => $data['mode'], 'nom_moyen' => trim(strip_tags($data['nom_moyen'])),
-            'relance' => $data['relance'] === '1', 'annuler_apres' => (int) $data['annuler']])->save();
+            'relance' => (bool) $data['relance'], 'annuler_apres' => (int) $data['annuler']])->save();
 
-        return back()->with('ok', 'Réglages enregistrés.');
+        return self::json(true, 'Réglages enregistrés.');
     }
 
     public function retirer(Request $request, ShopifyBoutique $boutique)
@@ -294,7 +290,19 @@ class ShopifyController extends Controller
         abort_unless((int) $boutique->user_id === (int) $request->user()->id, 404);
         $boutique->forceFill(['user_id' => null, 'api_app_id' => null])->save();
 
-        return back()->with('ok', 'La boutique n’est plus reliée à votre compte. Désinstallez aussi l’app Tchin dans Shopify.');
+        return self::json(true, 'La boutique n’est plus reliée à votre compte. Désinstallez aussi l’app Tchin dans Shopify.');
+    }
+
+    /** La boutique existe-t-elle chez Shopify ? (« Store unavailable » = non ; sans réponse, on ne bloque pas.) */
+    private static function boutiqueExiste(string $domaine): bool
+    {
+        try {
+            $r = \Illuminate\Support\Facades\Http::timeout(8)->withoutRedirecting()->get('https://'.$domaine.'/');
+        } catch (\Throwable) {
+            return true;
+        }
+
+        return ! ($r->status() === 404 && str_contains(Str::lower($r->body()), 'unavailable'));
     }
 
     /**
@@ -315,6 +323,9 @@ class ShopifyController extends Controller
         $app = ApiApp::where('id', (int) $request->input('app'))->where('user_id', $u->id)->first();
         if (! $app) {
             return $repondre(false, 'Choisissez l’application Tchin qui recevra les paiements.', 422);
+        }
+        if (! self::boutiqueExiste($domaine)) {
+            return $repondre(false, 'Cette boutique n’existe pas chez Shopify : vérifiez l’adresse dans Shopify › Réglages › Domaines.', 422);
         }
         if (ShopifyBoutique::where('domaine', $domaine)->where('user_id', $u->id)->exists()) {
             return $repondre(false, 'Cette boutique est déjà reliée à votre compte.', 422);

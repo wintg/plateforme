@@ -15,7 +15,7 @@ class TransactionsController extends Controller
     public function index(Request $request)
     {
         $u = $request->user();
-        $transactions = $u->transactions()->with(['paymentLink:id,title,logo', 'apiApp:id,name,logo'])->latest()
+        $transactions = $u->transactions()->with(['paymentLink:id,title,logo,kind', 'apiApp:id,name,logo'])->latest()
             ->paginate($request->query('stats') === '1' ? 1 : 25); // ?stats=1 : la feuille seule, dans l'écran de droite
 
         return view('pages.transactions', [

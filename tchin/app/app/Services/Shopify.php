@@ -340,6 +340,7 @@ class Shopify
                 'cancel_url'       => 'https://'.$b->domaine,
                 'callback_url'     => route('shopify.tchin'),
                 'payment_methods'  => $app->moyensPaiement(),
+                'kind'             => 'shopify', // ses paiements se voient « Shopify » dans les transactions
             ]);
         }
 

@@ -41,8 +41,9 @@ Prête le 4 nov. 2026, à brancher **quand Shopify aura accepté Wintg** comme P
 
 Le client récupère ce qui avait été crédité au marchand pour ce paiement (paiement moins les frais Tchin), au prorata
 d'un remboursement partiel, moins les frais du moyen par lequel il le reçoit, **lus en base au moment du remboursement** :
-payé avec son compte Tchin → remboursé sur ce compte (tarif « transfert vers un autre compte Tchin ») ; sinon lien de
-retrait (Mobile Money : frais de retrait du réseau et transfert entre pays ; crypto : taux de retrait crypto + frais
-réels du réseau). Exemple avec 3,4 % de frais Mobile Money : 10 000 F payés, 9 600 F crédités (4 %) ; remboursement
+**par le même moyen que le paiement** : compte Tchin → ce compte (tarif « transfert vers un autre compte Tchin ») ;
+Mobile Money → le numéro et le réseau qui ont payé (frais de retrait du réseau ; numéro inconnu : lien de retrait Mobile
+Money du même pays) ; crypto → la même crypto, à l'adresse que donne le client (taux de retrait crypto + frais réels du
+réseau). Exemple avec 3,4 % de frais Mobile Money : 10 000 F payés, 9 600 F crédités (4 %) ; remboursement
 complet : lien de retrait de 9 600 F, le client reçoit 9 273 F (327 F, arrondis au franc supérieur). Le client a 30 jours pour récupérer l'argent ; ensuite le lien est
 annulé et Shopify prévenu (remboursement rejeté, avec un message pour le marchand).

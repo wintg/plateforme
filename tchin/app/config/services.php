@@ -45,6 +45,7 @@ return [
     'shopify_paiements' => [
         'client_id'     => env('SHOPIFY_PAIEMENTS_CLIENT_ID'),
         'client_secret' => env('SHOPIFY_PAIEMENTS_CLIENT_SECRET'),
+        'lien'          => env('SHOPIFY_PAIEMENTS_LIEN'), // l'app dans l'App Store de Shopify (pour passer les marchands à la nouvelle app)
     ],
 
 ];

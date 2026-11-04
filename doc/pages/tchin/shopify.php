@@ -30,7 +30,7 @@
 
 <h2 id="installer">Installer Tchin sur votre boutique</h2>
 <ol class="doc-etapes">
-  <li><strong>Demandez l’app Tchin de votre boutique</strong> dans Tchin, page <a href="https://tchin.tech/api?shopify=1">API</a> › bouton Shopify : l’adresse <code>votre-boutique.myshopify.com</code> (Shopify › Réglages › Domaines), puis l’application Tchin qui recevra les paiements. Shopify n’autorise cette app qu’une boutique à la fois : Wintg prépare la vôtre et vous envoie son lien d’installation par e-mail ; il apparaît aussi dans la feuille Shopify de la page API.</li>
+  <li><strong>Demandez l’app Tchin de votre boutique</strong> dans Tchin, page <a href="https://tchin.tech/api?onglet=shopify">API</a> › onglet Shopify › Brancher : l’adresse <code>votre-boutique.myshopify.com</code> (Shopify › Réglages › Domaines), puis l’application Tchin qui recevra les paiements. Shopify n’autorise cette app qu’une boutique à la fois : Wintg prépare la vôtre et vous envoie son lien d’installation par e-mail ; il apparaît aussi dans l’onglet Shopify.</li>
   <li><strong>Installez-la</strong> depuis ce lien. Shopify vous amène sur tchin.tech : connectez-vous, puis reliez la boutique à votre application Tchin (ses frais et ses moyens). Laissez le mode <strong>Test</strong>.</li>
   <li><strong>Le moyen de paiement</strong> : Réglages › Paiements › Moyens de paiement manuels › Créer un moyen personnalisé, nommé exactement « Tchin ». Dans « Instructions », par exemple : « Touchez « Payer avec Tchin » sur cette page pour régler votre commande. »</li>
   <li><strong>Les blocs</strong> : Réglages › Checkout › Personnaliser. Sur la page « Thank you », ajoutez le bloc « Payer avec Tchin » ; sur la page « Order status », le bloc « Payer avec Tchin (commande) ». Enregistrez. Si vous désinstallez puis réinstallez l’app, Shopify retire les blocs : ajoutez-les de nouveau, et reliez de nouveau la boutique sur tchin.tech.</li>
@@ -40,7 +40,7 @@
 </ol>
 
 <h2 id="reglages">Sur tchin.tech</h2>
-<p>La page <strong>Shopify</strong> de votre compte (tchin.tech/shopify) montre vos boutiques reliées et leurs dernières commandes. Pour chaque boutique :</p>
+<p>Dans Tchin, page <strong>API › onglet Shopify</strong> : vos boutiques et vos demandes. Touchez une boutique pour ses réglages (ou pour ne plus la relier) :</p>
 <?= tableau(['Réglage', 'Ce qu’il fait'], [
     ['Application Tchin', 'les frais et les moyens de paiement de cette application s’appliquent ; l’argent arrive sur votre solde Tchin.'],
     ['Mode', '<strong>Test</strong> (aucun argent réel) ou <strong>Réel</strong>.'],
@@ -57,8 +57,9 @@
   <li>L’app ne lit ni le nom, ni l’adresse, ni le téléphone de vos clients ; leur e-mail n’est lu que pour le rappel, au moment de l’envoyer, et n’est pas gardé.</li>
   <li>Désinstaller l’app coupe tout de suite son accès à la boutique et ferme les liens des commandes en attente.</li>
   <li>Une vérification toutes les 5 minutes rattrape un paiement dont l’avis se serait perdu.</li>
+  <li>Les paiements des commandes sont dans vos transactions, avec le logo Shopify ; Letou peut vous les compter à part.</li>
 </ul>
-<?= note('Avec cette app, un paiement validé est définitif : le bouton « Rembourser » de Shopify ne renvoie pas d’argent par Tchin. Quand Tchin sera dans la caisse de Shopify, « Rembourser » rendra au client ce que vous aviez reçu pour ce paiement (les frais Tchin ne sont pas rendus) : sur son compte Tchin s’il avait payé avec, sinon par un lien de retrait (Mobile Money ou crypto), moins les frais du moyen choisi.', 'attention') ?>
+<?= note('Avec cette app, un paiement validé est définitif : le bouton « Rembourser » de Shopify ne renvoie pas d’argent par Tchin. Quand Tchin sera dans la caisse de Shopify, « Rembourser » rendra au client ce que vous aviez reçu pour ce paiement (les frais Tchin ne sont pas rendus), par le moyen avec lequel il a payé : son compte Tchin, son numéro Mobile Money, ou la même crypto (il donne son adresse), moins les frais de ce moyen.', 'attention') ?>
 
 <h2 id="faq">Questions fréquentes</h2>
 <h3>Pourquoi le client va-t-il sur une page Tchin ?</h3>

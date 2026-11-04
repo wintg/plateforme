@@ -21,8 +21,10 @@ Pour que Tchin apparaisse **à la caisse de Shopify** (comme Stripe ou PayPal), 
   En pratique : le marchand clique « Rembourser » dans Shopify ; Tchin prend la part créditée sur son solde et :
   - si le client avait payé avec son **compte Tchin** : il est remboursé directement sur ce compte (frais : le tarif
     « transfert vers un autre compte Tchin », 0 % aujourd'hui) ;
-  - sinon : un **lien de retrait** par e-mail ; le client choisit où recevoir (Mobile Money ou crypto) ; les frais du
-    moyen choisi sont pris dans le montant.
+  - payé en **Mobile Money** : versé au numéro et au réseau qui ont payé (numéro inconnu : lien de retrait Mobile
+    Money du même pays) ;
+  - payé en **crypto** : dans la même crypto (part de ce qui a été crédité), le client donne son adresse.
+  Les frais du moyen sont pris dans le montant.
   Les frais sont ceux de la base au moment du remboursement (frais de retrait du réseau, transfert entre pays, taux de
   retrait crypto + frais réels du réseau, tarif entre comptes) : changer les frais en base change les remboursements.
   Quand l'argent est parti, Tchin confirme le remboursement à Shopify (refundSessionResolve). Code prêt :
@@ -64,8 +66,9 @@ session server-side. A test mode is available for every merchant.
 
 **Refunds**: supported, full or partial. When the merchant refunds an order in Shopify, Tchin takes the amount that
 was credited to the merchant for that payment (the payment minus Tchin's processing fee) from the merchant's Tchin
-balance. A buyer who paid with a Tchin account is refunded to that account instantly; otherwise Tchin e-mails the buyer
-a secure payout link and the buyer chooses where to receive the money (Mobile Money in their country, or crypto). Processing fees are not refunded and the payout (withdrawal) fee is deducted from the
+balance, through the same method the buyer paid with: a Tchin account is refunded to that account instantly; Mobile
+Money is paid out to the same phone number and network; crypto is refunded in the same currency to an address the buyer
+provides through a secure payout link sent by e-mail. Processing fees are not refunded and the payout (withdrawal) fee is deducted from the
 refunded amount; both are disclosed to merchants and buyers in Tchin's terms. Example: a 10,000 XOF payment credits
 9,600 XOF to the merchant (4 % fee); a full refund pays 9,273 XOF to the buyer (9,600 minus the 3.4 % payout fee, rounded up).
 The refund session is resolved once the payout is sent, and rejected with a merchant message if it cannot be made

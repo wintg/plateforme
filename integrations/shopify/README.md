@@ -31,9 +31,12 @@ sert aux boutiques d'essai et servira à la caisse officielle.
 
 ## Brancher un nouveau marchand (app personnalisée)
 
-Le marchand demande l'app dans Tchin, **page API › bouton Shopify** (feuille en 3 étapes : boutique en .myshopify.com,
-application Tchin, récapitulatif ; dans l'écran de droite sur ordinateur, en bas de l'écran sur téléphone).
-L'application choisie est présélectionnée quand il relie la boutique.
+Le marchand demande l'app dans Tchin, **page API › onglet Shopify › Brancher** (feuille en 3 étapes : boutique en
+.myshopify.com, vérifiée chez Shopify ; application Tchin ; récapitulatif ; dans l'écran de droite sur ordinateur, en bas
+de l'écran sur téléphone). Toucher une boutique ou une demande ouvre sa feuille (réglages, ne plus relier, installer).
+/shopify renvoie vers cet onglet ; l'application choisie est présélectionnée quand il relie la boutique.
+Les paiements des commandes (liens de genre « shopify ») sont dans les transactions, logo Shopify, filtre canal=shopify
+pour Letou (mes_transactions).
 Wintg est prévenu sur Telegram ; la liste : `php artisan shopify:demandes`. Ensuite, une seule commande (répétée
 avec succès le 4 nov. 2026 sur la boutique d'essai, app « Tchin - essai-auto ») :
 

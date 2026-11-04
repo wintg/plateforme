@@ -79,6 +79,7 @@ class ReleveTransactions
             ->when($sens === 'sorties', fn ($q) => $q->whereIn('type', AffichageTransaction::SORTIES))
             ->when($statut, fn ($q) => $q->where('status', $statut))
             ->when(preg_match('/^[A-Z]{2}$/', $pays), fn ($q) => $q->where('country', $pays))
+            ->when(($a['canal'] ?? '') === 'shopify', fn ($q) => $q->whereHas('paymentLink', fn ($l) => $l->where('kind', 'shopify')))
             ->when($debut, fn ($q) => $q->where('created_at', '>=', $debut->copy()->utc()))
             ->when($fin, fn ($q) => $q->where('created_at', '<=', $fin->copy()->utc()));
     }
@@ -129,6 +130,7 @@ class ReleveTransactions
             'date'        => $t->created_at?->toIso8601String(),
             'quand'       => $a['quand'],
             'operation'   => $a['titre'],
+            'canal'       => $a['canal'] ?? null,
             'genre'       => self::genre($t),
             'sens'        => self::sens($t),
             'montant_xof' => (int) $t->amount,
@@ -168,7 +170,7 @@ class ReleveTransactions
         $limite = max(1, min(100, (int) ($a['limite'] ?? 25)));
         $page = max(1, (int) ($a['page'] ?? 1));
         $totaux = self::totaux($q);
-        $lignes = (clone $q)->with(['paymentLink:id,title,logo', 'apiApp:id,name,logo'])->orderByDesc('created_at')->orderByDesc('id')
+        $lignes = (clone $q)->with(['paymentLink:id,title,logo,kind', 'apiApp:id,name,logo'])->orderByDesc('created_at')->orderByDesc('id')
             ->skip(($page - 1) * $limite)->take($limite)->get()->map(fn ($t) => self::ligne($t))->all();
 
         return [
@@ -225,7 +227,7 @@ class ReleveTransactions
         if (! $t) {
             throw new \DomainException('Aucune opération de votre compte avec cette référence.');
         }
-        $t->load(['paymentLink:id,token,title,logo', 'apiApp:id,name,logo']);
+        $t->load(['paymentLink:id,token,title,logo,kind', 'apiApp:id,name,logo']);
 
         return self::ligne($t) + array_filter([
             'reference_fournisseur' => $t->provider_token,
@@ -244,7 +246,7 @@ class ReleveTransactions
         [$debut, $fin] = self::periode($a['du'] ?? null, $a['au'] ?? null, 30);
         $q = self::requete($u, $a, $debut, $fin);
         $totaux = self::totaux($q);
-        $txs = (clone $q)->with(['paymentLink:id,title,logo', 'apiApp:id,name,logo'])->orderByDesc('created_at')->orderByDesc('id')->take(self::MAX_PDF)->get();
+        $txs = (clone $q)->with(['paymentLink:id,title,logo,kind', 'apiApp:id,name,logo'])->orderByDesc('created_at')->orderByDesc('id')->take(self::MAX_PDF)->get();
         $ref = 'RT-'.now()->fuseau()->format('Ymd-His').'-'.$u->id;
         $pdf = self::pdf($u, [
             'ref' => $ref, 'debut' => $debut, 'fin' => $fin, 'totaux' => $totaux, 'tronque' => $totaux['operations'] > self::MAX_PDF,

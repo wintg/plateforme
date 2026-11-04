@@ -26,10 +26,12 @@ use Illuminate\Support\Str;
  * Remboursement (règle décidée le 4 nov. 2026, Shopify seulement) : le client récupère la part qui avait été créditée
  * au marchand (paiement moins les frais Tchin, lus dans la transaction), au prorata d'un remboursement partiel, MOINS
  * les frais du moyen par lequel il la reçoit, tels qu'ils sont en base au moment du remboursement :
- *  - payé avec son compte Tchin : remboursé sur ce compte (EnvoisComptes::rembourserArgent, tarif « transfert vers un
- *    autre compte Tchin ») ;
- *  - sinon : un lien de retrait (LiensRetrait, « au choix ») ; Mobile Money = frais de retrait du réseau (+ transfert
- *    entre pays), crypto = taux de retrait crypto + frais réels du réseau, pris dans le montant.
+ *  PAR LE MÊME MOYEN que le paiement (demandé le 4 nov. 2026) :
+ *  - compte Tchin : remboursé sur ce compte (EnvoisComptes::rembourserArgent, tarif « transfert vers un autre compte ») ;
+ *  - Mobile Money : versé au numéro et au réseau qui ont payé (RetraitsArgent, frais de retrait du réseau) ; numéro
+ *    inconnu : lien de retrait Mobile Money du même pays ;
+ *  - crypto : la même crypto (part de ce qui a été crédité), lien de retrait crypto où le client donne son adresse
+ *    (taux de retrait crypto + frais réels du réseau).
  * Quand l'argent est parti : refundSessionResolve ; impossible ou échoué : refundSessionReject avec un message.
  */
 class ShopifyPaiements
@@ -164,6 +166,7 @@ class ShopifyPaiements
             'cancel_url'       => $annuler,
             'callback_url'     => route('shopify.tchin'),
             'payment_methods'  => $app->moyensPaiement(),
+            'kind'             => 'shopify',
         ]);
         ShopifySession::create([
             'shopify_boutique_id' => $b->id, 'sorte' => 'paiement', 'shopify_id' => $id, 'gid' => $gid,
@@ -278,7 +281,11 @@ class ShopifyPaiements
         return $paye > 0 ? (int) floor($credite * min($rembourse, $paye) / $paye) : 0;
     }
 
-    /** Envoie au client le lien de retrait de son remboursement. Rend ce qui s'est passé. */
+    /**
+     * Rembourse par le MÊME moyen que le paiement (demandé le 4 nov. 2026) : compte Tchin → ce compte ; Mobile Money →
+     * le numéro et le réseau qui ont payé ; crypto → la même crypto. Les frais sont ceux de la base au moment du
+     * remboursement (tarif entre comptes, frais de retrait du réseau, taux de retrait crypto + réseau).
+     */
     public static function rembourser(ShopifySession $r): string
     {
         $b = $r->boutique;
@@ -292,34 +299,98 @@ class ShopifyPaiements
         if ($r->montant < 1 || $r->montant + $deja > $p->montant) {
             return self::rejeterRemboursement($r, 'Le remboursement dépasse ce qui a été payé avec Tchin.');
         }
+        $credite = (int) ($tx->net ?: max(0, (int) $tx->amount - (int) $tx->fee));
+        $part = self::part($r->montant, (int) $p->montant, $credite);
+
+        return match (self::moyenRemboursement($tx)) {
+            'compte' => self::rembourserCompte($r, $tx, $part),
+            'crypto' => self::rembourserCrypto($r, $p, $tx, $part),
+            default  => self::rembourserMobile($r, $p, $tx, $part),
+        };
+    }
+
+    /** Le moyen du remboursement, celui du paiement : compte (Tchin), crypto, ou mobile (Mobile Money). */
+    public static function moyenRemboursement(Transaction $tx): string
+    {
+        if ($tx->method === 'tchin') {
+            return 'compte';
+        }
+        if ($tx->crypto_devise && str_starts_with((string) $tx->method, 'crypto-')) {
+            return 'crypto';
+        }
+
+        return 'mobile';
+    }
+
+    /**
+     * Mobile Money : versé directement au numéro et au réseau qui ont payé (RetraitsArgent, frais du réseau pris dans le
+     * montant). Numéro inconnu (paiement par QR ou par redirection) : un lien de retrait Mobile Money du même pays.
+     */
+    public static function rembourserMobile(ShopifySession $r, ShopifySession $p, Transaction $tx, int $part): string
+    {
+        $b = $r->boutique;
+        if ($part < RetraitsArgent::MINIMUM) {
+            return self::rejeterRemboursement($r, 'Montant trop petit pour un remboursement Mobile Money (minimum '.RetraitsArgent::MINIMUM.' F).');
+        }
+        $pays = strtoupper((string) $tx->country);
+        $telephone = trim((string) $tx->customer_phone);
+        if ($telephone !== '' && RetraitsArgent::verse($pays, (string) $tx->method)) {
+            if ($r->test) {
+                // Mode test : rien ne part, le remboursement est seulement noté.
+                $r->forceFill(['rembourse' => $part, 'statut' => 'en_attente', 'erreur' => null])->save();
+
+                return self::resoudreRemboursement($r);
+            }
+            try {
+                $v = RetraitsArgent::demander($b->user, ['source' => $pays, 'reception' => $pays, 'methode' => (string) $tx->method,
+                    'telephone' => $telephone, 'montant' => $part, 'cle' => 'shopify_'.sha1($r->shopify_id)]);
+            } catch (\DomainException $e) {
+                return self::rejeterRemboursement($r, $e->getMessage());
+            }
+            $r->forceFill(['retrait_jeton' => $v->jeton, 'rembourse' => $part, 'statut' => 'en_attente', 'erreur' => null])->save();
+            Log::info('Shopify paiements : remboursement '.$r->id.' de '.$b->domaine.' versé au numéro qui a payé ('.$part.' F).');
+
+            return 'versement lancé';
+        }
+
+        return self::rembourserParLien($r, $p, ['moyen' => 'momo', 'pays' => $pays, 'montant' => $part], $part,
+            'Indiquez votre numéro Mobile Money : les frais de retrait sont pris dans le montant.');
+    }
+
+    /** Crypto : la même crypto, la part de ce qui avait été crédité ; le client donne son adresse (lien de retrait crypto). */
+    public static function rembourserCrypto(ShopifySession $r, ShopifySession $p, Transaction $tx, int $part): string
+    {
+        $devise = strtoupper((string) $tx->crypto_devise);
+        if (! isset(DepotsCrypto::DEVISES[$devise])) {
+            return self::rejeterRemboursement($r, 'Crypto '.$devise.' non prise en charge pour un remboursement : remboursez le client directement.');
+        }
+        // Arrondi au millionième inférieur, sans l'erreur des nombres à virgule (16,4 × ½ = 8,2 et pas 8,199999).
+        $unites = floor(round((float) $tx->crypto_montant * min($r->montant, $p->montant) / max(1, (int) $p->montant) * 1_000_000, 3)) / 1_000_000;
+
+        return self::rembourserParLien($r, $p, ['moyen' => 'crypto', 'devise' => $devise, 'montant' => $unites], $part,
+            'Indiquez votre adresse '.$devise.' : les frais de retrait (réseau compris) sont pris dans le montant.');
+    }
+
+    /** Le lien de retrait du remboursement, limité au moyen du paiement, envoyé à l'e-mail du client. */
+    private static function rembourserParLien(ShopifySession $r, ShopifySession $p, array $moyen, int $part, string $consigne): string
+    {
+        $b = $r->boutique;
         if (! $p->email) {
             return self::rejeterRemboursement($r, 'E-mail du client inconnu : remboursez-le directement.');
         }
-        $credite = (int) ($tx->net ?: max(0, (int) $tx->amount - (int) $tx->fee));
-        $part = self::part($r->montant, (int) $p->montant, $credite);
-        // Payé avec un compte Tchin (un solde Mobile Money) : remboursé sur ce même compte, tout de suite, sans lien.
-        // Frais : le tarif « transfert vers un autre compte Tchin » réglé par l'admin (EnvoisComptes::frais).
-        if ($tx->method === 'tchin') {
-            return self::rembourserCompte($r, $tx, $part);
-        }
-        if ($part < RetraitsArgent::MINIMUM) {
-            return self::rejeterRemboursement($r, 'Montant trop petit pour un remboursement Tchin (minimum '.RetraitsArgent::MINIMUM.' F crédités).');
-        }
         try {
-            $lien = LiensRetrait::enregistrer($b->user, [
-                'moyen'        => 'choix',
-                'montant'      => $part,
+            $lien = LiensRetrait::enregistrer($b->user, $moyen + [
                 'email'        => $p->email,
                 'env'          => $r->test ? 'sandbox' : 'live',
                 'titre'        => Str::limit('Remboursement · '.($b->nom ?: $b->domaine), 120, ''),
-                'message'      => 'Remboursement de votre commande chez '.($b->nom ?: $b->domaine).'. Choisissez où recevoir l’argent : les frais de retrait sont pris dans le montant.',
+                'message'      => 'Remboursement de votre commande chez '.($b->nom ?: $b->domaine).'. '.$consigne,
                 'external_ref' => 'shopify:'.$r->shopify_id,
             ]);
         } catch (\DomainException $e) {
             return self::rejeterRemboursement($r, $e->getMessage());
         }
         $r->forceFill(['lien_retrait_id' => $lien->id, 'rembourse' => $part, 'statut' => 'en_attente', 'erreur' => null])->save();
-        Log::info('Shopify paiements : remboursement '.$r->id.' de '.$b->domaine.' : lien de retrait #'.$lien->id.' ('.$part.' F).');
+        Log::info('Shopify paiements : remboursement '.$r->id.' de '.$b->domaine.' : lien de retrait #'.$lien->id.' ('.$moyen['moyen'].').');
 
         return 'lien envoyé';
     }
@@ -380,6 +451,18 @@ class ShopifyPaiements
     {
         if ($r->statut !== 'en_attente') {
             return $r->statut;
+        }
+        // Versé au numéro Mobile Money qui a payé : selon le versement.
+        if ($r->retrait_jeton) {
+            $v = \App\Models\RetraitArgent::where('jeton', $r->retrait_jeton)->first(['statut', 'motif']);
+            if ($v?->statut === 'reussi') {
+                return self::resoudreRemboursement($r);
+            }
+            if ($v?->statut === 'echoue') {
+                return self::rejeterRemboursement($r, 'Le versement au client a échoué'.($v->motif ? ' ('.$v->motif.')' : '').' : l’argent est revenu sur votre solde.');
+            }
+
+            return 'en_attente';
         }
         // Remboursé sur un compte Tchin : l'argent est déjà parti, il reste à prévenir Shopify.
         if (! $r->lien_retrait_id && $r->rembourse) {
