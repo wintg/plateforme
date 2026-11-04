@@ -3,14 +3,13 @@
 # Le paiement lui-même se fait sur la page de paiement Tchin (lien de l'application du marchand).
 # client_id : celui de l'app créée dans le compte Shopify Partner (Apps › Tchin), rempli par « shopify app config link ».
 
-client_id = "A_REMPLIR"
+client_id = "7dc1291168a2a7772da14f54b8249a35"
 name = "Tchin"
 application_url = "https://tchin.tech/shopify/app"
 embedded = false
 
 [access_scopes]
 scopes = "read_orders,write_orders"
-use_legacy_install_flow = true
 
 [auth]
 redirect_urls = ["https://tchin.tech/shopify/retour"]
@@ -30,4 +29,3 @@ api_version = "2026-10"
 embedded = false
 
 [build]
-include_config_on_deploy = true

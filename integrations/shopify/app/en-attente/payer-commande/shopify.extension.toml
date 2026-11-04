@@ -4,6 +4,7 @@ api_version = "2026-10"
 [[extensions]]
 name = "Payer avec Tchin (commande)"
 handle = "payer-commande"
+uid = "618c66af-bec8-bd85-21e5-ab93404e77afb251f3c4"
 type = "ui_extension"
 
   [[extensions.targeting]]
