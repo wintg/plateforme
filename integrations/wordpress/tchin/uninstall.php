@@ -11,8 +11,8 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 global $wpdb;
 
-foreach ( array( 'tchin_reglages', 'tchin_table_paiements', 'tchin_wc_table_retraits', 'tchin_ancienne_remplacee' ) as $option ) {
-	delete_option( $option );
+foreach ( array( 'tchin_reglages', 'tchin_table_paiements', 'tchin_wc_table_retraits', 'tchin_ancienne_remplacee' ) as $tchin_option ) {
+	delete_option( $tchin_option );
 }
 // Les réglages de « Tchin pour WooCommerce » 1.0 : seulement si elle n'est plus installée (elle les efface elle-même).
 if ( ! file_exists( WP_PLUGIN_DIR . '/tchin-woocommerce/tchin-woocommerce.php' ) ) {

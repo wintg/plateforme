@@ -6,7 +6,7 @@ cd /c/money_project/travail/integrations/tchin
 for f in tchin/tchin.php tchin/uninstall.php tchin/includes/*.php; do
 	/c/xampp/php/php -l "$f" > /dev/null
 done
-tar -czf /tmp/tchin-src.tgz tchin
+tar -czf /tmp/tchin-src.tgz tchin readme-fr.txt
 scp -q -i /c/Users/Administrateur/.ssh/wintg_ops /tmp/tchin-src.tgz publier.php essai/*.php root@72.61.231.11:/tmp/
 ssh -i /c/Users/Administrateur/.ssh/wintg_ops root@72.61.231.11 '
 W=/home/admin/domains/tchin.tech/public_html/woo/wp-content/plugins

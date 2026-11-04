@@ -27,8 +27,9 @@ class Tchin_Options {
 			'mode'         => 'test',
 			'cle_publique' => '',
 			'cle_secrete'  => '',
-			'title'        => __( 'Mobile Money, crypto ou compte Tchin', 'tchin' ),
-			'description'  => __( 'Payez avec Yas, Moov, MTN, Orange Money ou Celtiis Cash, en crypto (USDT, TRX, BNB, SOL, GRAM) ou avec votre compte Tchin. Le paiement s’ouvre ici, sans quitter la boutique.', 'tchin' ),
+			// Les textes ne sont traduits qu'à partir de « init » (WordPress le demande) : rien ne les lit avant.
+			'title'        => did_action( 'init' ) ? __( 'Mobile Money, crypto ou compte Tchin', 'tchin' ) : '',
+			'description'  => did_action( 'init' ) ? __( 'Payez avec Yas, Moov, MTN, Orange Money ou Celtiis Cash, en crypto (USDT, TRX, BNB, SOL, GRAM) ou avec votre compte Tchin. Le paiement s’ouvre ici, sans quitter la boutique.', 'tchin' ) : '',
 			'couleur'      => '',
 			'accent'       => '',
 			'panneau'      => '',

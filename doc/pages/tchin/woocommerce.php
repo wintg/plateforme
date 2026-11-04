@@ -7,7 +7,7 @@
     ['woo-bouton.webp', 'Un bouton Tchin dans une page : le bloc « Paiement Tchin », ici à montant libre.', 'pc'],
 ]) ?>
 <?= cartes([
-    ['/telechargements/tchin/tchin.zip', 'Télécharger l’extension', 'tchin.zip, version 1.1.0 : WordPress 6.2 ou plus, PHP 7.4 ou plus. Pour la caisse : WooCommerce 7.6 ou plus.'],
+    ['/telechargements/tchin/tchin.zip', 'Télécharger l’extension', 'tchin.zip, version 1.1.1 : WordPress 6.2 ou plus, PHP 7.4 ou plus. Pour la caisse : WooCommerce 7.6 ou plus.'],
     ['https://woo.tchin.tech', 'Voir la boutique de démonstration', 'woo.tchin.tech : passez une commande ou offrez une carte cadeau, en mode test, et regardez la feuille s’ouvrir.'],
 ]) ?>
 

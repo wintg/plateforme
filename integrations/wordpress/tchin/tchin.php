@@ -3,7 +3,7 @@
  * Plugin Name:       Tchin
  * Plugin URI:        https://doc.wintg.group/tchin/woocommerce/
  * Description:       Encaissez par Mobile Money (Togo, Bénin, Burkina Faso), crypto et compte Tchin : un bouton de paiement dans vos pages WordPress, et la caisse de WooCommerce. Vos clients paient sans quitter votre site.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Wintg
@@ -26,7 +26,7 @@ if ( defined( 'TCHIN_VERSION' ) ) {
 	return;
 }
 
-define( 'TCHIN_VERSION', '1.1.0' );
+define( 'TCHIN_VERSION', '1.1.1' );
 define( 'TCHIN_FICHIER', __FILE__ );
 define( 'TCHIN_DOSSIER', plugin_dir_path( __FILE__ ) );
 define( 'TCHIN_URL', plugin_dir_url( __FILE__ ) );
@@ -47,7 +47,6 @@ add_action(
 
 add_action( 'plugins_loaded', 'tchin_remplacer_ancienne', 1 );
 add_action( 'plugins_loaded', 'tchin_demarrer', 11 );
-add_action( 'init', 'tchin_langue' );
 
 /**
  * « Tchin pour WooCommerce » 1.0 est remplacée par cette extension : elle ne démarre plus, elle est désactivée, et ses
@@ -69,10 +68,6 @@ function tchin_remplacer_ancienne() {
 	deactivate_plugins( $fichier, true );
 	update_option( 'tchin_ancienne_remplacee', 1, false );
 	delete_transient( 'tchin_planifie' );
-}
-
-function tchin_langue() {
-	load_plugin_textdomain( 'tchin', false, dirname( plugin_basename( TCHIN_FICHIER ) ) . '/languages' );
 }
 
 /** Démarre Tchin : le bouton de paiement partout, la caisse et les retraits des vendeurs si WooCommerce est là. */

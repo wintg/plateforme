@@ -26,6 +26,9 @@ $base   = 'https://doc.wintg.group/telechargements/tchin/';
 // 1. la version
 $entete = file_get_contents( $src . '/tchin.php' );
 $readme = file_get_contents( $src . '/readme.txt' );
+// « Voir les détails » de nos mises à jour : en français (readme-fr.txt, à côté du dossier), le readme.txt de
+// l'extension étant en anglais pour wordpress.org.
+$details = is_file( dirname( $src ) . '/readme-fr.txt' ) ? file_get_contents( dirname( $src ) . '/readme-fr.txt' ) : $readme;
 preg_match( '/^\s*\*\s*Version:\s*(\S+)/m', $entete, $a );
 preg_match( "/define\( 'TCHIN_VERSION', '([^']+)' \)/", $entete, $b );
 preg_match( '/^Stable tag:\s*(\S+)/m', $readme, $c );
@@ -143,9 +146,9 @@ $info = array(
 	'tested'       => $tested,
 	'date'         => gmdate( 'Y-m-d H:i:s' ),
 	'sections'     => array(
-		'description'  => section( $readme, 'Description' ) . section( $readme, 'Services externes' ),
-		'installation' => section( $readme, 'Installation' ),
-		'changelog'    => section( $readme, 'Changelog' ),
+		'description'  => section( $details, 'Description' ) . section( $details, 'Services externes' ),
+		'installation' => section( $details, 'Installation' ),
+		'changelog'    => section( $details, 'Changelog' ),
 	),
 );
 

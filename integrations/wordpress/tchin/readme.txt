@@ -1,114 +1,120 @@
 === Tchin ===
 Contributors: wintg
-Tags: mobile money, paiement, woocommerce, crypto, afrique
+Tags: mobile money, payment, woocommerce, crypto, africa
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 7.6
 WC tested up to: 11.2
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Encaissez par Mobile Money (Togo, Bénin, Burkina Faso), crypto et compte Tchin : un bouton de paiement dans vos pages, et la caisse de WooCommerce.
+Accept Mobile Money (Togo, Benin, Burkina Faso), crypto and Tchin account payments: a payment button for your pages and WooCommerce checkout.
 
 == Description ==
 
-Tchin est une seule extension pour WordPress et WooCommerce. Vos clients paient :
+Tchin is one plugin for WordPress and WooCommerce. Your customers pay:
 
-* en **Mobile Money** : Yas et Moov au Togo, MTN, Moov et Celtiis Cash au Bénin, Orange Money et Moov au Burkina Faso ;
-* en **crypto** : USDT (TRC-20), TRX, BNB, SOL et GRAM, partout dans le monde ;
-* avec leur **compte Tchin**, en deux secondes, sans frais.
+* with **Mobile Money**: Yas and Moov in Togo, MTN, Moov and Celtiis Cash in Benin, Orange Money and Moov in Burkina Faso;
+* with **crypto**: USDT (TRC-20), TRX, BNB, SOL and GRAM, from anywhere in the world;
+* with their **Tchin account**, in two seconds, with no fees.
 
-Le paiement s'ouvre toujours dans la **feuille Tchin**, par-dessus votre site : le client ne part jamais ailleurs. Un paiement n'est compté que lorsque Tchin le confirme (webhook signé, ou état relu chez Tchin) : jamais sur la seule parole du navigateur.
+The payment always opens in the **Tchin payment sheet**, on top of your site: the customer is never sent elsewhere. A payment only counts once Tchin confirms it (signed webhook, or status read back from Tchin), never on the browser's word alone.
 
-Un paiement validé est **définitif** : Tchin ne fait pas de remboursement. La feuille le dit au client avant qu'il paie.
+A validated payment is **final**: Tchin does not issue refunds. The sheet tells the customer before they pay.
 
-= Sur un site WordPress =
+The plugin interface is in French, the language of its users in West Africa.
 
-* Le bloc **Paiement Tchin** dans l'éditeur, ou le code court `[tchin montant="5000" titre="Cotisation 2026"]` : un bouton de paiement dans n'importe quelle page (une cotisation, un billet, un don).
-* Un montant fixe, ou libre entre deux bornes : `[tchin libre="oui" min="500" max="100000" titre="Faire un don"]`.
-* Le montant et le titre sont signés par votre site : personne ne peut les changer dans la page.
-* Les paiements reçus sont dans le menu **Tchin › Paiements**.
-* Pour les développeurs : l'action `tchin_paiement_recu` est appelée une fois par paiement reçu.
+= On any WordPress site =
 
-= Avec WooCommerce =
+* The **Paiement Tchin** (Tchin payment) block in the editor, or the shortcode `[tchin montant="5000" titre="Membership 2026"]`: a payment button on any page (a membership fee, a ticket, a donation).
+* A fixed amount, or a free amount between two limits: `[tchin libre="oui" min="500" max="100000" titre="Donate"]`.
+* The amount and the title are signed by your site: nobody can change them in the page.
+* Received payments are listed in the **Tchin › Paiements** menu.
+* For developers: the `tchin_paiement_recu` action runs once for each received payment.
 
-* Tchin à la caisse classique et à la caisse en blocs ; le nouveau stockage des commandes (HPOS).
-* Les retraits des vendeurs avec **Dokan** ou **WCFM Marketplace** : quand vous validez une demande, le vendeur reçoit un lien Tchin et choisit où recevoir (Mobile Money ou crypto).
+= With WooCommerce =
 
-= Partout =
+* Tchin at the classic checkout and at the block checkout; High-Performance Order Storage (HPOS) compatible.
+* Vendor withdrawals with **Dokan** or **WCFM Marketplace**: when you approve a request, the vendor receives a Tchin link and chooses where to receive the money (Mobile Money or crypto).
 
-* Un mode test, sans argent réel, avec les mêmes clés.
-* Les frais de votre application Tchin (le réglage de tchin.tech fait foi).
-* La feuille à vos couleurs : boutons, accent, panneau, et le logo Tchin orange, noir, à votre couleur ou masqué.
-* Une page de réglages au design de Tchin, avec un aperçu en direct de la feuille.
-* Une vérification toutes les 5 minutes des paiements en attente, au cas où un webhook n'arriverait pas.
-* Les mises à jour comme les autres extensions : un clic, ou automatiques.
+= Everywhere =
 
-= Sécurité =
+* A test mode, with no real money, using the same keys.
+* The fees of your Tchin application (the setting on tchin.tech applies).
+* The payment sheet in your colours: buttons, accent, panel, and the Tchin logo in orange, black, your accent colour, or hidden.
+* A settings page in the Tchin design, with a live preview of the sheet.
+* A check every 5 minutes of pending payments, in case a webhook does not arrive.
 
-* La clé secrète est gardée **chiffrée** dans votre base (avec les clés de wp-config.php) et n'est jamais réaffichée.
-* Chaque webhook est vérifié : signature HMAC-SHA256 avec votre clé secrète, envoi de moins de 10 minutes.
-* Le paiement est relu chez Tchin avant d'être compté : le montant et le mode doivent correspondre.
-* Un paiement n'est compté qu'une fois, même si le webhook et le client arrivent en même temps.
-* Un retrait de vendeur n'est envoyé qu'une fois, et seulement après les contrôles de la place de marché (solde, minimum).
-* Chaque mise à jour est signée par Wintg (Ed25519) : une archive changée en route est refusée.
+= Security =
 
-== Services externes ==
+* The secret key is stored **encrypted** in your database (with the keys from wp-config.php) and is never displayed again.
+* Every webhook is verified: HMAC-SHA256 signature with your secret key, sent less than 10 minutes ago.
+* The payment is read back from Tchin before it counts: the amount and the mode must match.
+* A payment only counts once, even if the webhook and the customer arrive at the same time.
+* A vendor withdrawal is only sent once, and only after the marketplace's own checks (balance, minimum).
 
-Cette extension se connecte à **Tchin** (https://tchin.tech), le service de paiement qu'elle ajoute à votre site. Sans lui, elle ne peut rien encaisser.
+== External services ==
 
-* **API de Tchin** (https://tchin.tech/api/v1) : à la création d'un paiement, le serveur de votre site envoie le montant, une description (le numéro de la commande ou le titre du bouton, et le nom du site), l'adresse de retour et l'adresse du webhook. Rien sur le client : il saisit lui-même son numéro ou choisit sa crypto dans la feuille de Tchin. Il relit ensuite l'état du paiement. Pour un retrait de vendeur : le montant, l'e-mail du vendeur et la référence de la demande. Vos clés d'API accompagnent chaque appel.
-* **Kit de paiement** (https://tchin.tech/js/tchin-pay.js) : chargé dans la page où le client paie ; il ouvre la feuille de paiement de Tchin.
-* **Mises à jour** (https://doc.wintg.group/telechargements/tchin/info.json) : votre site lit le numéro de la dernière version et télécharge son archive. Rien n'est envoyé.
+This plugin connects to **Tchin** (https://tchin.tech), the payment service it adds to your site. Without it, it cannot accept any payment.
 
-Conditions d'utilisation : https://tchin.tech/legal - Confidentialité : https://tchin.tech/legal
+* **Tchin API** (https://tchin.tech/api/v1): when a payment is created, your site's server sends the amount, a description (the order number or the button title, and the site name), the return address and the webhook address. Nothing about the customer: they enter their own number or choose their crypto in the Tchin sheet. The server then reads the payment status. For a vendor withdrawal: the amount, the vendor's e-mail address and the request reference. Your API keys are sent with each call. The plugin only calls the API once you have entered your keys.
+* **Payment kit** (https://tchin.tech/js/tchin-pay.js): loaded on the page where the customer pays; it opens the Tchin payment sheet.
+
+Terms of use and privacy policy: https://tchin.tech/legal
 
 == Installation ==
 
-1. Extensions › Ajouter › Téléverser une extension, choisissez `tchin.zip`, puis Activer.
-2. Menu **Tchin** : collez votre clé publique et votre clé secrète (tchin.tech, page API › votre application › Voir les clés), laissez le mode **Test**, choisissez vos couleurs, enregistrez, puis « Tester la connexion ».
-3. Sur un site WordPress : ajoutez le bloc « Paiement Tchin » à une page. Avec WooCommerce : la devise doit être le **Franc CFA (XOF)**, et « Proposer Tchin à la caisse » coché.
-4. Payez une fois en test, puis passez le mode en **Réel**.
+1. Plugins › Add New › Upload Plugin, choose `tchin.zip`, then Activate (or search for "Tchin" in Plugins › Add New).
+2. **Tchin** menu: paste your public key and your secret key (tchin.tech, API page › your application › Voir les clés), keep the **Test** mode, choose your colours, save, then "Tester la connexion".
+3. On a WordPress site: add the "Paiement Tchin" block to a page. With WooCommerce: the store currency must be the **CFA franc (XOF)**, and "Proposer Tchin à la caisse" checked.
+4. Make one test payment, then switch the mode to **Réel** (live).
 
-Vous aviez « Tchin pour WooCommerce » ? Installez Tchin : l'ancienne extension est désactivée toute seule, vos clés, vos couleurs et vos commandes sont gardées. Vous pouvez ensuite la supprimer.
-
-Le guide complet : https://doc.wintg.group/tchin/woocommerce/
+Full guide (in French): https://doc.wintg.group/tchin/woocommerce/
 
 == Frequently Asked Questions ==
 
-= Faut-il WooCommerce ? =
+= Do I need WooCommerce? =
 
-Non. Sans WooCommerce, Tchin ajoute le bloc et le code court de paiement. Avec WooCommerce, il ajoute aussi Tchin à la caisse.
+No. Without WooCommerce, Tchin adds the payment block and shortcode. With WooCommerce, it also adds Tchin to the checkout.
 
-= Où arrive l'argent ? =
+= Where does the money go? =
 
-Sur votre compte Tchin : le solde du pays où le client a payé en Mobile Money, ou le solde de la crypto payée. Vous le retirez depuis votre tableau de bord Tchin.
+To your Tchin account: the balance of the country where the customer paid with Mobile Money, or the balance of the crypto used. You withdraw it from your Tchin dashboard.
 
-= Le webhook doit-il être réglé quelque part ? =
+= Do I need to set up the webhook? =
 
-Non. Son adresse part avec chaque paiement. Elle doit être en HTTPS et joignable depuis Internet. Sur un site en local, la page et la vérification toutes les 5 minutes mettent quand même les paiements à jour.
+No. Its address is sent with each payment. It must use HTTPS and be reachable from the Internet. On a local site, the page and the check every 5 minutes still update payments.
 
-= Ma boutique est en euros ou en dollars =
+= My store is in euros or dollars =
 
-Tchin encaisse en franc CFA (XOF) : à la caisse, Tchin n'est proposé que si la boutique est en XOF.
+Tchin accepts payments in CFA francs (XOF): at the checkout, Tchin is only offered if the store currency is XOF.
 
-= Et les remboursements ? =
+= What about refunds? =
 
-Tchin ne rembourse pas : un paiement validé est définitif, et un envoi vers un mauvais numéro ne revient pas. La feuille Tchin le rappelle au client avant qu'il paie, et au vendeur avant qu'il reçoive.
+Tchin does not issue refunds: a validated payment is final, and money sent to a wrong number cannot be recovered. The Tchin sheet reminds the customer before they pay, and the vendor before they receive.
 
-= Les retraits des vendeurs =
+= Vendor withdrawals =
 
-Avec Dokan ou WCFM Marketplace, activez « Payer les retraits des vendeurs avec Tchin » dans les réglages. Le vendeur choisit Tchin comme moyen de retrait, rien à remplir. Quand vous validez sa demande, Tchin lui envoie un lien à l'e-mail de son compte, et il le retrouve dans son tableau de bord (« Recevoir mon argent »). L'argent part de votre solde Tchin, frais de Tchin déduits du montant.
+With Dokan or WCFM Marketplace, enable "Payer les retraits des vendeurs avec Tchin" in the settings. The vendor chooses Tchin as a withdrawal method, with nothing to fill in. When you approve their request, Tchin sends them a link to their account e-mail, and they also find it in their dashboard. The money leaves your Tchin balance, with Tchin's fees deducted from the amount.
+
+== Screenshots ==
+
+1. The Tchin menu: site status, connection, appearance with a live preview.
+2. A Tchin payment button on a page (the "Paiement Tchin" block, free amount).
+3. Tchin at the WooCommerce checkout.
+4. The Tchin payment sheet in a store's colours.
 
 == Changelog ==
 
+= 1.1.1 =
+* Database queries use identifier placeholders (%i); translations load at init; English readme for WordPress.org.
+
 = 1.1.0 =
-* Une seule extension pour WordPress et WooCommerce : le bloc « Paiement Tchin » et le code court [tchin], avec leurs paiements dans le menu Tchin.
-* Le menu Tchin : une page à part, avec les onglets Réglages, Paiements et Retraits des vendeurs.
-* Les mises à jour en un clic ou automatiques, signées par Wintg.
-* Remplace « Tchin pour WooCommerce » 1.0 : ses réglages sont repris, elle est désactivée toute seule.
+* One plugin for WordPress and WooCommerce: the "Paiement Tchin" block and the [tchin] shortcode, with their payments in the Tchin menu.
+* The Tchin menu: a dedicated page with the Réglages, Paiements and Retraits des vendeurs tabs.
+* Replaces "Tchin pour WooCommerce" 1.0: its settings are kept, and it is deactivated automatically.
 
 = 1.0.0 =
-* Première version : paiements dans la feuille Tchin, page de commande classique et en blocs, apparence de la feuille, retraits des vendeurs (Dokan, WCFM), webhook signé, vérification de rattrapage, clé secrète chiffrée.
+* First version: payments in the Tchin sheet, classic and block checkout, sheet appearance, vendor withdrawals (Dokan, WCFM), signed webhook, catch-up check, encrypted secret key.

@@ -279,6 +279,7 @@ class Tchin_Boutons {
 		}
 		global $wpdb;
 		$maintenant = current_time( 'mysql', true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 		$wpdb->insert(
 			self::table(),
 			array( 'token' => $token, 'montant' => $montant, 'titre' => $c['t'], 'page_id' => (int) $c['p'], 'statut' => 'pending', 'mode' => Tchin_Options::mode(), 'cree' => $maintenant, 'maj' => $maintenant ),
@@ -309,7 +310,7 @@ class Tchin_Boutons {
 		if ( ! preg_match( '/^[a-z0-9]{8,32}$/i', (string) $token ) || (int) get_option( 'tchin_table_paiements' ) < 1 ) {
 			return null;
 		}
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE token = %s', $token ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE token = %s', self::table(), $token ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 	}
 
 	/** Relit le paiement chez Tchin et le note « reçu » une seule fois (montant et mode comparés). */
@@ -327,6 +328,7 @@ class Tchin_Boutons {
 		}
 		try {
 			$e = Tchin_Options::api()->etat_paiement( $p->token );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 			$wpdb->update( self::table(), array( 'verifie' => current_time( 'mysql', true ) ), array( 'id' => (int) $p->id ), array( '%s' ), array( '%d' ) );
 			if ( is_wp_error( $e ) ) {
 				return $e;
@@ -343,6 +345,7 @@ class Tchin_Boutons {
 					return new WP_Error( 'tchin_montant', 'Montant ou mode différent.' );
 				}
 				$moyen = isset( $e['method'] ) ? mb_substr( sanitize_text_field( (string) $e['method'] ), 0, 40 ) : '';
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 				$fait  = $wpdb->update( self::table(), array( 'statut' => 'completed', 'moyen' => $moyen, 'maj' => current_time( 'mysql', true ) ), array( 'id' => (int) $p->id, 'statut' => 'pending' ), array( '%s', '%s', '%s' ), array( '%d', '%s' ) );
 				if ( $fait ) {
 					$p->statut = 'completed';
@@ -358,6 +361,7 @@ class Tchin_Boutons {
 				return 'completed';
 			}
 			if ( 'cancelled' === $statut ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 				$wpdb->update( self::table(), array( 'statut' => 'cancelled', 'maj' => current_time( 'mysql', true ) ), array( 'id' => (int) $p->id ), array( '%s', '%s' ), array( '%d' ) );
 				return 'cancelled';
 			}
@@ -373,7 +377,7 @@ class Tchin_Boutons {
 		if ( (int) get_option( 'tchin_table_paiements' ) < 1 ) {
 			return;
 		}
-		$liste = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE statut = 'pending' AND cree > %s ORDER BY id DESC LIMIT 25", gmdate( 'Y-m-d H:i:s', time() - 2 * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$liste = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE statut = 'pending' AND cree > %s ORDER BY id DESC LIMIT 25", self::table(), gmdate( 'Y-m-d H:i:s', time() - 2 * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 		foreach ( $liste as $p ) {
 			self::synchroniser( $p, 'vérification' );
 		}
@@ -385,6 +389,6 @@ class Tchin_Boutons {
 		if ( (int) get_option( 'tchin_table_paiements' ) < 1 ) {
 			return array();
 		}
-		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' ORDER BY id DESC LIMIT %d', $nombre ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', self::table(), $nombre ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 	}
 }

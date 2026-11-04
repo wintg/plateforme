@@ -119,7 +119,7 @@ class WC_Gateway_Tchin extends WC_Payment_Gateway {
 	 */
 	public function get_icon() {
 		$html = '<span class="tchin-wc-icone' . ( 'aucun' === $this->logo() ? ' tchin-wc-icone--nom' : '' ) . '">' . $this->logo_html( 'tchin-wc-icone__logo' ) . self::pastilles() . '</span>';
-		return apply_filters( 'woocommerce_gateway_icon', $html, $this->id );
+		return apply_filters( 'woocommerce_gateway_icon', $html, $this->id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- le filtre de WooCommerce pour les icônes des moyens de paiement
 	}
 
 	/** Sous le logo, à la caisse classique : le rappel du mode test, puis la description (comme à la caisse en blocs). */

@@ -103,7 +103,7 @@ class Tchin_Vendeurs {
 			return $r && 'tchin' === $r->get_method() && (int) $r->get_status() === (int) dokan()->withdraw->get_status_code( 'approved' );
 		}
 		if ( 'wcfm' === $ligne->plateforme && class_exists( 'WCFMmp' ) ) {
-			$etat = $wpdb->get_row( $wpdb->prepare( "SELECT withdraw_status, payment_method FROM {$wpdb->prefix}wcfm_marketplace_withdraw_request WHERE ID = %d", (int) $ligne->retrait_id ) );
+			$etat = $wpdb->get_row( $wpdb->prepare( "SELECT withdraw_status, payment_method FROM {$wpdb->prefix}wcfm_marketplace_withdraw_request WHERE ID = %d", (int) $ligne->retrait_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de WCFM
 			return $etat && 'completed' === $etat->withdraw_status && 'tchin' === $etat->payment_method;
 		}
 		return false;
@@ -119,7 +119,7 @@ class Tchin_Vendeurs {
 	/** Le lien encore valable d'une demande de retrait (ni annulé, ni échoué, ni remplacé), s'il y en a un. */
 	public static function existant( $plateforme, $retrait_id ) {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE plateforme = %s AND retrait_id = %d AND statut NOT IN ('cancelled','failed','remplace') ORDER BY id DESC LIMIT 1", $plateforme, $retrait_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE plateforme = %s AND retrait_id = %d AND statut NOT IN ('cancelled','failed','remplace') ORDER BY id DESC LIMIT 1", self::table(), $plateforme, $retrait_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 	}
 
 	/**
@@ -169,6 +169,7 @@ class Tchin_Vendeurs {
 			return new WP_Error( 'tchin_retrait', __( 'Tchin n’a pas rendu de lien. Réessayez.', 'tchin' ) );
 		}
 		$maintenant = current_time( 'mysql', true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 		$wpdb->insert(
 			self::table(),
 			array(
@@ -191,7 +192,7 @@ class Tchin_Vendeurs {
 
 	public static function par_token( $token ) {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE token = %s', $token ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE token = %s', self::table(), $token ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 	}
 
 	/** Le webhook signé d'un lien de retrait : son état (en cours, reçu, échoué, annulé). */
@@ -203,6 +204,7 @@ class Tchin_Vendeurs {
 		if ( ! $ligne || ! in_array( $statut, array( 'open', 'processing', 'completed', 'failed', 'cancelled' ), true ) || 'remplace' === $ligne->statut ) {
 			return;
 		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 		$wpdb->update(
 			self::table(),
 			array(
@@ -225,14 +227,16 @@ class Tchin_Vendeurs {
 		if ( ! current_user_can( Tchin_Options::capacite() ) || ! check_admin_referer( 'tchin-renvoyer-' . $id, 'tchin_jeton' ) ) {
 			wp_die( esc_html__( 'Accès refusé.', 'tchin' ), 403 );
 		}
-		$ligne = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE id = %d', $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$ligne = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', self::table(), $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 		$retour = admin_url( 'admin.php?page=tchin&onglet=retraits' );
 		if ( ! self::peut_renvoyer( $ligne ) ) {
 			set_transient( 'tchin_avis_' . get_current_user_id(), array( array( 'erreur', __( 'Ce retrait ne peut pas être renvoyé : la place de marché ne l’a pas validé.', 'tchin' ) ) ), 60 );
 		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 			$wpdb->update( self::table(), array( 'statut' => 'remplace', 'maj' => current_time( 'mysql', true ) ), array( 'id' => $id ), array( '%s', '%s' ), array( '%d' ) );
 			$r = self::creer( $ligne->plateforme, (int) $ligne->retrait_id, (int) $ligne->vendeur_id, (float) $ligne->montant );
 			if ( is_wp_error( $r ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 				$wpdb->update( self::table(), array( 'statut' => $ligne->statut ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
 				set_transient( 'tchin_avis_' . get_current_user_id(), array( array( 'erreur', $r->get_error_message() ) ), 60 );
 			}
@@ -247,7 +251,7 @@ class Tchin_Vendeurs {
 		if ( (int) get_option( 'tchin_wc_table_retraits' ) < 1 ) {
 			return array();
 		}
-		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE statut <> 'remplace' ORDER BY id DESC LIMIT %d", $nombre ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE statut <> 'remplace' ORDER BY id DESC LIMIT %d", self::table(), $nombre ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 	}
 
 	public static function nom_statut( $statut ) {
@@ -357,6 +361,7 @@ class Tchin_Vendeurs {
 	public static function annuler( $token, $raison ) {
 		global $wpdb;
 		$r = Tchin_Options::api()->annuler_versement( $token );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 		$wpdb->update( self::table(), array( 'statut' => 'cancelled', 'maj' => current_time( 'mysql', true ) ), array( 'token' => $token ), array( '%s', '%s' ), array( '%s' ) );
 		Tchin_Commandes::journal( 'Lien de retrait ' . $token . ' annulé (' . $raison . ')' . ( is_wp_error( $r ) ? ' : ' . $r->get_error_message() : '.' ), is_wp_error( $r ) ? 'warning' : 'info' );
 	}
@@ -392,7 +397,7 @@ class Tchin_Vendeurs {
 		if ( ! $vendeur || (int) get_option( 'tchin_wc_table_retraits' ) < 1 ) {
 			return;
 		}
-		$liens = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE vendeur_id = %d AND statut <> 'remplace' ORDER BY id DESC LIMIT 10", $vendeur ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$liens = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE vendeur_id = %d AND statut <> 'remplace' ORDER BY id DESC LIMIT 10", self::table(), $vendeur ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- table de l'extension, pas de cache voulu (état de paiement)
 		if ( ! $liens ) {
 			return;
 		}
