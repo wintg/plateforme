@@ -242,12 +242,13 @@ Route::post('/whatsapp/flux', \App\Http\Controllers\WhatsAppFluxController::clas
 // L'assistance Telegram (@tchin_ia_bot, 4 nov. 2026) : le webhook signé par Telegram, hors du groupe web (pas de session ni de cookie).
 Route::post('/telegram/assistant', [\App\Http\Controllers\TelegramAssistantController::class, 'recevoir'])
     ->withoutMiddleware('web')->middleware('throttle:600,1,telegram.assistant')->name('telegram.assistant');
-// La mini app Telegram de Letou (4 nov. 2026) : la page, ses appels signés par Telegram (sans session), l'ouverture de Letou.
+// La mini app Telegram de Letou (4 nov. 2026) : SEULEMENT l'assistant ; ses appels sont signés par Telegram (initData),
+// sans session ni cookie : aucune autre page du site ne s'ouvre dans Telegram.
 Route::get('/telegram/app', [\App\Http\Controllers\TelegramAppController::class, 'page'])->name('telegram.app');
-Route::post('/telegram/app/entrer', [\App\Http\Controllers\TelegramAppController::class, 'entrer'])->withoutMiddleware('web')->middleware('throttle:60,1,telegram.app.entrer')->name('telegram.app.entrer');
-Route::post('/telegram/app/code', [\App\Http\Controllers\TelegramAppController::class, 'code'])->withoutMiddleware('web')->middleware('throttle:10,1,telegram.app.code')->name('telegram.app.code');
-Route::post('/telegram/app/verifier', [\App\Http\Controllers\TelegramAppController::class, 'verifier'])->withoutMiddleware('web')->middleware('throttle:20,1,telegram.app.verifier')->name('telegram.app.verifier');
-Route::get('/telegram/app/ouvrir/{jeton}', [\App\Http\Controllers\TelegramAppController::class, 'ouvrir'])->where('jeton', '[A-Za-z0-9]{40}')->middleware('throttle:30,1,telegram.app.ouvrir')->name('telegram.app.ouvrir');
+foreach (['etat' => 60, 'code' => 10, 'verifier' => 20, 'envoyer' => 40, 'action' => 60, 'repondre' => 40, 'nouveau' => 20, 'deconnexion' => 10] as $quoi => $n) {
+    Route::post('/telegram/app/'.$quoi, [\App\Http\Controllers\TelegramAppController::class, $quoi])
+        ->withoutMiddleware('web')->middleware('throttle:'.$n.',1,telegram.app.'.$quoi)->name('telegram.app.'.$quoi);
+}
 
 // Webhook PayDunya (IPN) — appelé par PayDunya (externe), exempté de CSRF
 // Envoi d'argent public : aucune authentification, aucun compte.

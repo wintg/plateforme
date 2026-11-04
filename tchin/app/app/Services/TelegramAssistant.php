@@ -165,7 +165,7 @@ class TelegramAssistant
         }
     }
 
-    private static function compte(array $chat, array $de): TelegramCompte
+    public static function compte(array $chat, array $de): TelegramCompte
     {
         try {
             $c = TelegramCompte::firstOrCreate(['chat_id' => (int) $chat['id']], ['tg_user_id' => $de['id'] ?? null]);
@@ -911,7 +911,7 @@ class TelegramAssistant
     }
 
     /** Les actions laissées en suspens (il est passé à autre chose) : la suite chez le modèle reste valide. */
-    private static function abandonnerTout(TelegramCompte $c): void
+    public static function abandonnerTout(TelegramCompte $c): void
     {
         if (! $c->discussion_id) {
             return;
@@ -945,8 +945,31 @@ class TelegramAssistant
 
             return;
         }
-        $t0 = microtime(true);
         $attente = self::attente($c);
+        $sortie = self::reponsePublique($c, $u, $texte, $image);
+        if ($sortie === null) {
+            self::remplacer($c, $attente, 'Je ne peux pas répondre pour le moment. Réessayez dans un instant, ou écrivez à l’assistance sur WhatsApp : https://wa.me/22873384990');
+
+            return;
+        }
+        foreach (self::morceaux($sortie) as $i => $h) {
+            if ($i === 0 && $attente && self::editer($c->chat_id, $attente, $h)) {
+                continue;
+            }
+            self::envoyerHtml($c->chat_id, $h);
+        }
+        if (! $u && ($c->messages % 6) === 1 && $c->messages > 1) {
+            self::envoyerHtml($c->chat_id, '<i>Astuce : ouvrez Letou et connectez votre compte, je m’occupe aussi de vos liens de paiement et de vos retraits.</i>', self::clavier(false));
+        }
+    }
+
+    /**
+     * La réponse de l'assistance publique (sans compte, ou compte non vérifié), en Markdown ; null si le modèle ne
+     * répond pas. Partagée par la discussion Telegram et la mini app (TelegramMiniApp).
+     */
+    public static function reponsePublique(TelegramCompte $c, ?User $u, string $texte, ?UploadedFile $image): ?string
+    {
+        $t0 = microtime(true);
         $contenu = [['type' => 'input_text', 'text' => $texte !== '' ? $texte : '(une photo, sans message)']];
         if ($image && str_starts_with((string) $image->getMimeType(), 'image/')) {
             $contenu[] = ['type' => 'input_image', 'image_url' => 'data:'.$image->getMimeType().';base64,'.base64_encode((string) file_get_contents($image->getRealPath())), 'detail' => 'auto'];
@@ -968,9 +991,7 @@ class TelegramAssistant
             $r = self::modele($base + ['previous_response_id' => $r['id'], 'input' => $sorties]);
         }
         if (! is_array($r)) {
-            self::remplacer($c, $attente, 'Je ne peux pas répondre pour le moment. Réessayez dans un instant, ou écrivez à l’assistance sur WhatsApp : https://wa.me/22873384990');
-
-            return;
+            return null;
         }
         $c->forceFill(['reponse_id' => $r['id'] ?? null])->save();
         $sortie = '';
@@ -980,19 +1001,11 @@ class TelegramAssistant
             }
         }
         $sortie = trim(preg_replace('/^\s*\[('.implode('|', LetouAgent::HUMEURS).')\]\s*/mu', '', str_replace(['—', '–'], '-', $sortie)));
-        $morceaux = self::morceaux($sortie !== '' ? $sortie : 'Je suis là. Quelle est votre question ?');
-        foreach ($morceaux as $i => $h) {
-            if ($i === 0 && $attente && self::editer($c->chat_id, $attente, $h)) {
-                continue;
-            }
-            self::envoyerHtml($c->chat_id, $h);
-        }
-        if (! $u && ($c->messages % 6) === 1 && $c->messages > 1) {
-            self::envoyerHtml($c->chat_id, '<i>Astuce : ouvrez Letou et connectez votre compte, je m’occupe aussi de vos liens de paiement et de vos retraits.</i>', self::clavier(false));
-        }
         TracesIA::noter(['source' => 'telegram', 'user_id' => $u?->id, 'quoi' => 'public', 'modele' => $modele, 'statut' => 'ok',
             'duree_ms' => (int) round((microtime(true) - $t0) * 1000), 'jetons_entree' => $r['usage']['input_tokens'] ?? null, 'jetons_sortie' => $r['usage']['output_tokens'] ?? null,
             'taille' => mb_strlen($sortie)]);
+
+        return $sortie !== '' ? $sortie : 'Je suis là. Quelle est votre question ?';
     }
 
     /** Un appel au modèle : la réponse, 'suite' (la suite a expiré) ou null. */
@@ -1310,7 +1323,7 @@ class TelegramAssistant
         return new UploadedFile($tmp, $nom, $mime ?: (mime_content_type($tmp) ?: null), null, true);
     }
 
-    private static function qui(User $u): string
+    public static function qui(User $u): string
     {
         return (string) ($u->tchinId() ?: ($u->business_name ?: self::masquer((string) $u->email)));
     }
