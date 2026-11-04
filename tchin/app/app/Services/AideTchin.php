@@ -18,7 +18,7 @@ class AideTchin
     private const SOURCES = [
         'Démarrer' => 'demarrer', 'Authentification' => 'authentification', 'Paiements' => 'paiements', 'Moyens de paiement' => 'moyens',
         'Recevoir' => 'recevoir', 'Versements directs' => 'versements-directs', 'Abonnements' => 'abonnements', 'Webhooks' => 'webhooks',
-        'API KYC' => 'kyc', 'Kits' => 'kits', 'Paiement en caisse' => 'caisse', 'Référence' => 'reference', 'Passer en production' => 'production', 'WooCommerce' => 'woocommerce', 'Présentation' => '',
+        'API KYC' => 'kyc', 'Kits' => 'kits', 'Paiement en caisse' => 'caisse', 'Référence' => 'reference', 'Passer en production' => 'production', 'WooCommerce' => 'woocommerce', 'Shopify' => 'shopify', 'Présentation' => '',
         'Questions fréquentes' => 'faq', 'Tchin et l’IA' => 'ia', 'Outils IA' => 'outils-ia',
     ];
 
@@ -38,18 +38,21 @@ class AideTchin
                 $res = LetouRessource::where('actif', true)->where('origine', 'admin')->where('contenu', '!=', '')
                     ->whereRaw('MATCH (titre, contenu) AGAINST (? IN NATURAL LANGUAGE MODE)', [$q])
                     ->selectRaw('id, titre, contenu, MATCH (titre, contenu) AGAINST (? IN NATURAL LANGUAGE MODE) AS score', [$q])
-                    ->orderByDesc('score')->take(4)->get();
+                    ->orderByDesc('score')->take(6)->get();
             } catch (\Throwable $e) {
                 $res = collect();
             }
             $passages = [];
             foreach ($res as $r) {
+                // Un mot de la question dans le titre de la page (sauf « tchin ») : la page est celle du sujet.
+                $titreBas = Str::lower(Str::ascii((string) $r->titre));
+                $bonusTitre = 20 * count(array_filter($mots, fn ($m) => $m !== 'tchin' && str_contains($titreBas, rtrim($m, 's'))));
                 // Les sections de la ressource, notées par les mots de la question qu'elles contiennent.
                 $sections = preg_split('/\n(?=#{1,3} )/u', (string) $r->contenu) ?: [(string) $r->contenu];
                 $notees = collect($sections)->map(fn ($s) => ['s' => trim($s), 'n' => count(array_filter($mots, fn ($m) => str_contains(Str::lower(Str::ascii($s)), rtrim($m, 's'))))])
                     ->filter(fn ($x) => $x['n'] > 0 && mb_strlen($x['s']) > 40)->sortByDesc('n')->take(2);
                 foreach ($notees as $x) {
-                    $passages[] = ['titre' => $r->titre, 'extrait' => Str::limit($x['s'], 1200), 'source' => self::source((string) $r->titre), 'pertinence' => $x['n'] + (float) $r->score];
+                    $passages[] = ['titre' => $r->titre, 'extrait' => Str::limit($x['s'], 1200), 'source' => self::source((string) $r->titre), 'pertinence' => $x['n'] + (float) $r->score + $bonusTitre];
                 }
             }
             usort($passages, fn ($a, $b) => $b['pertinence'] <=> $a['pertinence']);

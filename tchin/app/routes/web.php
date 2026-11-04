@@ -893,6 +893,7 @@ Route::prefix('shopify')->group(function () {
     Route::get('/retour', [\App\Http\Controllers\ShopifyController::class, 'retour'])->middleware('throttle:30,1,shopify.retour')->name('shopify.retour');
     Route::post('/webhooks', [\App\Http\Controllers\ShopifyController::class, 'webhooks'])->middleware('throttle:600,1,shopify.webhooks')->name('shopify.webhooks');
     Route::get('/payer', [\App\Http\Controllers\ShopifyController::class, 'payer'])->middleware('throttle:30,1,shopify.payer')->name('shopify.payer');
+    Route::get('/merci', [\App\Http\Controllers\ShopifyController::class, 'merci'])->middleware('throttle:30,1,shopify.merci')->name('shopify.merci');
     Route::get('/etat', [\App\Http\Controllers\ShopifyController::class, 'etat'])->middleware('throttle:120,1,shopify.etat')->name('shopify.etat');
     Route::post('/tchin', [\App\Http\Controllers\ShopifyController::class, 'tchin'])->middleware('throttle:600,1,shopify.tchin')->name('shopify.tchin');
 });

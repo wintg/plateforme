@@ -24,15 +24,18 @@ class ShopifyController extends Controller
     public function app(Request $request)
     {
         $domaine = Shopify::domaine($request->query('shop'));
-        if (! Shopify::prete() || ! $domaine || ! Shopify::adresseSignee($request->query())) {
+        $app = $domaine ? Shopify::adresseSignee($request->query()) : null;
+        if (! $app) {
             abort(403);
         }
         $b = ShopifyBoutique::where('domaine', $domaine)->first();
-        if (! $b || ! $b->jeton_acces || $b->desinstallee_le) {
+        // Pas encore installée, sans jeton valable (ou d'avant les jetons qui expirent), désinstallée, ou installée par une
+        // autre app (nouvelle app du marchand) : l'autorisation.
+        if (! $b || ! $b->jeton_renouvellement || ! Shopify::jeton($b) || $b->desinstallee_le || ($b->client_id && $b->client_id !== $app['client_id'])) {
             $etat = Str::random(40);
-            $request->session()->put('shopify_etat', ['etat' => $etat, 'domaine' => $domaine]);
+            $request->session()->put('shopify_etat', ['etat' => $etat, 'domaine' => $domaine, 'client_id' => $app['client_id']]);
 
-            return redirect()->away(Shopify::urlAutorisation($domaine, $etat));
+            return redirect()->away(Shopify::urlAutorisation($domaine, $etat, $app));
         }
 
         return $this->versLaPage($b);
@@ -43,16 +46,17 @@ class ShopifyController extends Controller
     {
         $attendu = $request->session()->pull('shopify_etat');
         $domaine = Shopify::domaine($request->query('shop'));
-        if (! $domaine || ! is_array($attendu) || ! hash_equals((string) $attendu['etat'], (string) $request->query('state'))
-            || $attendu['domaine'] !== $domaine || ! Shopify::adresseSignee($request->query())) {
+        $app = $domaine ? Shopify::adresseSignee($request->query()) : null;
+        if (! $app || ! is_array($attendu) || ! hash_equals((string) $attendu['etat'], (string) $request->query('state'))
+            || $attendu['domaine'] !== $domaine || ($attendu['client_id'] ?? '') !== $app['client_id']) {
             abort(403);
         }
-        $acces = Shopify::echangerCode($domaine, (string) $request->query('code'));
+        $acces = Shopify::echangerCode($domaine, (string) $request->query('code'), $app);
         if (! $acces) {
             abort(502, 'Shopify n’a pas donné l’accès. Réessayez depuis votre administration Shopify.');
         }
         $b = ShopifyBoutique::firstOrNew(['domaine' => $domaine]);
-        $b->forceFill(['jeton_acces' => $acces['jeton'], 'portees' => $acces['portees'], 'installee_le' => now(), 'desinstallee_le' => null])->save();
+        $b->forceFill(['client_id' => $app['client_id'], 'installee_le' => now(), 'desinstallee_le' => null] + $acces)->save();
         Shopify::lireBoutique($b);
 
         return $this->versLaPage($b);
@@ -74,11 +78,12 @@ class ShopifyController extends Controller
     public function webhooks(Request $request)
     {
         $corps = $request->getContent();
-        if (! Shopify::webhookSigne($corps, $request->header('X-Shopify-Hmac-Sha256'))) {
+        $domaine = Shopify::domaine($request->header('X-Shopify-Shop-Domain'));
+        $app = Shopify::webhookSigne($corps, $request->header('X-Shopify-Hmac-Sha256'), $domaine);
+        if (! $app) {
             return response('', 401);
         }
         $sujet = (string) $request->header('X-Shopify-Topic');
-        $domaine = Shopify::domaine($request->header('X-Shopify-Shop-Domain'));
         $d = json_decode($corps, true) ?: [];
         $b = $domaine ? ShopifyBoutique::where('domaine', $domaine)->first() : null;
 
@@ -93,7 +98,10 @@ class ShopifyController extends Controller
                 }
                 break;
             case 'app/uninstalled':
-                $b?->forceFill(['jeton_acces' => null, 'desinstallee_le' => now()])->save();
+                // Seulement si c'est l'app qui a installé la boutique (une ancienne app désinstallée ne coupe rien).
+                if ($b && (! $b->client_id || $b->client_id === $app['client_id'])) {
+                    $b->forceFill(['jeton_acces' => null, 'jeton_expire' => null, 'jeton_renouvellement' => null, 'renouvellement_expire' => null, 'desinstallee_le' => now()])->save();
+                }
                 break;
             case 'customers/redact':
                 // Rien sur les clients n'est gardé ; les lignes de leurs commandes partent quand même.
@@ -133,10 +141,23 @@ class ShopifyController extends Controller
             return response()->view('shopify.message', ['message' => $r, 'boutique' => $b], 422);
         }
         if (in_array($r->statut, ['marquee', 'test'], true)) {
-            return redirect()->away($r->page_commande ?: 'https://'.$b->domaine);
+            return redirect()->route('shopify.merci', ['shop' => $b->domaine, 'commande' => $id]);
         }
 
         return redirect()->away($r->paymentLink->url());
+    }
+
+    /** Après le paiement : le client revient ici (la page de la commande chez Shopify est un champ protégé). */
+    public function merci(Request $request)
+    {
+        $domaine = Shopify::domaine($request->query('shop'));
+        $b = $domaine ? ShopifyBoutique::where('domaine', $domaine)->first() : null;
+
+        return response()->view('shopify.message', [
+            'titre'    => 'Merci, votre paiement est envoyé.',
+            'message'  => 'Votre commande est confirmée dès que Tchin reçoit le paiement : la page de la boutique se met à jour toute seule. Vous pouvez fermer cet onglet.',
+            'boutique' => $b,
+        ]);
     }
 
     /** L'état d'une commande, pour le bloc de la page de confirmation (lu par Shopify : ouvert à tous, sans données). */

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PaymentLink;
+use App\Models\ShopifyApp;
 use App\Models\ShopifyBoutique;
 use App\Models\ShopifyCommande;
 use App\Models\Transaction;
@@ -26,20 +27,31 @@ class Shopify
     public const VERSION = '2026-10';
     public const PORTEES = 'read_orders,write_orders';
 
-    public static function idClient(): string
+    /**
+     * Les apps qui peuvent servir une boutique (4 nov. 2026) : d'abord celles qui lui sont réservées (une app
+     * « personnalisée » par marchand), puis celles pour toutes (l'app publique « Tchin » de .env, et celles de la
+     * table sans boutique). Chacune : ['client_id' => ..., 'secret' => ...].
+     */
+    public static function apps(?string $domaine): array
     {
-        return (string) config('services.shopify.client_id');
+        $apps = [];
+        $q = ShopifyApp::query()->where(fn ($w) => $w->whereNull('domaine')->when($domaine, fn ($x) => $x->orWhere('domaine', $domaine)));
+        foreach ($q->orderByRaw('domaine is null')->orderBy('id')->get() as $a) {
+            $apps[$a->client_id] = ['client_id' => $a->client_id, 'secret' => (string) $a->client_secret];
+        }
+        $id = (string) config('services.shopify.client_id');
+        $secret = (string) config('services.shopify.client_secret');
+        if ($id !== '' && $secret !== '' && ! isset($apps[$id])) {
+            $apps[$id] = ['client_id' => $id, 'secret' => $secret];
+        }
+
+        return array_values($apps);
     }
 
-    private static function secret(): string
-    {
-        return (string) config('services.shopify.client_secret');
-    }
-
-    /** L'app est déclarée (clés de l'app du compte Shopify Partner dans .env). */
+    /** Au moins une app est déclarée (clés de l'app publique dans .env, ou apps personnalisées en base). */
     public static function prete(): bool
     {
-        return self::idClient() !== '' && self::secret() !== '';
+        return (string) config('services.shopify.client_id') !== '' || ShopifyApp::exists();
     }
 
     /** Un domaine de boutique valable (boutique.myshopify.com), en minuscules, ou null. */
@@ -54,22 +66,26 @@ class Shopify
 
     // ------------------------------------------------------------------ l'installation (OAuth)
 
-    public static function urlAutorisation(string $domaine, string $etat): string
+    public static function urlAutorisation(string $domaine, string $etat, array $app): string
     {
         return 'https://'.$domaine.'/admin/oauth/authorize?'.http_build_query([
-            'client_id'    => self::idClient(),
+            'client_id'    => $app['client_id'],
             'scope'        => self::PORTEES,
             'redirect_uri' => route('shopify.retour'),
             'state'        => $etat,
         ]);
     }
 
-    /** La signature d'une adresse envoyée par Shopify (installation, ouverture de l'app) : HMAC-SHA256 hex des paramètres triés. */
-    public static function adresseSignee(array $requete): bool
+    /**
+     * La signature d'une adresse envoyée par Shopify (installation, ouverture de l'app) : HMAC-SHA256 hex des
+     * paramètres triés, avec la clé secrète de l'une des apps de la boutique. Rend cette app, ou null.
+     */
+    public static function adresseSignee(array $requete): ?array
     {
-        $hmac = (string) ($requete['hmac'] ?? '');
-        if ($hmac === '' || self::secret() === '') {
-            return false;
+        $hmac = Str::lower((string) ($requete['hmac'] ?? ''));
+        $ts = (int) ($requete['timestamp'] ?? 0);
+        if ($hmac === '' || abs(time() - $ts) >= 86400) {
+            return null;
         }
         unset($requete['hmac'], $requete['signature']);
         ksort($requete);
@@ -77,29 +93,42 @@ class Shopify
         foreach ($requete as $k => $v) {
             $morceaux[] = $k.'='.(is_array($v) ? '["'.implode('", "', $v).'"]' : $v);
         }
-        $ts = (int) ($requete['timestamp'] ?? 0);
-
-        return hash_equals(hash_hmac('sha256', implode('&', $morceaux), self::secret()), Str::lower($hmac))
-            && abs(time() - $ts) < 86400;
-    }
-
-    /** La signature d'un webhook de Shopify : HMAC-SHA256 en base64 du corps brut. */
-    public static function webhookSigne(string $corps, ?string $entete): bool
-    {
-        if (! $entete || self::secret() === '') {
-            return false;
+        $message = implode('&', $morceaux);
+        foreach (self::apps(self::domaine($requete['shop'] ?? null)) as $a) {
+            if (hash_equals(hash_hmac('sha256', $message, $a['secret']), $hmac)) {
+                return $a;
+            }
         }
 
-        return hash_equals(base64_encode(hash_hmac('sha256', $corps, self::secret(), true)), $entete);
+        return null;
     }
 
-    /** Échange le code de l'installation contre le jeton d'accès (hors ligne) de la boutique. */
-    public static function echangerCode(string $domaine, string $code): ?array
+    /** La signature d'un webhook de Shopify : HMAC-SHA256 en base64 du corps brut. Rend l'app qui l'a signé, ou null. */
+    public static function webhookSigne(string $corps, ?string $entete, ?string $domaine): ?array
+    {
+        if (! $entete) {
+            return null;
+        }
+        foreach (self::apps($domaine) as $a) {
+            if (hash_equals(base64_encode(hash_hmac('sha256', $corps, $a['secret'], true)), $entete)) {
+                return $a;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Échange le code de l'installation contre un jeton d'accès hors ligne QUI EXPIRE (Shopify n'accepte plus les
+     * autres depuis déc. 2025) : 1 heure, avec un jeton de renouvellement de 90 jours.
+     */
+    public static function echangerCode(string $domaine, string $code, array $app): ?array
     {
         $r = Http::timeout(15)->asJson()->post('https://'.$domaine.'/admin/oauth/access_token', [
-            'client_id'     => self::idClient(),
-            'client_secret' => self::secret(),
+            'client_id'     => $app['client_id'],
+            'client_secret' => $app['secret'],
             'code'          => $code,
+            'expiring'      => 1,
         ]);
         if (! $r->successful() || ! is_string($r->json('access_token'))) {
             Log::warning('Shopify : échange du code refusé pour '.$domaine.' ('.$r->status().')');
@@ -107,7 +136,82 @@ class Shopify
             return null;
         }
 
-        return ['jeton' => $r->json('access_token'), 'portees' => (string) $r->json('scope')];
+        return self::champsJeton((array) $r->json()) + ['portees' => (string) $r->json('scope')];
+    }
+
+    /** Les colonnes de la boutique tirées d'une réponse de jeton de Shopify. */
+    private static function champsJeton(array $j): array
+    {
+        return [
+            'jeton_acces'           => (string) $j['access_token'],
+            'jeton_expire'          => isset($j['expires_in']) ? now()->addSeconds((int) $j['expires_in']) : null,
+            'jeton_renouvellement'  => isset($j['refresh_token']) ? (string) $j['refresh_token'] : null,
+            'renouvellement_expire' => isset($j['refresh_token_expires_in']) ? now()->addSeconds((int) $j['refresh_token_expires_in']) : null,
+        ];
+    }
+
+    /**
+     * Le jeton d'accès valable de la boutique : renouvelé s'il expire dans moins de 5 minutes (ou si $forcer), un seul
+     * renouvellement à la fois (chacun retire le précédent). Le renouvellement refusé : le marchand rouvrira l'app.
+     */
+    public static function jeton(ShopifyBoutique $b, bool $forcer = false): ?string
+    {
+        if (! $b->jeton_acces) {
+            return null;
+        }
+        if (! $forcer && (! $b->jeton_expire || $b->jeton_expire->gt(now()->addMinutes(5)))) {
+            return $b->jeton_acces;
+        }
+        if (! $b->jeton_renouvellement) {
+            return $b->jeton_expire && $b->jeton_expire->isFuture() ? $b->jeton_acces : null;
+        }
+        $verrou = Cache::lock('shopify-jeton-'.$b->id, 20);
+        if (! $verrou->block(15)) {
+            $b->refresh();
+
+            return $b->jeton_acces;
+        }
+        try {
+            $b->refresh();
+            if (! $forcer && $b->jeton_expire && $b->jeton_expire->gt(now()->addMinutes(5))) {
+                return $b->jeton_acces; // renouvelé entre-temps par un autre appel
+            }
+            $app = self::app($b->client_id, $b->domaine);
+            if (! $app) {
+                return null;
+            }
+            $r = Http::timeout(15)->asForm()->post('https://'.$b->domaine.'/admin/oauth/access_token', [
+                'client_id'     => $app['client_id'],
+                'client_secret' => $app['secret'],
+                'grant_type'    => 'refresh_token',
+                'refresh_token' => $b->jeton_renouvellement,
+            ]);
+            if (! $r->successful() || ! is_string($r->json('access_token'))) {
+                Log::warning('Shopify : renouvellement du jeton refusé pour '.$b->domaine.' ('.$r->status().')');
+                if (in_array($r->status(), [400, 401, 403], true)) {
+                    $b->forceFill(['jeton_acces' => null, 'jeton_expire' => null, 'jeton_renouvellement' => null, 'renouvellement_expire' => null])->save();
+                }
+
+                return null;
+            }
+            $b->forceFill(self::champsJeton((array) $r->json()))->save();
+
+            return $b->jeton_acces;
+        } finally {
+            $verrou->release();
+        }
+    }
+
+    /** L'app d'un client_id (celle qui a installé une boutique). */
+    public static function app(?string $clientId, ?string $domaine): ?array
+    {
+        foreach (self::apps($domaine) as $a) {
+            if ($clientId && hash_equals($a['client_id'], (string) $clientId)) {
+                return $a;
+            }
+        }
+
+        return null;
     }
 
     // ------------------------------------------------------------------ l'API de Shopify
@@ -115,10 +219,11 @@ class Shopify
     /** Un appel GraphQL à l'API Admin de la boutique. Rend ['data' => …] ou ['erreur' => '…']. */
     public static function graphql(ShopifyBoutique $b, string $requete, array $variables = []): array
     {
-        if (! $b->jeton_acces) {
-            return ['erreur' => 'Boutique non installée.'];
+        $jeton = self::jeton($b);
+        if (! $jeton) {
+            return ['erreur' => 'Boutique non installée (ou accès à renouveler : rouvrez l’app Tchin dans Shopify).'];
         }
-        $r = Http::timeout(20)->withHeaders(['X-Shopify-Access-Token' => $b->jeton_acces])->asJson()
+        $r = Http::timeout(20)->withHeaders(['X-Shopify-Access-Token' => $jeton])->asJson()
             ->post('https://'.$b->domaine.'/admin/api/'.self::VERSION.'/graphql.json', ['query' => $requete, 'variables' => (object) $variables]);
         if ($r->status() === 401) {
             return ['erreur' => 'Accès refusé par Shopify (app désinstallée ?).'];
@@ -147,7 +252,7 @@ class Shopify
     /** La commande, lue chez Shopify (son moyen de paiement, ce qui reste à payer, sa page). */
     public static function lireCommande(ShopifyBoutique $b, int $id): ?array
     {
-        $r = self::graphql($b, 'query($id: ID!) { order(id: $id) { legacyResourceId name test cancelledAt displayFinancialStatus paymentGatewayNames statusPageUrl totalOutstandingSet { shopMoney { amount currencyCode } } } }', ['id' => 'gid://shopify/Order/'.$id]);
+        $r = self::graphql($b, 'query($id: ID!) { order(id: $id) { legacyResourceId name test cancelledAt displayFinancialStatus paymentGatewayNames totalOutstandingSet { shopMoney { amount currencyCode } } } }', ['id' => 'gid://shopify/Order/'.$id]);
 
         return $r['data']['order'] ?? null;
     }
@@ -224,8 +329,9 @@ class Shopify
                 'fees_on_customer' => (bool) $app->fees_on_customer,
                 'env'              => $env,
                 'active'           => true,
-                'return_url'       => $o['statusPageUrl'],
-                'cancel_url'       => $o['statusPageUrl'],
+                // La page de la commande (statusPageUrl) est un champ protégé chez Shopify : retour sur une page Tchin.
+                'return_url'       => route('shopify.merci', ['shop' => $b->domaine, 'commande' => $id]),
+                'cancel_url'       => 'https://'.$b->domaine,
                 'callback_url'     => route('shopify.tchin'),
                 'payment_methods'  => $app->moyensPaiement(),
             ]);
@@ -234,7 +340,7 @@ class Shopify
         return ShopifyCommande::updateOrCreate(
             ['shopify_boutique_id' => $b->id, 'commande_id' => $id],
             ['nom' => Str::limit((string) $o['name'], 38, ''), 'montant' => $montant, 'payment_link_id' => $lien->id, 'statut' => 'pending',
-                'mode' => $b->mode === 'live' ? 'live' : 'test', 'page_commande' => Str::limit((string) $o['statusPageUrl'], 495, ''), 'erreur' => null]
+                'mode' => $b->mode === 'live' ? 'live' : 'test', 'erreur' => null]
         );
     }
 

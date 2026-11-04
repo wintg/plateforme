@@ -32,8 +32,21 @@ if ($quoi === 'signatures') {
     $q['shop'] = 'autre.myshopify.com';
     echo 'adresse changée : '.(Shopify::adresseSignee($q) ? 'ACCEPTÉE' : 'refusée')."\n";
     $corps = '{"id":1001}';
-    echo 'webhook bien signé : '.(Shopify::webhookSigne($corps, base64_encode(hash_hmac('sha256', $corps, 'secret-essai', true))) ? 'accepté' : 'REFUSÉ')."\n";
-    echo 'webhook changé : '.(Shopify::webhookSigne('{"id":1002}', base64_encode(hash_hmac('sha256', $corps, 'secret-essai', true))) ? 'ACCEPTÉ' : 'refusé')."\n";
+    echo 'webhook bien signé : '.(Shopify::webhookSigne($corps, base64_encode(hash_hmac('sha256', $corps, 'secret-essai', true)), $domaine) ? 'accepté' : 'REFUSÉ')."\n";
+    echo 'webhook changé : '.(Shopify::webhookSigne('{"id":1002}', base64_encode(hash_hmac('sha256', $corps, 'secret-essai', true)), $domaine) ? 'ACCEPTÉ' : 'refusé')."\n";
+    // Une app personnalisée : acceptée pour SA boutique seulement.
+    \App\Models\ShopifyApp::updateOrCreate(['client_id' => str_repeat('a', 32)], ['nom' => 'essai', 'client_secret' => 'secret-perso-essai-1234', 'domaine' => $domaine]);
+    $q = ['shop' => $domaine, 'timestamp' => (string) time()];
+    ksort($q);
+    $q['hmac'] = hash_hmac('sha256', http_build_query($q, '', '&', PHP_QUERY_RFC3986), 'secret-perso-essai-1234');
+    $a = Shopify::adresseSignee($q);
+    echo 'app personnalisée, sa boutique : '.($a && $a['client_id'] === str_repeat('a', 32) ? 'acceptée (bonne app)' : 'REFUSÉE')."\n";
+    $q2 = ['shop' => 'autre.myshopify.com', 'timestamp' => $q['timestamp']];
+    ksort($q2);
+    $q2['hmac'] = hash_hmac('sha256', http_build_query($q2, '', '&', PHP_QUERY_RFC3986), 'secret-perso-essai-1234');
+    echo 'app personnalisée, autre boutique : '.(Shopify::adresseSignee($q2) ? 'ACCEPTÉE' : 'refusée')."\n";
+    echo 'webhook de l\'app personnalisée : '.(($w = Shopify::webhookSigne($corps, base64_encode(hash_hmac('sha256', $corps, 'secret-perso-essai-1234', true)), $domaine)) && $w['client_id'] === str_repeat('a', 32) ? 'accepté (bonne app)' : 'REFUSÉ')."\n";
+    \App\Models\ShopifyApp::where('client_id', str_repeat('a', 32))->delete();
     foreach (['Boutique.MyShopify.com', 'https://a-b.myshopify.com/', 'evil.com', 'x.myshopify.com.evil.com'] as $d) {
         echo 'domaine '.$d.' → '.(Shopify::domaine($d) ?? 'refusé')."\n";
     }

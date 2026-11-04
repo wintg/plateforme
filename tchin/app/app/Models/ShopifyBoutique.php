@@ -7,18 +7,21 @@ use Illuminate\Database\Eloquent\Model;
 /** Une boutique Shopify reliée (ou en train d'être reliée) à un compte Tchin. Voir App\Services\Shopify. */
 class ShopifyBoutique extends Model
 {
-    protected $fillable = ['domaine', 'user_id', 'api_app_id', 'jeton_acces', 'portees', 'nom', 'devise', 'developpement', 'nom_moyen', 'mode',
+    protected $fillable = ['domaine', 'client_id', 'user_id', 'api_app_id', 'jeton_acces', 'jeton_expire', 'jeton_renouvellement', 'renouvellement_expire', 'portees', 'nom', 'devise', 'developpement', 'nom_moyen', 'mode',
         'liaison', 'liaison_expire', 'installee_le', 'desinstallee_le'];
 
     protected $casts = [
         'jeton_acces'     => 'encrypted',
+        'jeton_renouvellement'  => 'encrypted',
+        'jeton_expire'          => 'datetime',
+        'renouvellement_expire' => 'datetime',
         'developpement'   => 'boolean',
         'liaison_expire'  => 'datetime',
         'installee_le'    => 'datetime',
         'desinstallee_le' => 'datetime',
     ];
 
-    protected $hidden = ['jeton_acces', 'liaison'];
+    protected $hidden = ['jeton_acces', 'jeton_renouvellement', 'liaison'];
 
     public function user()
     {

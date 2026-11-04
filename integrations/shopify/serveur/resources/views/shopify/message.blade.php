@@ -3,7 +3,7 @@
 
     <section class="mx-auto w-[92%] max-w-xl py-16 text-center sm:py-24">
         <h1 class="text-balance text-[2rem] leading-[1.06] tracking-tight sm:text-[2.75rem]">
-            Le paiement ne peut pas s’ouvrir.
+            {{ $titre ?? 'Le paiement ne peut pas s’ouvrir.' }}
         </h1>
 
         <p class="mx-auto mt-4 max-w-md text-pretty text-[0.9091rem] leading-relaxed text-ink/60">{{ $message }}</p>

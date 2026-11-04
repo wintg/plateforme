@@ -106,3 +106,4 @@ Schedule::command('tchin:traces-purger')->dailyAt('03:40')->withoutOverlapping()
 // Les trophées gagnés : le marchand (cloche + WhatsApp) et l'équipe (Telegram) le savent dans l'heure (3 nov. 2026).
 Schedule::command('trophees:avertir')->hourly()->withoutOverlapping(10);
 Schedule::command('shopify:rattraper')->everyFiveMinutes()->withoutOverlapping(); // Shopify (4 nov. 2026) : commandes payées avec Tchin
+Schedule::command('shopify:jetons')->dailyAt('03:40')->withoutOverlapping(); // Shopify (4 nov. 2026) : jetons de renouvellement gardés en vie
