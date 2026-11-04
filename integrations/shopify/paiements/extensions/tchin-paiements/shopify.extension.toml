@@ -1,0 +1,34 @@
+# L'extension de paiement « offsite » de Tchin (4 nov. 2026) : le client choisit Tchin à la caisse, il est redirigé
+# vers la page de paiement Tchin (Mobile Money, crypto, compte Tchin), puis revient sur Shopify.
+# Les adresses de session sont sur paiements-shopify.tchin.tech : le serveur web y exige le certificat client de
+# Shopify (mTLS), et l'app le vérifie encore (App\Services\ShopifyPaiements::mtls).
+api_version = "2026-10"
+
+[[extensions]]
+name = "Tchin"
+handle = "tchin-paiements"
+type = "payments_extension"
+
+merchant_label = "Tchin : Mobile Money et crypto"
+buyer_label = "Tchin : Mobile Money ou crypto"
+payment_session_url = "https://paiements-shopify.tchin.tech/shopify/paiements/session"
+refund_session_url = "https://paiements-shopify.tchin.tech/shopify/paiements/remboursement"
+# Les marchands de Tchin : Togo, Bénin, Burkina Faso (KYC dans ces pays).
+supported_countries = ["TG", "BJ", "BF"]
+# Les noms de github.com/activemerchant/payment_icons : Mobile Money (MTN, Moov, Orange) et crypto (USDT, SOL, BNB).
+supported_payment_methods = ["mtn_mobile_money", "moov", "orangemobilemoney", "usdt", "solana", "bnbchain"]
+supports_3ds = false
+supports_installments = false
+supports_deferred_payments = false
+test_mode_available = true
+
+  [[extensions.buyer_label_translations]]
+  label = "Tchin : Mobile Money ou crypto"
+  locale = "fr"
+
+  [[extensions.buyer_label_translations]]
+  label = "Tchin: Mobile Money or crypto"
+  locale = "en"
+
+  [[extensions.targeting]]
+  target = "payments.offsite.render"

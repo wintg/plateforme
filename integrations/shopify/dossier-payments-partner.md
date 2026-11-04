@@ -1,4 +1,4 @@
-# Tchin chez Shopify : dossier « Payments Partner » (brouillon du 4 nov. 2026)
+# Tchin chez Shopify : dossier « Payments Partner » (4 nov. 2026, remboursements tranchés)
 
 ## Ce que c'est
 
@@ -14,9 +14,14 @@ Pour que Tchin apparaisse **à la caisse de Shopify** (comme Stripe ou PayPal), 
 
 ## Points à trancher avant d'envoyer
 
-- **Remboursements** : Shopify demande en général qu'une app de paiement sache rembourser (adresse de remboursement).
-  Tchin ne rembourse pas. Soit on garde cette règle (l'app répondra « refusé » à chaque demande, ce que Shopify peut
-  refuser), soit Tchin accepte des remboursements pour Shopify seulement. **À décider par vous.**
+- **Remboursements** : DÉCIDÉ le 4 nov. 2026 : Tchin rembourse pour Shopify seulement, **sans rendre les frais**.
+  Le client récupère ce qui avait été crédité au marchand, moins les frais de retrait. Exemple : le client paie
+  10 000 F, le marchand reçoit 10 000 - 4 % = 9 600 F ; un remboursement complet rend 9 600 F - 3,4 % (frais de
+  retrait arrondis au franc supérieur, 327 F) = **9 273 F** au client. Un remboursement partiel suit la même règle, au prorata.
+  En pratique : le marchand clique « Rembourser » dans Shopify ; Tchin prend la part créditée sur son solde et envoie au
+  client un **lien de retrait** par e-mail ; le client choisit où recevoir (Mobile Money de son pays ou crypto) ; les
+  frais de retrait sont pris dans le montant ; quand l'argent est parti, Tchin confirme le remboursement à Shopify
+  (refundSessionResolve). Code prêt : `serveur/app/Services/ShopifyPaiements.php`.
 - **Agréments** : Shopify demandera sous quel agrément Tchin encaisse (BCEAO, agrégateur PayDunya…). À compléter
   par vous : je n'ai pas ces informations.
 - **Chiffres** : nombre de marchands, volumes mensuels, date de création : à compléter.
@@ -49,6 +54,13 @@ manual-payment orders as paid after a Tchin payment.
 Tchin account), and is sent back to Shopify once the payment is confirmed; Tchin resolves or rejects the payment
 session server-side. A test mode is available for every merchant.
 
-**Refunds**: [À DÉCIDER, voir plus haut].
+**Refunds**: supported, full or partial. When the merchant refunds an order in Shopify, Tchin takes the amount that
+was credited to the merchant for that payment (the payment minus Tchin's processing fee) from the merchant's Tchin
+balance and e-mails the buyer a secure payout link; the buyer chooses where to receive the money (Mobile Money in
+their country, or crypto). Processing fees are not refunded and the payout (withdrawal) fee is deducted from the
+refunded amount; both are disclosed to merchants and buyers in Tchin's terms. Example: a 10,000 XOF payment credits
+9,600 XOF to the merchant (4 % fee); a full refund pays 9,273 XOF to the buyer (9,600 minus the 3.4 % payout fee, rounded up).
+The refund session is resolved once the payout is sent, and rejected with a merchant message if it cannot be made
+(e.g. insufficient merchant balance). Refunds work in test mode without moving money.
 
 **Volumes**: [À COMPLÉTER : marchands actifs, volume mensuel, date de lancement].

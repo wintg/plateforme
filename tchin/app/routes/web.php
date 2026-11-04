@@ -896,10 +896,15 @@ Route::prefix('shopify')->group(function () {
     Route::get('/merci', [\App\Http\Controllers\ShopifyController::class, 'merci'])->middleware('throttle:30,1,shopify.merci')->name('shopify.merci');
     Route::get('/etat', [\App\Http\Controllers\ShopifyController::class, 'etat'])->middleware('throttle:120,1,shopify.etat')->name('shopify.etat');
     Route::post('/tchin', [\App\Http\Controllers\ShopifyController::class, 'tchin'])->middleware('throttle:600,1,shopify.tchin')->name('shopify.tchin');
+    // L'app officielle (Payments Partner) : appelées par Shopify (mTLS), et le retour du client.
+    Route::post('/paiements/session', [\App\Http\Controllers\ShopifyController::class, 'paiementSession'])->middleware('throttle:600,1,shopify.paiements.session')->name('shopify.paiements.session');
+    Route::post('/paiements/remboursement', [\App\Http\Controllers\ShopifyController::class, 'remboursementSession'])->middleware('throttle:300,1,shopify.paiements.remboursement')->name('shopify.paiements.remboursement');
+    Route::get('/paiements/retour/{jeton}', [\App\Http\Controllers\ShopifyController::class, 'paiementRetour'])->where('jeton', '[A-Za-z0-9]{40}')->middleware('throttle:60,1,shopify.paiements.retour')->name('shopify.paiements.retour');
 });
 Route::middleware(['auth', 'notblocked'])->group(function () {
     Route::get('/shopify', [\App\Http\Controllers\ShopifyController::class, 'page'])->name('shopify');
     Route::post('/shopify/relier', [\App\Http\Controllers\ShopifyController::class, 'relier'])->middleware('throttle:10,1,shopify.relier')->name('shopify.relier');
+    Route::post('/shopify/demande', [\App\Http\Controllers\ShopifyController::class, 'demande'])->middleware('throttle:6,10,shopify.demande')->name('shopify.demande');
     Route::post('/shopify/{boutique}/reglages', [\App\Http\Controllers\ShopifyController::class, 'reglages'])->whereNumber('boutique')->middleware('throttle:20,1,shopify.reglages')->name('shopify.reglages');
     Route::post('/shopify/{boutique}/retirer', [\App\Http\Controllers\ShopifyController::class, 'retirer'])->whereNumber('boutique')->middleware('throttle:10,1,shopify.retirer')->name('shopify.retirer');
 });

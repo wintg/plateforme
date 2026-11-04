@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /** Une boutique Shopify reliée (ou en train d'être reliée) à un compte Tchin. Voir App\Services\Shopify. */
 class ShopifyBoutique extends Model
 {
-    protected $fillable = ['domaine', 'client_id', 'user_id', 'api_app_id', 'jeton_acces', 'jeton_expire', 'jeton_renouvellement', 'renouvellement_expire', 'portees', 'nom', 'devise', 'developpement', 'nom_moyen', 'mode',
+    protected $fillable = ['domaine', 'sorte', 'client_id', 'user_id', 'api_app_id', 'jeton_acces', 'jeton_expire', 'jeton_renouvellement', 'renouvellement_expire', 'portees', 'nom', 'devise', 'developpement', 'nom_moyen', 'relance', 'annuler_apres', 'mode',
         'liaison', 'liaison_expire', 'installee_le', 'desinstallee_le'];
 
     protected $casts = [
@@ -16,12 +16,20 @@ class ShopifyBoutique extends Model
         'jeton_expire'          => 'datetime',
         'renouvellement_expire' => 'datetime',
         'developpement'   => 'boolean',
+        'relance'         => 'boolean',
+        'annuler_apres'   => 'integer',
         'liaison_expire'  => 'datetime',
         'installee_le'    => 'datetime',
         'desinstallee_le' => 'datetime',
     ];
 
     protected $hidden = ['jeton_acces', 'jeton_renouvellement', 'liaison'];
+
+    /** La boutique de l'app d'attente (moyen de paiement manuel « Tchin »), par son domaine. */
+    public static function attente(?string $domaine): ?self
+    {
+        return $domaine ? self::where('domaine', $domaine)->where('sorte', 'attente')->first() : null;
+    }
 
     public function user()
     {

@@ -107,3 +107,5 @@ Schedule::command('tchin:traces-purger')->dailyAt('03:40')->withoutOverlapping()
 Schedule::command('trophees:avertir')->hourly()->withoutOverlapping(10);
 Schedule::command('shopify:rattraper')->everyFiveMinutes()->withoutOverlapping(); // Shopify (4 nov. 2026) : commandes payées avec Tchin
 Schedule::command('shopify:jetons')->dailyAt('03:40')->withoutOverlapping(); // Shopify (4 nov. 2026) : jetons de renouvellement gardés en vie
+Schedule::command('shopify:suivi')->everyTenMinutes()->withoutOverlapping(); // Shopify (4 nov. 2026) : relances par e-mail, annulation des commandes jamais payées
+Schedule::command('shopify:paiements')->everyFiveMinutes()->withoutOverlapping(); // Shopify (4 nov. 2026) : app officielle, paiements et remboursements

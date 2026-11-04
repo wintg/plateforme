@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\ShopifyRappel;
 use App\Models\PaymentLink;
 use App\Models\ShopifyApp;
 use App\Models\ShopifyBoutique;
@@ -10,6 +11,7 @@ use App\Models\Transaction;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 /**
@@ -37,12 +39,16 @@ class Shopify
         $apps = [];
         $q = ShopifyApp::query()->where(fn ($w) => $w->whereNull('domaine')->when($domaine, fn ($x) => $x->orWhere('domaine', $domaine)));
         foreach ($q->orderByRaw('domaine is null')->orderBy('id')->get() as $a) {
-            $apps[$a->client_id] = ['client_id' => $a->client_id, 'secret' => (string) $a->client_secret];
+            $apps[$a->client_id] = ['client_id' => $a->client_id, 'secret' => (string) $a->client_secret, 'sorte' => 'attente'];
         }
         $id = (string) config('services.shopify.client_id');
         $secret = (string) config('services.shopify.client_secret');
         if ($id !== '' && $secret !== '' && ! isset($apps[$id])) {
-            $apps[$id] = ['client_id' => $id, 'secret' => $secret];
+            $apps[$id] = ['client_id' => $id, 'secret' => $secret, 'sorte' => 'attente'];
+        }
+        // L'app officielle de la caisse (Payments Partner), quand Shopify l'aura acceptée.
+        if (($p = ShopifyPaiements::app()) && ! isset($apps[$p['client_id']])) {
+            $apps[$p['client_id']] = $p;
         }
 
         return array_values($apps);
@@ -70,7 +76,7 @@ class Shopify
     {
         return 'https://'.$domaine.'/admin/oauth/authorize?'.http_build_query([
             'client_id'    => $app['client_id'],
-            'scope'        => self::PORTEES,
+            'scope'        => ($app['sorte'] ?? 'attente') === 'paiements' ? ShopifyPaiements::PORTEES : self::PORTEES,
             'redirect_uri' => route('shopify.retour'),
             'state'        => $etat,
         ]);
@@ -216,15 +222,15 @@ class Shopify
 
     // ------------------------------------------------------------------ l'API de Shopify
 
-    /** Un appel GraphQL à l'API Admin de la boutique. Rend ['data' => …] ou ['erreur' => '…']. */
-    public static function graphql(ShopifyBoutique $b, string $requete, array $variables = []): array
+    /** Un appel GraphQL à l'API Admin de la boutique (ou « payments_apps »). Rend ['data' => …] ou ['erreur' => '…']. */
+    public static function graphql(ShopifyBoutique $b, string $requete, array $variables = [], string $api = 'admin'): array
     {
         $jeton = self::jeton($b);
         if (! $jeton) {
             return ['erreur' => 'Boutique non installée (ou accès à renouveler : rouvrez l’app Tchin dans Shopify).'];
         }
         $r = Http::timeout(20)->withHeaders(['X-Shopify-Access-Token' => $jeton])->asJson()
-            ->post('https://'.$b->domaine.'/admin/api/'.self::VERSION.'/graphql.json', ['query' => $requete, 'variables' => (object) $variables]);
+            ->post('https://'.$b->domaine.'/'.($api === 'payments_apps' ? 'payments_apps' : 'admin').'/api/'.self::VERSION.'/graphql.json', ['query' => $requete, 'variables' => (object) $variables]);
         if ($r->status() === 401) {
             return ['erreur' => 'Accès refusé par Shopify (app désinstallée ?).'];
         }
@@ -381,6 +387,14 @@ class Shopify
                 return 'commande illisible';
             }
             $gid = 'gid://shopify/Order/'.$c->commande_id;
+            if ($o['cancelledAt']) {
+                // Payée alors que la commande était annulée (l'argent est sur le solde du marchand) : à lui de voir.
+                $c->forceFill(['erreur' => 'Payée après l’annulation : rouvrez la commande ou remboursez le client.'])->save();
+                self::graphql($b, 'mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }', ['id' => $gid, 'tags' => ['Tchin payée après annulation']]);
+                Log::warning('Shopify : commande '.$c->nom.' de '.$b->domaine.' payée après son annulation.');
+
+                return 'payée après annulation';
+            }
             $essai = (bool) $o['test'] || $b->developpement;
             if ($c->mode !== 'live' && ! $essai) {
                 self::graphql($b, 'mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }', ['id' => $gid, 'tags' => ['Tchin test (non payée)']]);
@@ -405,5 +419,146 @@ class Shopify
         } finally {
             $verrou->release();
         }
+    }
+
+    // ------------------------------------------------------------------ le suivi : relances et annulation
+
+    /**
+     * L'e-mail du client (champ protégé « Email » de Shopify, accordé à l'app) : lu au moment d'écrire, jamais gardé.
+     * Sans l'accord de Shopify, la requête est refusée : null.
+     */
+    public static function emailCommande(ShopifyBoutique $b, int $id): ?string
+    {
+        $r = self::graphql($b, 'query($id: ID!) { order(id: $id) { email } }', ['id' => 'gid://shopify/Order/'.$id]);
+        $e = trim((string) ($r['data']['order']['email'] ?? ''));
+
+        return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : null;
+    }
+
+    /**
+     * La commande n'est plus à payer chez Shopify (annulée, ou réglée autrement) : la ligne est close et le lien de
+     * paiement fermé. Rend true si c'est le cas.
+     */
+    public static function closeChezShopify(ShopifyCommande $c, array $o): bool
+    {
+        if ($o['cancelledAt']) {
+            $statut = 'cancelled';
+        } elseif (! in_array($o['displayFinancialStatus'], ['PENDING', 'PARTIALLY_PAID'], true)) {
+            $statut = 'reglee';
+        } else {
+            return false;
+        }
+        $c->paymentLink?->forceFill(['active' => false])->save();
+        $c->forceFill(['statut' => $statut, 'annulee_le' => $statut === 'cancelled' ? ($c->annulee_le ?: now()) : $c->annulee_le])->save();
+
+        return true;
+    }
+
+    /** L'heure où une commande jamais payée sera annulée (null : jamais). */
+    public static function limite(ShopifyCommande $c): ?\Illuminate\Support\Carbon
+    {
+        $h = (int) ($c->boutique?->annuler_apres ?? 0);
+
+        return $h > 0 ? $c->created_at->copy()->addHours($h) : null;
+    }
+
+    /**
+     * Relance le client d'une commande pas encore payée : le lien « Payer avec Tchin » par e-mail. La relance compte
+     * même sans e-mail lisible (pas de boucle).
+     */
+    public static function relancer(ShopifyCommande $c): string
+    {
+        $b = $c->boutique;
+        if (! $b || ! $b->prete() || ! $b->relance) {
+            return 'relances coupées';
+        }
+        // L'annulation tombe dans l'heure (ou est passée) : pas de rappel, la commande va être annulée.
+        if (($limite = self::limite($c)) && $limite->lt(now()->addHour())) {
+            return 'trop tard';
+        }
+        if (self::synchroniser($c, 'relance') === 'payée' || $c->refresh()->statut !== 'pending') {
+            return 'déjà payée';
+        }
+        $o = self::lireCommande($b, (int) $c->commande_id);
+        if (! $o) {
+            return 'commande illisible';
+        }
+        if (self::closeChezShopify($c, $o)) {
+            return 'close chez Shopify';
+        }
+        $c->forceFill(['relances' => $c->relances + 1, 'relance_le' => now()])->save();
+        $email = self::emailCommande($b, (int) $c->commande_id);
+        if (! $email) {
+            return 'sans e-mail';
+        }
+        try {
+            Mail::to($email)->send(new ShopifyRappel($c, self::limite($c), $c->relances >= 2));
+        } catch (\Throwable $e) {
+            Log::warning('Shopify : relance de '.$c->nom.' ('.$b->domaine.') non envoyée : '.$e->getMessage());
+
+            return 'e-mail refusé';
+        }
+
+        return 'relancée';
+    }
+
+    /**
+     * Annule chez Shopify une commande jamais payée, passé le délai choisi par le marchand. Le lien de paiement est
+     * fermé d'abord ; un paiement en cours (Mobile Money à valider) fait attendre ; Shopify prévient le client.
+     */
+    public static function annuler(ShopifyCommande $c): string
+    {
+        if (self::synchroniser($c, 'annulation') === 'payée' || $c->refresh()->statut !== 'pending') {
+            return 'déjà payée';
+        }
+        $b = $c->boutique;
+        if (! $b || ! $b->jeton_acces || $b->desinstallee_le) {
+            return 'boutique fermée';
+        }
+        $verrou = Cache::lock('shopify-commande-'.$c->id, 60);
+        if (! $verrou->get()) {
+            return 'déjà en cours';
+        }
+        $lien = $c->paymentLink;
+        try {
+            if ($lien && Transaction::where('payment_link_id', $lien->id)->where('status', 'pending')->where('created_at', '>', now()->subHours(24))->exists()) {
+                return 'paiement en cours';
+            }
+            $lien?->forceFill(['active' => false])->save();
+            // Payée juste avant la fermeture du lien : on la marque au lieu de l'annuler (après le verrou).
+            if ($lien && Transaction::where('payment_link_id', $lien->id)->where('status', 'completed')->exists()) {
+                $lien->forceFill(['active' => true])->save();
+                $payee = true;
+            } else {
+                $payee = false;
+                $o = self::lireCommande($b, (int) $c->commande_id);
+                if (! $o) {
+                    $lien?->forceFill(['active' => true])->save();
+
+                    return 'commande illisible';
+                }
+                if (self::closeChezShopify($c, $o)) {
+                    return 'close chez Shopify';
+                }
+                $h = (int) $b->annuler_apres;
+                $r = self::graphql($b, 'mutation($id: ID!, $note: String) { orderCancel(orderId: $id, reason: OTHER, restock: true, notifyCustomer: true, staffNote: $note) { job { id } orderCancelUserErrors { code message } } }', [
+                    'id'   => 'gid://shopify/Order/'.$c->commande_id,
+                    'note' => 'Tchin : non payée '.($h % 24 === 0 ? ($h / 24).' jour'.($h > 24 ? 's' : '') : $h.' h').' après la commande, annulée automatiquement.',
+                ]);
+                $erreurs = $r['data']['orderCancel']['orderCancelUserErrors'] ?? [];
+                if (isset($r['erreur']) || $erreurs || empty($r['data']['orderCancel'])) {
+                    $lien?->forceFill(['active' => true])->save();
+                    $c->forceFill(['erreur' => Str::limit('Annulation refusée : '.($r['erreur'] ?? (string) ($erreurs[0]['message'] ?? 'refus')), 250, '')])->save();
+
+                    return 'annulation refusée';
+                }
+                $c->forceFill(['statut' => 'cancelled', 'annulee_le' => now(), 'erreur' => null])->save();
+                Log::info('Shopify : commande '.$c->nom.' de '.$b->domaine.' annulée (non payée).');
+            }
+        } finally {
+            $verrou->release();
+        }
+
+        return $payee ? self::synchroniser($c, 'annulation') : 'annulée';
     }
 }

@@ -41,4 +41,10 @@ return [
         'client_secret' => env('SHOPIFY_CLIENT_SECRET'),
     ],
 
+    // L'app officielle de la caisse Shopify (Payments Partner), quand Shopify l'aura acceptée (4 nov. 2026).
+    'shopify_paiements' => [
+        'client_id'     => env('SHOPIFY_PAIEMENTS_CLIENT_ID'),
+        'client_secret' => env('SHOPIFY_PAIEMENTS_CLIENT_SECRET'),
+    ],
+
 ];

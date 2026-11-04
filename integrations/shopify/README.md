@@ -4,7 +4,9 @@ Deux voies, décidées le 4 nov. 2026 :
 
 1. **Caisse officielle** (Tchin dans les moyens de paiement de Shopify) : il faut que Shopify accepte Wintg comme
    « Payments Partner ». Dossier : `dossier-payments-partner.md`. Shopify impose alors une redirection vers la page
-   Tchin.
+   Tchin. **Le code est prêt** (4 nov. 2026, inactif tant que les clés manquent) : `paiements/` (app + extension
+   « offsite ») et `serveur/app/Services/ShopifyPaiements.php` (sessions, mTLS, remboursements) ; mode d'emploi dans
+   `paiements/README.md`.
 2. **App d'attente** (en ligne, testée de bout en bout le 4 nov. 2026 sur `tchin-boutique-test.myshopify.com`) :
    - le marchand crée un moyen de paiement **manuel** nommé « Tchin » ;
    - la page de remerciement (et la page de la commande du compte client) affiche le bloc **Payer avec Tchin** ;
@@ -29,26 +31,27 @@ sert aux boutiques d'essai et servira à la caisse officielle.
 
 ## Brancher un nouveau marchand (app personnalisée)
 
-1. **Dev Dashboard** (dev.shopify.com, compte WINTG) › Apps › Create app :
-   - nom « Tchin - Boutique du marchand » ;
-   - App URL `https://tchin.tech/shopify/app`, « Embed app in Shopify admin » décoché ;
-   - redirection `https://tchin.tech/shopify/retour` ;
-   - scopes `read_orders,write_orders`.
-2. **Partner Dashboard** › l'app › Distribution : « Custom distribution », domaine de la boutique du marchand
-   (`xxx.myshopify.com`) ; garder le **lien d'installation**.
-3. **API access requests** : « Protected customer data » (Store management, App functionality ; aucun champ
-   nom/e-mail/téléphone/adresse) et « Allow network access ».
-4. Déployer les blocs et les webhooks sur cette app :
-   ```bash
-   cd travail/integrations/shopify/app && bash nouveau-marchand.sh <nom-court> <client_id>
-   ```
-5. Poser sa clé sur le serveur (le marchand ne la voit jamais ; on la colle sans qu'elle s'affiche) :
-   ```bash
-   ssh -t -i C:/Users/Administrateur/.ssh/wintg_ops root@72.61.231.11 "bash /root/shopify-cles.sh"
-   ```
-   À « Boutique », mettre le domaine `xxx.myshopify.com` du marchand.
-6. Envoyer le lien d'installation au marchand. Il installe, arrive sur tchin.tech/shopify (connexion Tchin),
-   relie la boutique à son application Tchin, choisit Test ou Réel, puis dans Shopify :
+Le marchand demande l'app sur **tchin.tech/shopify** (« Brancher une boutique Shopify », adresse en .myshopify.com).
+Wintg est prévenu sur Telegram ; la liste : `php artisan shopify:demandes`. Ensuite, une seule commande (répétée
+avec succès le 4 nov. 2026 sur la boutique d'essai, app « Tchin - essai-auto ») :
+
+```bash
+cd travail/integrations/shopify/app && bash nouveau-marchand.sh <nom-court> <xxx.myshopify.com> <id de la demande>
+```
+
+1. elle crée l'app dans le Dev Dashboard (organisation WINTG) ;
+2. elle attend les 2 réglages que Shopify ne laisse faire qu'à la main, dans le Partner Dashboard (liens affichés) :
+   Distribution › **Custom distribution** › domaine du marchand › Generate link (décocher « multi-store Plus ») ;
+   API access requests › **Allow network access** (accordé tout de suite ; une app personnalisée n'a pas à déclarer
+   les données protégées) ;
+3. elle déploie configuration, webhooks et blocs ;
+4. elle pose la clé secrète sur tchin.tech **sans l'afficher** (lue chez Shopify par `app env show`, envoyée par ssh
+   sur l'entrée standard de `shopify:app-cle`) ;
+5. avec le lien d'installation collé : `shopify:demandes --prete=ID` envoie le lien au marchand par e-mail, et le
+   bouton « Installer » apparaît sur sa page.
+
+Le marchand installe, arrive sur tchin.tech/shopify (connexion Tchin), relie la boutique à son application Tchin,
+choisit Test ou Réel, puis dans Shopify :
    - Réglages › Paiements › Moyens de paiement manuels › « Tchin » (même nom que sur tchin.tech) ;
    - Réglages › Checkout › Personnaliser : bloc « Payer avec Tchin » sur la page de remerciement et la page
      « État de la commande » ;
@@ -57,4 +60,22 @@ sert aux boutiques d'essai et servira à la caisse officielle.
 En mode test, une vraie commande n'est jamais marquée payée (seulement les commandes d'essai et les boutiques de
 développement) : elle reçoit l'étiquette « Tchin test (non payée) ».
 
-Tchin ne rembourse pas : le bouton « Rembourser » de Shopify n'envoie pas d'argent par Tchin.
+## Suivi des commandes (`shopify:suivi`, toutes les 10 min)
+
+- Rappel par e-mail au client (30 min puis 24 h après la commande) : e-mail lu chez Shopify (champ protégé « Email »,
+  accordé à l'app publique pour le développement ; une app personnalisée l'a d'office), jamais gardé.
+- Annulation après 48 h par défaut (réglable : jamais, 24 h, 48 h, 3 jours, 7 jours) : `orderCancel` (stock remis,
+  client prévenu par Shopify), lien fermé ; un paiement Mobile Money en cours fait attendre.
+- Payée après l'annulation : étiquette « Tchin payée après annulation » et message au marchand.
+- Désinstallation : jeton effacé, liens des commandes en attente fermés ; réinstallation : la boutique est à relier
+  de nouveau et **les blocs sont à remettre** (Shopify les retire). L'effacement « shop/redact » (48 h après) ne
+  supprime pas une boutique réinstallée entre-temps.
+
+Avec l'app d'attente, Tchin ne rembourse pas : le bouton « Rembourser » de Shopify n'envoie pas d'argent par Tchin.
+Avec l'app officielle : lien de retrait de la part créditée, moins les frais de retrait (voir `paiements/README.md`).
+
+## Essais
+
+`serveur/essai_shopify.php` (signatures, préparation, marquage), `serveur/essai_suivi.php` (rappels, annulation),
+`serveur/essai_paiements.php` (app officielle : sessions, mTLS avec le vrai certificat de Shopify, remboursements).
+Shopify y est simulé et tout est annulé à la fin (transaction).

@@ -6,7 +6,11 @@ use App\Models\ApiApp;
 use App\Models\PaymentLink;
 use App\Models\ShopifyBoutique;
 use App\Models\ShopifyCommande;
+use App\Models\ShopifyDemande;
+use App\Models\ShopifySession;
 use App\Services\Shopify;
+use App\Services\ShopifyPaiements;
+use App\Services\Telegram;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -28,7 +32,8 @@ class ShopifyController extends Controller
         if (! $app) {
             abort(403);
         }
-        $b = ShopifyBoutique::where('domaine', $domaine)->first();
+        $sorte = $app['sorte'] ?? 'attente';
+        $b = ShopifyBoutique::where('domaine', $domaine)->where('sorte', $sorte)->first();
         // Pas encore installée, sans jeton valable (ou d'avant les jetons qui expirent), désinstallée, ou installée par une
         // autre app (nouvelle app du marchand) : l'autorisation.
         if (! $b || ! $b->jeton_renouvellement || ! Shopify::jeton($b) || $b->desinstallee_le || ($b->client_id && $b->client_id !== $app['client_id'])) {
@@ -55,8 +60,10 @@ class ShopifyController extends Controller
         if (! $acces) {
             abort(502, 'Shopify n’a pas donné l’accès. Réessayez depuis votre administration Shopify.');
         }
-        $b = ShopifyBoutique::firstOrNew(['domaine' => $domaine]);
-        $b->forceFill(['client_id' => $app['client_id'], 'installee_le' => now(), 'desinstallee_le' => null] + $acces)->save();
+        $b = ShopifyBoutique::firstOrNew(['domaine' => $domaine, 'sorte' => $app['sorte'] ?? 'attente']);
+        // Réinstallée après une désinstallation : elle est reliée de nouveau (la boutique a pu changer de mains).
+        $relier = $b->exists && $b->desinstallee_le ? ['user_id' => null, 'api_app_id' => null] : [];
+        $b->forceFill(['client_id' => $app['client_id'], 'installee_le' => now(), 'desinstallee_le' => null] + $relier + $acces)->save();
         Shopify::lireBoutique($b);
 
         return $this->versLaPage($b);
@@ -65,6 +72,12 @@ class ShopifyController extends Controller
     private function versLaPage(ShopifyBoutique $b)
     {
         if ($b->user_id) {
+            if ($b->sorte === 'paiements' && $b->prete()) {
+                ShopifyPaiements::configurer($b);
+
+                return redirect()->away(ShopifyPaiements::pageShopify($b));
+            }
+
             return redirect()->route('shopify');
         }
         // Pas encore reliée à un compte : un jeton à usage unique (1 heure), puis la connexion à Tchin.
@@ -85,12 +98,12 @@ class ShopifyController extends Controller
         }
         $sujet = (string) $request->header('X-Shopify-Topic');
         $d = json_decode($corps, true) ?: [];
-        $b = $domaine ? ShopifyBoutique::where('domaine', $domaine)->first() : null;
+        $b = $domaine ? ShopifyBoutique::where('domaine', $domaine)->where('sorte', $app['sorte'] ?? 'attente')->first() : null;
 
         switch ($sujet) {
             case 'orders/create':
                 // Le lien est préparé dès la commande (la page de confirmation le retrouve tout de suite).
-                if ($b && $b->prete() && isset($d['id']) && Shopify::avecTchin($b, ['paymentGatewayNames' => $d['payment_gateway_names'] ?? []])) {
+                if ($b && $b->sorte === 'attente' && $b->prete() && isset($d['id']) && Shopify::avecTchin($b, ['paymentGatewayNames' => $d['payment_gateway_names'] ?? []])) {
                     $r = Shopify::preparer($b, (int) $d['id']);
                     if (is_string($r)) {
                         Log::info('Shopify : commande '.$d['id'].' de '.$domaine.' non préparée : '.$r);
@@ -101,16 +114,25 @@ class ShopifyController extends Controller
                 // Seulement si c'est l'app qui a installé la boutique (une ancienne app désinstallée ne coupe rien).
                 if ($b && (! $b->client_id || $b->client_id === $app['client_id'])) {
                     $b->forceFill(['jeton_acces' => null, 'jeton_expire' => null, 'jeton_renouvellement' => null, 'renouvellement_expire' => null, 'desinstallee_le' => now()])->save();
+                    // Plus de paiement possible pour ses commandes en attente : elles ne pourraient plus être marquées payées.
+                    PaymentLink::whereIn('id', ShopifyCommande::where('shopify_boutique_id', $b->id)->where('statut', 'pending')->whereNotNull('payment_link_id')->pluck('payment_link_id'))
+                        ->update(['active' => false]);
                 }
                 break;
             case 'customers/redact':
                 // Rien sur les clients n'est gardé ; les lignes de leurs commandes partent quand même.
                 if ($b) {
                     ShopifyCommande::where('shopify_boutique_id', $b->id)->whereIn('commande_id', array_map('intval', (array) ($d['orders_to_redact'] ?? [])))->delete();
+                    // L'app officielle garde l'e-mail du client (pour un remboursement) : effacé.
+                    ShopifySession::where('shopify_boutique_id', $b->id)->whereNotNull('email')->where('created_at', '<', now()->subDays(1))
+                        ->update(['email' => null]);
                 }
                 break;
             case 'shop/redact':
-                $b?->delete();
+                // 48 h après la désinstallation : effacée, sauf si la boutique a réinstallé l'app entre-temps.
+                if ($b && $b->desinstallee_le) {
+                    $b->delete();
+                }
                 break;
             case 'customers/data_request':
             default:
@@ -132,7 +154,7 @@ class ShopifyController extends Controller
     {
         $domaine = Shopify::domaine($request->query('shop'));
         $id = self::idCommande($request->query('commande'));
-        $b = $domaine ? ShopifyBoutique::where('domaine', $domaine)->first() : null;
+        $b = ShopifyBoutique::attente($domaine);
         if (! $b || ! $id) {
             return response()->view('shopify.message', ['message' => 'Commande introuvable.'], 404);
         }
@@ -151,7 +173,7 @@ class ShopifyController extends Controller
     public function merci(Request $request)
     {
         $domaine = Shopify::domaine($request->query('shop'));
-        $b = $domaine ? ShopifyBoutique::where('domaine', $domaine)->first() : null;
+        $b = ShopifyBoutique::attente($domaine);
 
         return response()->view('shopify.message', [
             'titre'    => 'Merci, votre paiement est envoyé.',
@@ -166,7 +188,7 @@ class ShopifyController extends Controller
         $domaine = Shopify::domaine($request->query('shop'));
         $id = self::idCommande($request->query('commande'));
         $reponse = ['tchin' => false, 'statut' => 'inconnue'];
-        $b = $domaine && $id ? ShopifyBoutique::where('domaine', $domaine)->first() : null;
+        $b = $id ? ShopifyBoutique::attente($domaine) : null;
         if ($b && $b->prete()) {
             $c = ShopifyCommande::where('shopify_boutique_id', $b->id)->where('commande_id', $id)->first();
             if ($c) {
@@ -174,7 +196,8 @@ class ShopifyController extends Controller
                     Shopify::synchroniser($c, 'page');
                     $c->refresh();
                 }
-                $reponse = ['tchin' => true, 'statut' => in_array($c->statut, ['marquee', 'test'], true) ? 'payee' : 'a_payer'];
+                $reponse = in_array($c->statut, ['cancelled', 'reglee'], true) ? ['tchin' => false, 'statut' => 'non']
+                    : ['tchin' => true, 'statut' => in_array($c->statut, ['marquee', 'test'], true) ? 'payee' : 'a_payer'];
             } else {
                 // Pas encore vue (le webhook arrive après la page) : la commande est lue chez Shopify, au plus une fois par minute.
                 $avec = Cache::remember('shopify-avec-'.$b->id.'-'.$id, 60, function () use ($b, $id) {
@@ -198,6 +221,8 @@ class ShopifyController extends Controller
         $c = $lien ? ShopifyCommande::where('payment_link_id', $lien->id)->first() : null;
         if ($c) {
             Shopify::synchroniser($c, 'webhook');
+        } elseif ($lien && ($s = ShopifySession::where('sorte', 'paiement')->where('payment_link_id', $lien->id)->first())) {
+            ShopifyPaiements::suivre($s, 'webhook');
         }
 
         return response()->json(['ok' => true]);
@@ -218,6 +243,7 @@ class ShopifyController extends Controller
             'apps'      => ApiApp::where('user_id', $u->id)->orderBy('name')->get(['id', 'name']),
             'aRelier'   => $aRelier,
             'pret'      => Shopify::prete(),
+            'demandes'  => ShopifyDemande::where('user_id', $u->id)->whereIn('statut', ['nouvelle', 'prete', 'refusee'])->latest('id')->limit(5)->get(),
         ]);
     }
 
@@ -231,6 +257,13 @@ class ShopifyController extends Controller
             return redirect()->route('shopify')->withErrors(['shopify' => 'Ce lien a expiré : rouvrez l’app Tchin depuis votre administration Shopify.']);
         }
         $b->forceFill(['user_id' => $u->id, 'api_app_id' => $app->id, 'liaison' => null, 'liaison_expire' => null])->save();
+        if ($b->sorte === 'paiements') {
+            if (! ShopifyPaiements::configurer($b->refresh())) {
+                return redirect()->route('shopify')->withErrors(['shopify' => 'Boutique reliée, mais Shopify n’a pas encore accepté l’activation : rouvrez l’app Tchin depuis Shopify.']);
+            }
+
+            return redirect()->away(ShopifyPaiements::pageShopify($b));
+        }
 
         return redirect()->route('shopify')->with('ok', 'La boutique '.($b->nom ?: $b->domaine).' est reliée à votre compte.');
     }
@@ -242,12 +275,15 @@ class ShopifyController extends Controller
             'app'       => 'required|integer',
             'mode'      => 'required|in:test,live',
             'nom_moyen' => 'required|string|min:2|max:80',
+            'relance'   => 'required|in:0,1',
+            'annuler'   => 'required|in:0,24,48,72,168',
         ]);
         $app = ApiApp::where('id', $data['app'])->where('user_id', $request->user()->id)->first();
         if (! $app) {
             return back()->withErrors(['shopify' => 'Application introuvable.']);
         }
-        $boutique->forceFill(['api_app_id' => $app->id, 'mode' => $data['mode'], 'nom_moyen' => trim(strip_tags($data['nom_moyen']))])->save();
+        $boutique->forceFill(['api_app_id' => $app->id, 'mode' => $data['mode'], 'nom_moyen' => trim(strip_tags($data['nom_moyen'])),
+            'relance' => $data['relance'] === '1', 'annuler_apres' => (int) $data['annuler']])->save();
 
         return back()->with('ok', 'Réglages enregistrés.');
     }
@@ -258,5 +294,105 @@ class ShopifyController extends Controller
         $boutique->forceFill(['user_id' => null, 'api_app_id' => null])->save();
 
         return back()->with('ok', 'La boutique n’est plus reliée à votre compte. Désinstallez aussi l’app Tchin dans Shopify.');
+    }
+
+    /**
+     * Un marchand demande l'app Tchin de sa boutique (Shopify n'en autorise qu'une boutique par app) : Wintg est
+     * prévenu, prépare l'app, et le lien d'installation arrive par e-mail et sur cette page (shopify:demandes).
+     */
+    public function demande(Request $request)
+    {
+        $domaine = Shopify::domaine($request->input('domaine'));
+        if (! $domaine) {
+            return back()->withErrors(['shopify' => 'Indiquez l’adresse en .myshopify.com de votre boutique (Shopify › Réglages › Domaines).'])->withInput();
+        }
+        $u = $request->user();
+        if (ShopifyBoutique::where('domaine', $domaine)->where('user_id', $u->id)->exists()) {
+            return back()->with('ok', 'Cette boutique est déjà reliée à votre compte.');
+        }
+        if (ShopifyDemande::where('user_id', $u->id)->where('statut', 'nouvelle')->count() >= 3) {
+            return back()->withErrors(['shopify' => 'Vous avez déjà 3 demandes en cours : Wintg vous répond au plus vite.']);
+        }
+        $d = ShopifyDemande::firstOrNew(['user_id' => $u->id, 'domaine' => $domaine]);
+        if ($d->exists && $d->statut === 'prete') {
+            return back()->with('ok', 'L’app de cette boutique est déjà prête : installez-la avec le bouton ci-dessous.');
+        }
+        $d->forceFill(['statut' => 'nouvelle', 'note' => null])->save();
+        (new Telegram)->message('🛍 <b>Shopify</b> : demande d’app #'.$d->id.' pour '.e($domaine).' ('.e($u->email).'). php artisan shopify:demandes');
+        Log::info('Shopify : demande d’app #'.$d->id.' pour '.$domaine.' (compte #'.$u->id.').');
+
+        return back()->with('ok', 'Demande envoyée : Wintg prépare l’app de votre boutique et vous envoie son lien par e-mail.');
+    }
+
+    // ------------------------------------------------------------------ l'app officielle (Payments Partner)
+
+    /** La boutique de l'app officielle qui appelle (en-tête Shopify-Shop-Domain), si l'appel vient bien de Shopify. */
+    private function boutiquePaiements(Request $request): ?ShopifyBoutique
+    {
+        if (! ShopifyPaiements::app() || ! ShopifyPaiements::mtls($request)) {
+            return null;
+        }
+        $domaine = Shopify::domaine($request->header('Shopify-Shop-Domain'));
+
+        return $domaine ? ShopifyBoutique::where('domaine', $domaine)->where('sorte', 'paiements')->whereNull('desinstallee_le')->first() : null;
+    }
+
+    /** Shopify ouvre une session de paiement : l'adresse de la page de paiement Tchin. */
+    public function paiementSession(Request $request)
+    {
+        $b = $this->boutiquePaiements($request);
+        if (! $b) {
+            return response()->json(['error' => 'Refusé.'], 401);
+        }
+        [$code, $corps] = ShopifyPaiements::session($b, (array) $request->json()->all());
+
+        return response()->json((object) $corps, $code);
+    }
+
+    /** Shopify ouvre une session de remboursement : 201, puis le lien de retrait du client. */
+    public function remboursementSession(Request $request)
+    {
+        $b = $this->boutiquePaiements($request);
+        if (! $b) {
+            return response()->json(['error' => 'Refusé.'], 401);
+        }
+        [$code, $corps] = ShopifyPaiements::remboursement($b, (array) $request->json()->all());
+
+        return $code === 201 ? response('', 201) : response()->json((object) $corps, $code);
+    }
+
+    /**
+     * Le client revient de la page de paiement Tchin : payé → la page de Shopify ; Mobile Money à valider → on attend
+     * un peu (la page se recharge), puis Shopify met la commande en attente ; rien payé → réessayer ou revenir à la caisse.
+     */
+    public function paiementRetour(Request $request, string $jeton)
+    {
+        $s = ShopifySession::where('sorte', 'paiement')->where('jeton', $jeton)->first();
+        if (! $s) {
+            return response()->view('shopify.message', ['message' => 'Paiement introuvable.'], 404);
+        }
+        $tx = \App\Models\Transaction::where('payment_link_id', $s->payment_link_id)->latest('id')->first();
+        // Mobile Money à valider depuis plus d'une minute et demie : la commande passe « en attente » chez Shopify.
+        $attendre = $tx && $tx->status === 'pending' && $tx->created_at->lt(now()->subSeconds(90));
+        ShopifyPaiements::suivre($s, 'retour', $attendre);
+        $s->refresh();
+        if ($s->suite_url && in_array($s->statut, ['resolue', 'en_attente', 'rejetee'], true)) {
+            return redirect()->away($s->suite_url);
+        }
+        if ($tx && $tx->status === 'pending') {
+            return response()->view('shopify.message', [
+                'titre'    => 'Validez le paiement sur votre téléphone',
+                'message'  => 'Tchin attend la confirmation de votre opérateur. Cette page se met à jour toute seule.',
+                'boutique' => $s->boutique,
+                'recharger' => 5,
+            ]);
+        }
+
+        return response()->view('shopify.message', [
+            'titre'    => 'Le paiement n’est pas terminé',
+            'message'  => 'Vous pouvez réessayer, ou revenir à la caisse pour choisir un autre moyen de paiement.',
+            'boutique' => $s->boutique,
+            'actions'  => [['Réessayer', $s->paymentLink?->url()], ['Revenir à la caisse', $s->annuler_url]],
+        ]);
     }
 }
