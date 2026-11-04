@@ -35,9 +35,11 @@
         'claude' => ['Ajouter Tchin à Claude', 'claude'],
         'telegram' => ['Ajouter Tchin à Telegram', null],
     ];
-    // La fiche de Tchin dans l'annuaire de l'outil, une fois publiée (ChatGPT : 3 nov. 2026). Sans fiche, le bouton ne fait rien.
+    // La fiche de Tchin dans l'annuaire de l'outil, une fois publiée (ChatGPT : 3 nov. 2026 ; Telegram : le bot @tchin_ia_bot,
+    // 4 nov.). Sans fiche (Claude : en cours d'examen chez Anthropic), le bouton est grisé et ne se clique pas.
     $fiches = [
         'chatgpt' => 'https://chatgpt.com/plugins/plugin_asdk_app_6ae79de462448191ae1cc7d6041b2bd9',
+        'telegram' => 'https://t.me/tchin_ia_bot',
     ];
     // Claude Code et CLI : le prompt à copier dans l'assistant (le cadre n'en montre que le début, Copier copie tout)
     $prompts = [
@@ -132,7 +134,7 @@ TXT;
                     @if (isset($fiches[$cle]))
                         <a class="bouton bouton--principal" href="{{ $fiches[$cle] }}" target="_blank" rel="noopener">{{ $ajouter }} <span class="fleche" aria-hidden="true">→</span></a>
                     @else
-                        <a class="bouton bouton--principal" href="#" x-on:click.prevent>{{ $ajouter }} <span class="fleche" aria-hidden="true">→</span></a>
+                        <span class="bouton bouton--principal mcp-attente" aria-disabled="true">{{ $ajouter }} <span class="fleche" aria-hidden="true">→</span></span>
                     @endif
                     @if ($aide)
                         <button type="button" class="bouton bouton--contour-clair" x-on:click="aide = '{{ $aide }}'">Comment l’ajouter à {{ $cle === 'chatgpt' ? 'ChatGPT' : 'Claude' }}</button>
@@ -229,6 +231,8 @@ TXT;
         .vt .mcp-logo--tchin img { width: 78%; height: 78%; }
         .vt .mcp-logo--chatgpt { background: #FFFFFF; }
         .vt .mcp-logo--claude { background: #F6F1E9; }
+        /* Pas encore accepté dans l'annuaire de l'outil : le bouton reste visible, grisé, sans clic. */
+        .vt .mcp-attente { opacity: .45; cursor: not-allowed; pointer-events: none; }
         .vt .mcp-logo--telegram { background: #FFFFFF; }
         .vt .mcp-logo--telegram svg { width: 80%; height: 80%; }
         .vt .mcp-logo--image { background: none; }
