@@ -204,6 +204,9 @@ class TelegramAssistant
     private static function message(TelegramCompte $c, array $m): void
     {
         $texte = trim(str_replace("\r\n", "\n", (string) ($m['text'] ?? $m['caption'] ?? '')));
+        if (self::boutonBas($c, $texte)) {
+            return;
+        }
         if (($bouton = self::boutonDuBas($texte)) && self::commande($c, $bouton, '')) {
             return;
         }
@@ -323,10 +326,10 @@ class TelegramAssistant
 
     // ------------------------------------------------------------------ la discussion simple (4 nov. 2026)
 
-    /** Le seul bouton : « Se connecter » sous un message, quand aucun compte n'est connecté. */
+    /** Sans compte : le clavier du bas sans compte (« 🔐 Se connecter »…). Connecté : rien à changer. */
     public static function clavier(bool $connecte): ?array
     {
-        return $connecte ? null : ['inline_keyboard' => [[['text' => '🔐 Se connecter', 'callback_data' => 'c:connexion']]]];
+        return $connecte ? null : self::clavierBas('principal', null);
     }
 
     /** Les quelques mots qu'on écrit tels quels (« se connecter », « se déconnecter »…) : ce qu'ils demandent. */
@@ -357,16 +360,14 @@ class TelegramAssistant
                     $prenom = mb_convert_case($prenom, MB_CASE_TITLE); // « DOOGEE » → « Doogee »
                 }
                 $bonjour = $prenom !== '' ? 'Bonjour '.e($prenom).' 👋' : 'Bonjour 👋';
-                [, $menu] = self::menu('principal', $u);
                 self::envoyerHtml($c->chat_id, $u
-                    ? $bonjour."\n\nContent de vous revoir, <b>".e(self::qui($u))."</b>.\nQue voulez-vous faire ? Choisissez, ou écrivez-moi."
-                    : $bonjour."\n\nJe suis <b>Letou</b>, l’assistant de Tchin.\nÉcrivez votre question, envoyez une note vocale, ou choisissez :",
-                    ['inline_keyboard' => $menu]);
+                    ? $bonjour."\n\nContent de vous revoir, <b>".e(self::qui($u))."</b>.\nChoisissez en bas, ou écrivez-moi."
+                    : $bonjour."\n\nJe suis <b>Letou</b>, l’assistant de Tchin.\nÉcrivez votre question, envoyez une note vocale, ou choisissez en bas.",
+                    self::clavierBas('principal', $u));
 
                 return true;
             case 'menu':
-                [$texte, $menu] = self::menu('principal', $u);
-                self::envoyerHtml($c->chat_id, $texte, ['inline_keyboard' => $menu]);
+                self::envoyerHtml($c->chat_id, '☰ Menu principal.', self::clavierBas('principal', $u));
 
                 return true;
             case 'aide':
@@ -375,8 +376,8 @@ class TelegramAssistant
                     ."• Répondre à vos questions sur Tchin (frais, pays, réseaux, délais, API)\n"
                     ."• Vérifier un paiement avec son lien tchin.tech/pay/…\n"
                     ."• Connecté et vérifié : vos soldes, vos ventes, vos liens de paiement, vos retraits, vos applications\n\n"
-                    ."Écrivez-moi simplement, ou envoyez une note vocale, une photo, un document. Le menu (☰ Menu sous mes réponses, ou écrivez « menu ») vous mène à tout.\n\n"
-                    .'Je ne vous demanderai jamais votre Tchin PIN par écrit : il se tape sur le clavier à boutons qui apparaît pour confirmer.', self::boutonMenu());
+                    ."Écrivez-moi simplement, ou envoyez une note vocale, une photo, un document. Les boutons en bas vous mènent à tout (écrivez « menu » pour revenir au menu principal).\n\n"
+                    .'Je ne vous demanderai jamais votre Tchin PIN par écrit : il se tape sur le clavier à boutons qui apparaît pour confirmer.', self::clavierBas('principal', $u));
 
                 return true;
             case 'connexion':
@@ -406,13 +407,13 @@ class TelegramAssistant
                 };
                 self::envoyerHtml($c->chat_id, '<b>Compte connecté</b>'."\n\n".'Tchin ID : '.e((string) ($u->tchinId() ?: '-'))."\n"
                     .'Entreprise : '.e((string) ($u->business_name ?: '-'))."\n".'E-mail : '.e(self::masquer((string) $u->email))."\n".'Identité : '.$kyc
-                    .($u->blocked ? "\nCompte : suspendu" : ''), self::boutonMenu());
+                    .($u->blocked ? "\nCompte : suspendu" : ''), self::clavierBas('compte', $u));
 
                 return true;
             case 'nouveau':
                 self::abandonnerTout($c);
                 $c->forceFill(['discussion_id' => null, 'reponse_id' => null])->save();
-                self::envoyerHtml($c->chat_id, '🆕 Nouvelle discussion. Je vous écoute.', self::boutonMenu());
+                self::envoyerHtml($c->chat_id, '🆕 Nouvelle discussion. Je vous écoute.', self::clavierBas('principal', $u));
 
                 return true;
             case 'annuler':
@@ -426,7 +427,7 @@ class TelegramAssistant
         return false;
     }
 
-    // ------------------------------------------------------------------ les menus (4 nov. 2026 : sans « / », des boutons sous les messages)
+    // ------------------------------------------------------------------ les menus : le clavier fixé en bas (4 nov. 2026, sans « / »)
 
     /** Ce que les boutons demandent à Letou, comme si la personne l'avait écrit. f- : tout le monde ; s- : compte suspendu ; le reste : compte vérifié. */
     private const DEMANDES = [
@@ -442,11 +443,45 @@ class TelegramAssistant
         'f-pays' => 'Dans quels pays et avec quels réseaux marche Tchin ?', 'f-kyc' => 'Comment vérifier mon identité ?', 'f-securite' => 'Comment protéger mon compte ?', 'f-site' => 'Comment ajouter Tchin à mon site ou à mon application ?',
     ];
 
-    /** Le petit bouton sous chaque réponse. */
-    public static function boutonMenu(): array
-    {
-        return ['inline_keyboard' => [[['text' => '☰ Menu', 'callback_data' => 'm:principal']]]];
-    }
+    /** Les menus du clavier du bas : le principal selon le compte, puis les sous-menus (avec « ⬅️ Retour »). */
+    private const MENUS = [
+        'public' => [['🔐 Se connecter'], ['❓ Questions fréquentes', '🔎 Vérifier un paiement'], ['💬 Parler à l’équipe', 'ℹ️ Ce que je sais faire']],
+        'letou' => [['💰 Mes soldes', '🧾 Mes ventes'], ['🔗 Liens de paiement', '💸 Retirer et envoyer'], ['📊 Rapports', '🧑‍💻 Développeurs'],
+            ['👤 Mon compte', '❓ Aide'], ['🆕 Nouvelle discussion', '🚪 Se déconnecter']],
+        'suspendu' => [['❓ Pourquoi suspendu ?'], ['📨 Demander le déblocage', '📋 Ma demande'], ['👤 Mon compte', '💬 Parler à l’équipe'], ['🆕 Nouvelle discussion', '🚪 Se déconnecter']],
+        'nonverifie' => [['🪪 Vérifier mon identité', '❓ Questions fréquentes'], ['👤 Mon compte', '💬 Parler à l’équipe'], ['🆕 Nouvelle discussion', '🚪 Se déconnecter']],
+        'faq' => [['Les frais', 'Pays et réseaux'], ['Paiement pas arrivé', 'Retirer mon argent'], ['Créer un compte', 'Vérifier mon identité'], ['Sécurité du compte', 'Tchin sur mon site'], ['⬅️ Retour']],
+        'ventes' => [['Ventes d’aujourd’hui', 'Ventes de la semaine'], ['Ventes du mois', 'Dernières opérations'], ['⬅️ Retour']],
+        'liens' => [['➕ Créer un lien', '📋 Mes liens'], ['🧾 Créer un formulaire', '📨 Envoyer un lien'], ['⬅️ Retour']],
+        'argent' => [['📱 Retrait Mobile Money', '👤 Envoyer à un Tchin ID'], ['🔄 Entre mes soldes', '✉️ Lien de retrait'], ['⬅️ Retour']],
+        'rapports' => [['Rapport de la semaine', 'Rapport du mois'], ['Relevé PDF', 'Bilan du compte'], ['⬅️ Retour']],
+        'dev' => [['Mes applications', 'Créer une application'], ['Comptes de test', 'Tchin dans mon IA'], ['⬅️ Retour']],
+        'compte' => [['🎁 Mon cashback', '🤝 Mon parrainage'], ['⬅️ Retour']],
+    ];
+
+    /** Le titre qu'on écrit quand un sous-menu s'ouvre. */
+    private const TITRES = [
+        'faq' => '❓ <b>Questions fréquentes</b> : choisissez en bas.', 'ventes' => '🧾 <b>Mes ventes</b> : quelle période ?', 'liens' => '🔗 <b>Liens de paiement</b> : que voulez-vous faire ?',
+        'argent' => '💸 <b>Retirer et envoyer</b> : choisissez en bas.', 'rapports' => '📊 <b>Rapports</b> : lequel ?', 'dev' => '🧑‍💻 <b>Développeurs</b> : choisissez en bas.',
+    ];
+
+    /** Ce que fait chaque bouton du bas : ouvrir un menu, faire une chose, ou poser une demande à Letou (DEMANDES). */
+    private const LIBELLES = [
+        '🔐 Se connecter' => ['faire', 'connexion'], '❓ Questions fréquentes' => ['menu', 'faq'], '❓ Aide' => ['menu', 'faq'], '🔎 Vérifier un paiement' => ['faire', 'verifier'],
+        '💬 Parler à l’équipe' => ['faire', 'equipe'], 'ℹ️ Ce que je sais faire' => ['faire', 'aide'], '⬅️ Retour' => ['menu', 'principal'],
+        '💰 Mes soldes' => ['demande', 'soldes'], '🧾 Mes ventes' => ['menu', 'ventes'], '🔗 Liens de paiement' => ['menu', 'liens'], '💸 Retirer et envoyer' => ['menu', 'argent'],
+        '📊 Rapports' => ['menu', 'rapports'], '🧑‍💻 Développeurs' => ['menu', 'dev'], '👤 Mon compte' => ['faire', 'compte'], '🆕 Nouvelle discussion' => ['faire', 'nouveau'],
+        '🚪 Se déconnecter' => ['faire', 'deconnexion'], '🪪 Vérifier mon identité' => ['faire', 'identite'],
+        '❓ Pourquoi suspendu ?' => ['demande', 's-raison'], '📨 Demander le déblocage' => ['demande', 's-demande'], '📋 Ma demande' => ['demande', 's-etat'],
+        'Les frais' => ['demande', 'f-frais'], 'Pays et réseaux' => ['demande', 'f-pays'], 'Paiement pas arrivé' => ['demande', 'f-paiement'], 'Retirer mon argent' => ['demande', 'f-retirer'],
+        'Créer un compte' => ['demande', 'f-compte'], 'Vérifier mon identité' => ['demande', 'f-kyc'], 'Sécurité du compte' => ['demande', 'f-securite'], 'Tchin sur mon site' => ['demande', 'f-site'],
+        'Ventes d’aujourd’hui' => ['demande', 'v-jour'], 'Ventes de la semaine' => ['demande', 'v-semaine'], 'Ventes du mois' => ['demande', 'v-mois'], 'Dernières opérations' => ['demande', 'v-dernieres'],
+        '➕ Créer un lien' => ['demande', 'l-creer'], '📋 Mes liens' => ['demande', 'l-liste'], '🧾 Créer un formulaire' => ['demande', 'l-formulaire'], '📨 Envoyer un lien' => ['demande', 'l-envoyer'],
+        '📱 Retrait Mobile Money' => ['demande', 'r-momo'], '👤 Envoyer à un Tchin ID' => ['demande', 'r-tchin'], '🔄 Entre mes soldes' => ['demande', 'r-deplacer'], '✉️ Lien de retrait' => ['demande', 'r-lien'],
+        'Rapport de la semaine' => ['demande', 'p-semaine'], 'Rapport du mois' => ['demande', 'p-mois'], 'Relevé PDF' => ['demande', 'p-releve'], 'Bilan du compte' => ['demande', 'p-bilan'],
+        'Mes applications' => ['demande', 'd-apps'], 'Créer une application' => ['demande', 'd-creer'], 'Comptes de test' => ['demande', 'd-test'], 'Tchin dans mon IA' => ['demande', 'd-mcp'],
+        '🎁 Mon cashback' => ['demande', 'c-cashback'], '🤝 Mon parrainage' => ['demande', 'c-parrainage'],
+    ];
 
     /** Qui écrit : sans compte, non vérifié, suspendu, ou vérifié (Letou complet). */
     private static function profil(?User $u): string
@@ -454,91 +489,42 @@ class TelegramAssistant
         return ! $u ? 'public' : ($u->blocked ? 'suspendu' : (CompteActif::pourIA($u) ? 'letou' : 'nonverifie'));
     }
 
-    /** Le texte et les rangées de boutons d'un menu. */
-    private static function menu(string $cle, ?User $u): array
+    /** Le clavier fixé en bas : un menu (le principal, ou un sous-menu permis à ce compte). */
+    public static function clavierBas(string $menu, ?User $u): array
     {
         $p = self::profil($u);
-        $b = fn (string $t, string $v) => ['text' => $t, 'callback_data' => 'm:'.$v];
-        $lien = fn (string $t, string $h) => ['text' => $t, 'url' => $h];
-        $retour = [$b('⬅️ Retour', 'principal')];
-        $equipe = $lien('💬 Parler à l’équipe', 'https://wa.me/22873384990');
-        $faq = [[$b('Les frais', 'q:f-frais'), $b('Pays et réseaux', 'q:f-pays')], [$b('Paiement pas arrivé', 'q:f-paiement'), $b('Retirer mon argent', 'q:f-retirer')],
-            [$b('Créer un compte', 'q:f-compte'), $b('Vérifier mon identité', 'q:f-kyc')], [$b('Sécurité du compte', 'q:f-securite'), $b('Tchin sur mon site', 'q:f-site')], $retour];
-        $sous = [
-            'ventes' => ['🧾 <b>Mes ventes</b>', [[$b('Aujourd’hui', 'q:v-jour'), $b('Cette semaine', 'q:v-semaine')], [$b('Ce mois-ci', 'q:v-mois'), $b('Dernières opérations', 'q:v-dernieres')], $retour]],
-            'liens' => ['🔗 <b>Liens de paiement</b>', [[$b('➕ Créer un lien', 'q:l-creer'), $b('📋 Mes liens', 'q:l-liste')], [$b('🧾 Formulaire', 'q:l-formulaire'), $b('📨 Envoyer à un client', 'q:l-envoyer')], $retour]],
-            'argent' => ['💸 <b>Retirer et envoyer</b>', [[$b('📱 Vers Mobile Money', 'q:r-momo'), $b('👤 À un Tchin ID', 'q:r-tchin')], [$b('🔄 Entre mes soldes', 'q:r-deplacer'), $b('✉️ Lien de retrait', 'q:r-lien')], $retour]],
-            'rapports' => ['📊 <b>Rapports</b>', [[$b('Ventes de la semaine', 'q:p-semaine'), $b('Ventes du mois', 'q:p-mois')], [$b('Relevé PDF', 'q:p-releve'), $b('Bilan du compte', 'q:p-bilan')], $retour]],
-            'dev' => ['🧑‍💻 <b>Développeurs</b>', [[$b('Mes applications', 'q:d-apps'), $b('Créer une application', 'q:d-creer')], [$b('Comptes de test', 'q:d-test'), $b('Tchin dans mon IA', 'q:d-mcp')], $retour]],
-            'faq' => ['❓ <b>Questions fréquentes</b>', $faq],
-        ];
-        if (isset($sous[$cle]) && ($cle === 'faq' || $p === 'letou')) {
-            return $sous[$cle];
-        }
-        if ($cle === 'compte' && $u) {
-            $kyc = match ($u->kyc_status ?? 'none') {
-                'approved' => 'vérifiée ✅', 'pending' => 'en cours d’examen ⏳', 'rejected' => 'refusée, à refaire', default => 'pas encore faite',
-            };
+        $permis = $menu === 'faq' || ($p === 'letou' && isset(self::MENUS[$menu]) && ! in_array($menu, ['public', 'letou', 'suspendu', 'nonverifie'], true));
+        $rangees = $permis ? self::MENUS[$menu] : self::MENUS[$p];
 
-            return ['👤 <b>Mon compte</b>'."\n\n".'Tchin ID : <b>'.e((string) ($u->tchinId() ?: '-')).'</b>'."\n".'Entreprise : '.e((string) ($u->business_name ?: '-'))."\n"
-                .'E-mail : '.e(self::masquer((string) $u->email))."\n".'Identité : '.$kyc.($u->blocked ? "\nCompte : suspendu" : ''),
-                array_merge($p === 'letou' ? [[$b('🎁 Mon cashback', 'q:c-cashback'), $b('🤝 Mon parrainage', 'q:c-parrainage')]] : [], [[$b('🚪 Se déconnecter', 'deconnexion')], $retour])];
-        }
-        if ($cle === 'identite') {
-            return ['🪪 <b>Vérifier mon identité</b>'."\n\n".'Elle se fait sur tchin.tech, depuis votre <b>téléphone</b> : Profil, puis Vérification d’identité (votre pièce d’identité et un selfie). Ensuite, je pourrai tout faire pour vous ici.',
-                [[$lien('Ouvrir tchin.tech', 'https://tchin.tech/profil?onglet=kyc')], [$b('Comment ça marche ?', 'q:f-kyc')], $retour]];
-        }
-        if ($cle === 'deconnexion' && $u) {
-            return ['🚪 Vous déconnecter du compte <b>'.e(self::qui($u)).'</b> ?', [[['text' => 'Oui, me déconnecter', 'callback_data' => 'c:deconnexion']], $retour]];
-        }
-
-        // Le menu principal, selon le compte.
-        return match ($p) {
-            'letou' => ['☰ <b>Menu</b> · '.e(self::qui($u)), [
-                [$b('💰 Mes soldes', 'q:soldes'), $b('🧾 Mes ventes', 'ventes')],
-                [$b('🔗 Liens de paiement', 'liens'), $b('💸 Retirer et envoyer', 'argent')],
-                [$b('📊 Rapports', 'rapports'), $b('🧑‍💻 Développeurs', 'dev')],
-                [$b('👤 Mon compte', 'compte'), $b('❓ Aide', 'faq')],
-                [$b('🆕 Nouvelle discussion', 'nouveau'), $b('🚪 Se déconnecter', 'deconnexion')],
-            ]],
-            'suspendu' => ['☰ <b>Menu</b> · compte suspendu', [
-                [$b('❓ Pourquoi mon compte est suspendu ?', 'q:s-raison')],
-                [$b('📨 Demander le déblocage', 'q:s-demande'), $b('📋 Ma demande', 'q:s-etat')],
-                [$b('👤 Mon compte', 'compte'), $equipe],
-                [$b('🆕 Nouvelle discussion', 'nouveau'), $b('🚪 Se déconnecter', 'deconnexion')],
-            ]],
-            'nonverifie' => ['☰ <b>Menu</b> · identité à vérifier', [
-                [$b('🪪 Vérifier mon identité', 'identite'), $b('❓ Questions fréquentes', 'faq')],
-                [$b('👤 Mon compte', 'compte'), $equipe],
-                [$b('🆕 Nouvelle discussion', 'nouveau'), $b('🚪 Se déconnecter', 'deconnexion')],
-            ]],
-            default => ['☰ <b>Menu</b>', [
-                [$b('🔐 Se connecter', 'connexion')],
-                [$b('❓ Questions fréquentes', 'faq'), $b('🔎 Vérifier un paiement', 'verifier')],
-                [$equipe, $lien('🌐 tchin.tech', 'https://tchin.tech')],
-            ]],
-        };
+        return ['keyboard' => array_map(fn ($r) => array_map(fn ($x) => ['text' => $x], $r), $rangees),
+            'resize_keyboard' => true, 'is_persistent' => true, 'input_field_placeholder' => 'Écrivez à Letou…'];
     }
 
-    /** Un bouton d'un menu : un sous-menu (dans le même message), ou une demande faite à Letou. */
-    private static function menuTouche(TelegramCompte $c, int $mid, string $cle): void
+    /** Un bouton du bas touché : ce qu'il fait. Rend false si le texte n'est pas un bouton. */
+    private static function boutonBas(TelegramCompte $c, string $texte): bool
     {
+        $x = self::LIBELLES[trim($texte)] ?? null;
+        if (! $x) {
+            return false;
+        }
+        [$genre, $cle] = $x;
         $u = self::utilisateur($c);
         $p = self::profil($u);
-        if (str_starts_with($cle, 'q:')) {
-            $k = substr($cle, 2);
-            $demande = self::DEMANDES[$k] ?? null;
-            $permis = $demande !== null && (str_starts_with($k, 'f-') || ($p === 'suspendu' ? str_starts_with($k, 's-') : ($p === 'letou' && ! str_starts_with($k, 's-'))));
-            if (! $permis) {
-                [$texte, $menu] = self::menu('principal', $u);
-                self::editer($c->chat_id, $mid, $texte, ['inline_keyboard' => $menu]);
+        if ($genre === 'menu') {
+            self::envoyerHtml($c->chat_id, $cle === 'principal' ? '☰ Menu principal.' : (self::TITRES[$cle] ?? '☰ Menu principal.'), self::clavierBas($cle, $u));
 
-                return;
+            return true;
+        }
+        if ($genre === 'demande') {
+            $demande = self::DEMANDES[$cle] ?? null;
+            $permis = $demande !== null && (str_starts_with($cle, 'f-') || ($p === 'suspendu' ? str_starts_with($cle, 's-') : ($p === 'letou' && ! str_starts_with($cle, 's-'))));
+            if (! $permis) {
+                self::envoyerHtml($c->chat_id, $u ? 'Ce choix n’est pas possible avec ce compte pour le moment.' : 'Connectez-vous d’abord : touchez <b>🔐 Se connecter</b>.', self::clavierBas('principal', $u));
+
+                return true;
             }
-            // Le menu se replie sur le choix ; la demande part comme un message écrit.
-            self::editer($c->chat_id, $mid, '▸ '.e($demande));
             if (! self::permis($c, $u)) {
-                return;
+                return true;
             }
             $c->forceFill(['vu_le' => now(), 'messages' => $c->messages + 1])->save();
             if ($p === 'letou' || $p === 'suspendu') {
@@ -548,28 +534,19 @@ class TelegramAssistant
                 self::publique($c, $u, $demande, null);
             }
 
-            return;
+            return true;
         }
-        if ($cle === 'connexion') {
-            self::editer($c->chat_id, $mid, '🔐 Se connecter');
-            self::demarrerConnexion($c);
-
-            return;
-        }
-        if ($cle === 'nouveau') {
-            self::abandonnerTout($c);
-            $c->forceFill(['discussion_id' => null, 'reponse_id' => null])->save();
-            self::editer($c->chat_id, $mid, '🆕 Nouvelle discussion. Je vous écoute.', self::boutonMenu());
-
-            return;
-        }
-        if ($cle === 'verifier') {
-            self::editer($c->chat_id, $mid, '🔎 Envoyez-moi le lien du paiement (tchin.tech/pay/…) ou son code : je vous dis s’il est payé.', ['inline_keyboard' => [[['text' => '⬅️ Retour', 'callback_data' => 'm:principal']]]]);
-
-            return;
-        }
-        [$texte, $menu] = self::menu($cle, $u);
-        self::editer($c->chat_id, $mid, $texte, ['inline_keyboard' => $menu]);
+        // Les choses à faire
+        return match ($cle) {
+            'connexion', 'compte', 'nouveau', 'deconnexion' => self::commande($c, $cle, ''),
+            'aide' => self::commande($c, 'aide', ''),
+            'verifier' => (bool) self::envoyerHtml($c->chat_id, '🔎 Envoyez-moi le lien du paiement (tchin.tech/pay/…) ou son code : je vous dis s’il est payé.'),
+            'equipe' => (bool) self::envoyerHtml($c->chat_id, '💬 L’équipe Tchin vous répond sur WhatsApp, au <b>+228 73 38 49 90</b>.',
+                ['inline_keyboard' => [[['text' => 'Écrire sur WhatsApp', 'url' => 'https://wa.me/22873384990']]]]),
+            'identite' => (bool) self::envoyerHtml($c->chat_id, '🪪 <b>Vérifier mon identité</b>'."\n\n".'Elle se fait sur tchin.tech, depuis votre <b>téléphone</b> : Profil, puis Vérification d’identité (votre pièce d’identité et un selfie). Ensuite, je pourrai tout faire pour vous ici.',
+                ['inline_keyboard' => [[['text' => 'Ouvrir tchin.tech', 'url' => 'https://tchin.tech/profil?onglet=kyc']]]]),
+            default => false,
+        };
     }
 
     // ------------------------------------------------------------------ la connexion (e-mail + code)
@@ -700,8 +677,7 @@ class TelegramAssistant
             : (CompteActif::pourIA($u)
                 ? 'Je peux maintenant lire vos soldes et vos ventes, créer vos liens de paiement, faire vos retraits… Tout ce qui fait sortir de l’argent se confirme avec votre Tchin PIN, sur un clavier à boutons. Que voulez-vous faire ?'
                 : 'Votre identité n’est pas encore vérifiée : faites-la sur tchin.tech depuis votre téléphone (Profil, Vérification d’identité). Ensuite, je pourrai tout faire pour vous ici.');
-        [, $menu] = self::menu('principal', $u);
-        self::envoyerHtml($c->chat_id, '✅ <b>Connecté</b> : '.e(self::qui($u))."\n\n".e($suite), ['inline_keyboard' => $menu]);
+        self::envoyerHtml($c->chat_id, '✅ <b>Connecté</b> : '.e(self::qui($u))."\n\n".e($suite), self::clavierBas('principal', $u));
     }
 
     // ------------------------------------------------------------------ Letou sur le compte (le même que sur tchin.tech)
@@ -772,11 +748,10 @@ class TelegramAssistant
             $morceaux = ['Je suis là. Que voulez-vous faire ?'];
         }
         foreach ($morceaux as $i => $h) {
-            $menu = $i === count($morceaux) - 1 && ! $carte ? self::boutonMenu() : null;
-            if ($i === 0 && $attente && self::editer($c->chat_id, $attente, $h, $menu)) {
+            if ($i === 0 && $attente && self::editer($c->chat_id, $attente, $h)) {
                 continue;
             }
-            self::envoyerHtml($c->chat_id, $h, $menu);
+            self::envoyerHtml($c->chat_id, $h);
         }
         if (! $morceaux && $attente) {
             self::api('deleteMessage', ['chat_id' => $c->chat_id, 'message_id' => $attente]);
@@ -838,9 +813,9 @@ class TelegramAssistant
 
             return;
         }
-        if (str_starts_with($data, 'm:')) {
+        if (str_starts_with($data, 'm:')) { // un ancien menu sous un message (avant le clavier du bas)
             $repondre();
-            self::menuTouche($c, $mid, substr($data, 2));
+            self::envoyerHtml($c->chat_id, '☰ Le menu est maintenant en bas, à la place du clavier.', self::clavierBas('principal', self::utilisateur($c)));
 
             return;
         }
@@ -854,8 +829,7 @@ class TelegramAssistant
             self::abandonnerTout($c);
             $c->delier();
             self::editer($c->chat_id, $mid, 'Vous êtes déconnecté de votre compte Tchin.');
-            [, $menu] = self::menu('principal', null);
-            self::envoyerHtml($c->chat_id, 'Je reste là pour vos questions.', ['inline_keyboard' => $menu]);
+            self::envoyerHtml($c->chat_id, 'Je reste là pour vos questions.', self::clavierBas('principal', null));
 
             return;
         }
@@ -1103,13 +1077,11 @@ class TelegramAssistant
 
             return;
         }
-        $morceaux = self::morceaux($sortie);
-        foreach ($morceaux as $i => $h) {
-            $menu = $i === count($morceaux) - 1 ? self::boutonMenu() : null;
-            if ($i === 0 && $attente && self::editer($c->chat_id, $attente, $h, $menu)) {
+        foreach (self::morceaux($sortie) as $i => $h) {
+            if ($i === 0 && $attente && self::editer($c->chat_id, $attente, $h)) {
                 continue;
             }
-            self::envoyerHtml($c->chat_id, $h, $menu);
+            self::envoyerHtml($c->chat_id, $h);
         }
     }
 
@@ -1195,7 +1167,7 @@ class TelegramAssistant
             .'FORME : des réponses courtes pour Telegram, **gras** et listes courtes permis, pas de tableau, pas de titre #, pas d’humeur entre crochets. ';
         if (! $u) {
             $c .= 'COMPTE : personne n’est connecté : tu ne vois aucun compte et tu ne fais aucune action. Pour que tu t’occupes de son compte (soldes, ventes, liens de paiement, retraits, applications), '
-                .'il touche « Se connecter » dans le menu (☰ Menu sous tes réponses) ou écrit « se connecter » (son e-mail Tchin, puis le code reçu par e-mail). Un compte se crée sur https://tchin.tech. Propose-le seulement quand il veut agir sur un compte. Ne parle jamais de commandes « / ». ';
+                .'il touche « 🔐 Se connecter » dans les boutons en bas de la discussion, ou écrit « se connecter » (son e-mail Tchin, puis le code reçu par e-mail). Un compte se crée sur https://tchin.tech. Propose-le seulement quand il veut agir sur un compte. Ne parle jamais de commandes « / ». ';
         } else {
             $c .= 'COMPTE : il est connecté (Tchin ID '.($u->tchinId() ?: '-').', appelle-le « '.LetouAgent::nomAppel($u).' ») mais son identité n’est PAS vérifiée'
                 .(($u->kyc_status ?? '') === 'pending' ? ' (sa vérification est en cours d’examen par l’équipe : quelques heures en général)' : '')
