@@ -122,12 +122,12 @@ class OutilsMarchand
             [
                 'name' => 'mes_transactions', 'title' => 'Mon historique',
                 'description' => 'TOUT l’historique du compte, les plus récentes d’abord : paiements reçus, dépôts, retraits, envois, argent reçu, déplacements entre pays, cashback, parrainage, épargne. '
-                    .'Filtres : genre, sens (entrees/sorties), statut, pays, canal (shopify : les paiements des commandes Shopify), période (AAAA-MM-JJ), mode (reel par défaut, test, tous). Rend aussi les totaux du filtre (entrées, sorties, frais). Page par page (25 par défaut, 100 au plus). Chaque ligne d’une commande Shopify porte canal = Shopify.',
+                    .'Filtres : genre, sens (entrees/sorties), statut, pays, canal (shopify, woocommerce, wordpress : les paiements venus de ces boutiques ou des boutons WordPress), période (AAAA-MM-JJ), mode (reel par défaut, test, tous). Rend aussi les totaux du filtre (entrées, sorties, frais). Page par page (25 par défaut, 100 au plus). Chaque ligne venue d’un canal porte canal (Shopify, WooCommerce, WordPress).',
                 'inputSchema' => ['type' => 'object', 'properties' => [
                     'genre' => $genre, 'sens' => ['type' => 'string', 'enum' => ['entrees', 'sorties']],
                     'statut' => ['type' => 'string', 'enum' => ['reussi', 'en_attente', 'echoue', 'annule']],
                     'pays' => ['type' => 'string', 'description' => 'TG, BJ ou BF.'],
-                    'canal' => ['type' => 'string', 'enum' => ['shopify'], 'description' => 'shopify : seulement les paiements des commandes des boutiques Shopify.'],
+                    'canal' => ['type' => 'string', 'enum' => ['shopify', 'woocommerce', 'wordpress'], 'description' => 'Seulement les paiements venus de ce canal : boutiques Shopify, boutiques WooCommerce, boutons de paiement WordPress.'],
                     'du' => ['type' => 'string', 'description' => 'Premier jour (AAAA-MM-JJ).'], 'au' => ['type' => 'string', 'description' => 'Dernier jour inclus (AAAA-MM-JJ).'],
                     'mode' => $mode, 'limite' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100], 'page' => ['type' => 'integer', 'minimum' => 1],
                 ], 'additionalProperties' => false],

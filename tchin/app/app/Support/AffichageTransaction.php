@@ -89,12 +89,12 @@ class AffichageTransaction
             $a = ['image' => $tchin, 'initiale' => null, 'pastille' => null, 'pInitiale' => null, 'paire' => null];
         }
 
-        // Une commande Shopify (4 nov. 2026) : son titre, le logo Shopify en pastille, « Shopify » dans le détail.
-        if ($tx->paymentLink?->kind === 'shopify') {
+        // Une boutique Shopify, WooCommerce ou un bouton WordPress (4 nov. 2026) : le titre, le logo en pastille, le canal.
+        if ($canal = Canaux::de($tx)) {
             $titre = $tx->paymentLink->title;
-            $a['pastille'] = asset('images/integrations/shopify.jpg');
+            $a['pastille'] = $canal['logo'];
             $a['pInitiale'] = null;
-            $a['canal'] = 'Shopify';
+            $a['canal'] = $canal['nom'];
         }
 
         $moment = $tx->created_at->fuseau()->locale('fr');

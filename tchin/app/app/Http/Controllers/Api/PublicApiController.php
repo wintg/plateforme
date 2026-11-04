@@ -68,7 +68,9 @@ class PublicApiController extends Controller
             'callback_url' => $data['callback_url'] ?? $app->webhook_url,
             // Les moyens que l'application accepte (2 oct. 2026) : momo, crypto ou both.
             'payment_methods' => $app->moyensPaiement(),
-        ]);
+            // D'où vient le paiement (4 nov. 2026) : WooCommerce ou un bouton WordPress (l'extension Tchin) ; sinon
+            // le genre reste « encaissement » (la colonne ne peut pas être vide).
+        ] + (($origine = \App\Support\Canaux::origine($request, $data['description'] ?? null)) ? ['kind' => $origine] : []));
 
         return response()->json([
             'success'     => true,

@@ -293,6 +293,28 @@ class ShopifyController extends Controller
         return self::json(true, 'La boutique n’est plus reliée à votre compte. Désinstallez aussi l’app Tchin dans Shopify.');
     }
 
+    /** Une demande : changer l'application qui recevra l'argent. */
+    public function demandeModifier(Request $request, ShopifyDemande $demande)
+    {
+        abort_unless((int) $demande->user_id === (int) $request->user()->id, 404);
+        $app = ApiApp::where('id', (int) $request->input('app'))->where('user_id', $request->user()->id)->first();
+        if (! $app) {
+            return self::json(false, 'Choisissez une de vos applications.', 422);
+        }
+        $demande->forceFill(['api_app_id' => $app->id])->save();
+
+        return self::json(true, 'Demande modifiée : l’argent arrivera sur « '.$app->name.' ».');
+    }
+
+    /** Une demande : annulée (ou refusée : supprimée), elle disparaît. */
+    public function demandeAnnuler(Request $request, ShopifyDemande $demande)
+    {
+        abort_unless((int) $demande->user_id === (int) $request->user()->id, 404);
+        $demande->delete();
+
+        return self::json(true, 'La demande pour '.$demande->domaine.' est annulée.');
+    }
+
     /** La boutique existe-t-elle chez Shopify ? (« Store unavailable » = non ; sans réponse, on ne bloque pas.) */
     private static function boutiqueExiste(string $domaine): bool
     {

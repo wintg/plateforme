@@ -905,6 +905,8 @@ Route::middleware(['auth', 'notblocked'])->group(function () {
     Route::get('/shopify', [\App\Http\Controllers\ShopifyController::class, 'page'])->name('shopify');
     Route::post('/shopify/relier', [\App\Http\Controllers\ShopifyController::class, 'relier'])->middleware('throttle:10,1,shopify.relier')->name('shopify.relier');
     Route::post('/shopify/demande', [\App\Http\Controllers\ShopifyController::class, 'demande'])->middleware('throttle:6,10,shopify.demande')->name('shopify.demande');
+    Route::post('/shopify/demandes/{demande}/modifier', [\App\Http\Controllers\ShopifyController::class, 'demandeModifier'])->whereNumber('demande')->middleware('throttle:20,1,shopify.demande.modifier')->name('shopify.demande.modifier');
+    Route::post('/shopify/demandes/{demande}/annuler', [\App\Http\Controllers\ShopifyController::class, 'demandeAnnuler'])->whereNumber('demande')->middleware('throttle:20,1,shopify.demande.annuler')->name('shopify.demande.annuler');
     Route::post('/shopify/{boutique}/reglages', [\App\Http\Controllers\ShopifyController::class, 'reglages'])->whereNumber('boutique')->middleware('throttle:20,1,shopify.reglages')->name('shopify.reglages');
     Route::post('/shopify/{boutique}/retirer', [\App\Http\Controllers\ShopifyController::class, 'retirer'])->whereNumber('boutique')->middleware('throttle:10,1,shopify.retirer')->name('shopify.retirer');
 });

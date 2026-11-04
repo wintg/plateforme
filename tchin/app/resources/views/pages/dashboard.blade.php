@@ -859,10 +859,10 @@
                                     // Sans moyen de paiement (ajustement…) : le logo Tchin seul.
                                     $affiche = ['image' => $tchin, 'initiale' => null, 'pastille' => null, 'pInitiale' => null, 'paire' => null, 'icone' => null];
                                 }
-                                if ($tx->paymentLink?->kind === 'shopify') {
-                                    // Une commande Shopify (4 nov. 2026) : son titre et le logo Shopify en pastille.
+                                if ($canal = \App\Support\Canaux::de($tx)) {
+                                    // Shopify, WooCommerce ou un bouton WordPress (4 nov. 2026) : le titre et le logo en pastille.
                                     $titre = $tx->paymentLink->title;
-                                    $affiche['pastille'] = asset('images/integrations/shopify.jpg');
+                                    $affiche['pastille'] = $canal['logo'];
                                     $affiche['pInitiale'] = null;
                                 }
                                 $jour = $tx->created_at->fuseau();

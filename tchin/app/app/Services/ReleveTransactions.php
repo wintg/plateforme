@@ -79,7 +79,7 @@ class ReleveTransactions
             ->when($sens === 'sorties', fn ($q) => $q->whereIn('type', AffichageTransaction::SORTIES))
             ->when($statut, fn ($q) => $q->where('status', $statut))
             ->when(preg_match('/^[A-Z]{2}$/', $pays), fn ($q) => $q->where('country', $pays))
-            ->when(($a['canal'] ?? '') === 'shopify', fn ($q) => $q->whereHas('paymentLink', fn ($l) => $l->where('kind', 'shopify')))
+            ->when(isset(\App\Support\Canaux::LISTE[$a['canal'] ?? '']), fn ($q) => $q->whereHas('paymentLink', fn ($l) => $l->where('kind', $a['canal'])))
             ->when($debut, fn ($q) => $q->where('created_at', '>=', $debut->copy()->utc()))
             ->when($fin, fn ($q) => $q->where('created_at', '<=', $fin->copy()->utc()));
     }
