@@ -2,6 +2,11 @@
 
 return [
 
+    // L'assistance WhatsApp de l'Espace Wintg (4 nov. 2026) : la clé qui signe ses appels à /interne/assistance.
+    'assistance_interne' => [
+        'cle' => env('ASSISTANCE_INTERNE_CLE'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
