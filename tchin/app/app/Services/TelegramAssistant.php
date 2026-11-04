@@ -117,9 +117,9 @@ class TelegramAssistant
         }
         $w = self::api('setWebhook', ['url' => route('telegram.assistant'), 'secret_token' => $secret,
             'allowed_updates' => ['message', 'callback_query'], 'max_connections' => 20]);
-        // Pas de commandes « / » : des boutons en bas de la discussion (clavier()).
+        // Pas de commandes « / » : le bouton « Letou », à gauche du champ de saisie, ouvre la mini app.
         self::api('deleteMyCommands');
-        self::api('setChatMenuButton', ['menu_button' => ['type' => 'default']]);
+        self::api('setChatMenuButton', ['menu_button' => ['type' => 'web_app', 'text' => 'Letou', 'web_app' => ['url' => route('telegram.app')]]]);
         self::api('setMyShortDescription', ['short_description' => 'Letou, l’assistance de Tchin : paiements Mobile Money et crypto au Togo, au Bénin et au Burkina Faso.']);
         self::api('setMyDescription', ['description' => "Bonjour ! Je suis Letou, l’assistant de Tchin.\n\n"
             ."Posez-moi vos questions sur Tchin : paiements, frais, retraits, vérification d’identité, API.\n\n"
@@ -187,13 +187,13 @@ class TelegramAssistant
         $u = User::find($c->user_id);
         if (! $u || $u->closed_at) {
             $c->delier();
-            self::envoyerHtml($c->chat_id, 'Votre compte Tchin n’est plus relié à ce Telegram.', self::clavier(false));
+            self::envoyerHtml($c->chat_id, 'Votre compte Tchin n’est plus relié à ce Telegram. Ouvrez <b>Letou</b> pour vous reconnecter.', self::clavier(false));
 
             return null;
         }
         if ($c->vu_le && $c->vu_le->lt(now()->subDays(self::SANS_ACTIVITE_JOURS))) {
             $c->delier();
-            self::envoyerHtml($c->chat_id, 'Sans activité depuis '.self::SANS_ACTIVITE_JOURS.' jours, vous avez été déconnecté de votre compte. Touchez <b>Se connecter</b> pour revenir.', self::clavier(false));
+            self::envoyerHtml($c->chat_id, 'Sans activité depuis '.self::SANS_ACTIVITE_JOURS.' jours, vous avez été déconnecté de votre compte. Ouvrez <b>Letou</b> pour revenir.', self::clavier(false));
 
             return null;
         }
@@ -264,7 +264,7 @@ class TelegramAssistant
         }
         if (! empty($m['document'])) {
             if (! $avecCompte) {
-                self::envoyer($c->chat_id, 'Pour que je lise un document, connectez votre compte Tchin vérifié (bouton « Se connecter », en bas). Vous pouvez m’envoyer une photo ou m’écrire votre question.');
+                self::envoyer($c->chat_id, 'Pour que je lise un document, connectez votre compte Tchin vérifié (ouvrez Letou, le bouton à gauche du champ de saisie). Vous pouvez m’envoyer une photo ou m’écrire votre question.');
 
                 return;
             }
@@ -333,13 +333,10 @@ class TelegramAssistant
 
     public const B_DECONNEXION = '🚪 Se déconnecter';
 
-    /** Le clavier fixé en bas de la discussion : il change quand on se connecte ou se déconnecte. */
+    /** Le bouton sous un message : il ouvre la mini app (Letou, ou la connexion). Plus de clavier fixé en bas (4 nov. 2026). */
     public static function clavier(bool $connecte): array
     {
-        $b = fn (string $t) => ['text' => $t];
-
-        return ['keyboard' => $connecte ? [[$b(self::B_COMPTE), $b(self::B_NOUVEAU)], [$b(self::B_AIDE), $b(self::B_DECONNEXION)]] : [[$b(self::B_CONNEXION)], [$b(self::B_AIDE)]],
-            'resize_keyboard' => true, 'is_persistent' => true, 'input_field_placeholder' => 'Écrivez à Letou…'];
+        return ['inline_keyboard' => [[['text' => $connecte ? '✨ Ouvrir Letou' : '🔐 Me connecter', 'web_app' => ['url' => route('telegram.app')]]]]];
     }
 
     /** Un bouton du bas touché (ou son texte écrit) : ce qu'il demande. */
@@ -366,7 +363,7 @@ class TelegramAssistant
                 self::envoyerHtml($c->chat_id, $bonjour." Je suis <b>Letou</b>, l’assistant de Tchin 👋\n\n"
                     ."Posez-moi vos questions sur Tchin : un paiement, les frais, un retrait, la vérification d’identité, l’API… Je réponds aussi aux notes vocales.\n\n"
                     .($u ? '✅ Vous êtes connecté : '.e(self::qui($u)).'. Dites-moi ce que vous voulez faire.'
-                        : 'Touchez <b>Se connecter</b>, en bas, et je m’occupe aussi de vos liens de paiement, de vos ventes et de vos retraits.'),
+                        : 'Ouvrez <b>Letou</b> (le bouton à gauche du champ de saisie, ou ci-dessous) et connectez votre compte : je m’occupe aussi de vos liens de paiement, de vos ventes et de vos retraits.'),
                     self::clavier((bool) $u));
 
                 return true;
@@ -376,7 +373,7 @@ class TelegramAssistant
                     ."• Répondre à vos questions sur Tchin (frais, pays, réseaux, délais, API)\n"
                     ."• Vérifier un paiement avec son lien tchin.tech/pay/…\n"
                     ."• Connecté et vérifié : vos soldes, vos ventes, vos liens de paiement, vos retraits, vos applications\n\n"
-                    ."Écrivez-moi simplement, ou envoyez une note vocale, une photo, un document. Les boutons en bas servent à vous connecter, voir le compte connecté, commencer une nouvelle discussion ou vous déconnecter.\n\n"
+                    ."Écrivez-moi simplement ici, ou envoyez une note vocale ou une photo. Pour tout votre compte, ouvrez <b>Letou</b> : le bouton à gauche du champ de saisie ouvre l’application, avec vos discussions, vos pièces jointes et la voix.\n\n"
                     .'Je ne vous demanderai jamais votre Tchin PIN par écrit : il se tape sur le clavier à boutons qui apparaît pour confirmer.', self::clavier((bool) $u));
 
                 return true;
@@ -398,7 +395,7 @@ class TelegramAssistant
                 return true;
             case 'compte':
                 if (! $u) {
-                    self::envoyerHtml($c->chat_id, 'Aucun compte Tchin n’est connecté. Touchez <b>Se connecter</b>, en bas.', self::clavier(false));
+                    self::envoyerHtml($c->chat_id, 'Aucun compte Tchin n’est connecté. Ouvrez <b>Letou</b> pour vous connecter.', self::clavier(false));
 
                     return true;
                 }
@@ -432,13 +429,12 @@ class TelegramAssistant
     private static function demarrerConnexion(TelegramCompte $c): void
     {
         if ($u = self::utilisateur($c)) {
-            self::envoyerHtml($c->chat_id, 'Vous êtes déjà connecté : <b>'.e(self::qui($u)).'</b>. Pour changer de compte, touchez <b>Se déconnecter</b>.', self::clavier(true));
+            self::envoyerHtml($c->chat_id, 'Vous êtes déjà connecté : <b>'.e(self::qui($u)).'</b>. Pour changer de compte, écrivez « se déconnecter ».', self::clavier(true));
 
             return;
         }
-        $c->forceFill(['etat' => ['connexion' => 'email', 'jusqua' => now()->addMinutes(15)->timestamp]])->save();
-        self::envoyerHtml($c->chat_id, "🔐 <b>Connexion à Tchin</b>\n\nÉcrivez l’adresse e-mail de votre compte Tchin : je vous envoie un code par e-mail.",
-            ['force_reply' => true, 'input_field_placeholder' => 'vous@exemple.com']);
+        // La connexion se fait dans la mini app (e-mail + code), une seule fois.
+        self::envoyerHtml($c->chat_id, '🔐 <b>Connexion à Tchin</b>'."\n\n".'Ouvrez Letou et connectez votre compte : votre e-mail, puis le code reçu.', self::clavier(false));
     }
 
     /** Rend true si le message faisait partie de la connexion (sinon il est traité comme un message). */
@@ -534,7 +530,7 @@ class TelegramAssistant
         return false;
     }
 
-    private static function relier(TelegramCompte $c, User $u): void
+    public static function relier(TelegramCompte $c, User $u): void
     {
         // Un compte, un Telegram : l'ancien est délié et prévenu.
         foreach (TelegramCompte::where('user_id', $u->id)->where('id', '!=', $c->id)->get() as $autre) {
@@ -555,7 +551,7 @@ class TelegramAssistant
             : (CompteActif::pourIA($u)
                 ? 'Je peux maintenant lire vos soldes et vos ventes, créer vos liens de paiement, faire vos retraits… Tout ce qui fait sortir de l’argent se confirme avec votre Tchin PIN, sur un clavier à boutons. Que voulez-vous faire ?'
                 : 'Votre identité n’est pas encore vérifiée : faites-la sur tchin.tech depuis votre téléphone (Profil, Vérification d’identité). Ensuite, je pourrai tout faire pour vous ici.');
-        self::envoyerHtml($c->chat_id, '✅ <b>Connecté</b> : '.e(self::qui($u))."\n\n".e($suite), self::clavier(true));
+        self::envoyerHtml($c->chat_id, '✅ <b>Connecté</b> : '.e(self::qui($u))."\n\n".e($suite)."\n\n".'Écrivez-moi ici, ou ouvrez Letou pour tout votre compte.', self::clavier(true));
     }
 
     // ------------------------------------------------------------------ Letou sur le compte (le même que sur tchin.tech)
@@ -701,7 +697,7 @@ class TelegramAssistant
             self::abandonnerTout($c);
             $c->delier();
             self::editer($c->chat_id, $mid, 'Vous êtes déconnecté de votre compte Tchin.');
-            self::envoyerHtml($c->chat_id, 'Je reste là pour vos questions. Touchez <b>Se connecter</b> pour revenir.', self::clavier(false));
+            self::envoyerHtml($c->chat_id, 'Je reste là pour vos questions. Ouvrez <b>Letou</b> pour vous reconnecter.', self::clavier(false));
 
             return;
         }
@@ -985,8 +981,7 @@ class TelegramAssistant
             self::envoyerHtml($c->chat_id, $h);
         }
         if (! $u && ($c->messages % 6) === 1 && $c->messages > 1) {
-            self::envoyerHtml($c->chat_id, '<i>Astuce : connectez votre compte et je m’occupe aussi de vos liens de paiement et de vos retraits.</i>',
-                ['inline_keyboard' => [[['text' => '🔐 Se connecter', 'callback_data' => 'c:connexion']]]]);
+            self::envoyerHtml($c->chat_id, '<i>Astuce : ouvrez Letou et connectez votre compte, je m’occupe aussi de vos liens de paiement et de vos retraits.</i>', self::clavier(false));
         }
         TracesIA::noter(['source' => 'telegram', 'user_id' => $u?->id, 'quoi' => 'public', 'modele' => $modele, 'statut' => 'ok',
             'duree_ms' => (int) round((microtime(true) - $t0) * 1000), 'jetons_entree' => $r['usage']['input_tokens'] ?? null, 'jetons_sortie' => $r['usage']['output_tokens'] ?? null,
@@ -1030,7 +1025,7 @@ class TelegramAssistant
             .'FORME : des réponses courtes pour Telegram, **gras** et listes courtes permis, pas de tableau, pas de titre #, pas d’humeur entre crochets. ';
         if (! $u) {
             $c .= 'COMPTE : personne n’est connecté : tu ne vois aucun compte et tu ne fais aucune action. Pour que tu t’occupes de son compte (soldes, ventes, liens de paiement, retraits, applications), '
-                .'il touche le bouton « Se connecter » en bas de la discussion (son e-mail Tchin, puis le code reçu par e-mail). Un compte se crée sur https://tchin.tech. Propose de se connecter seulement quand il veut agir sur un compte. Ne parle jamais de commandes « / ». ';
+                .'il ouvre Letou avec le bouton « Letou » à gauche du champ de saisie de Telegram, puis connecte son compte (son e-mail Tchin et le code reçu). Un compte se crée sur https://tchin.tech. Propose-le seulement quand il veut agir sur un compte. Ne parle jamais de commandes « / » ni de boutons en bas. ';
         } else {
             $c .= 'COMPTE : il est connecté (Tchin ID '.($u->tchinId() ?: '-').', appelle-le « '.LetouAgent::nomAppel($u).' ») mais son identité n’est PAS vérifiée'
                 .(($u->kyc_status ?? '') === 'pending' ? ' (sa vérification est en cours d’examen par l’équipe : quelques heures en général)' : '')
@@ -1183,6 +1178,100 @@ class TelegramAssistant
         return strtr($t, $codes + $blocs);
     }
 
+    // ------------------------------------------------------------------ la mini app (TelegramAppController)
+
+    /**
+     * L'utilisateur Telegram de la mini app, si ses initData sont signées par Telegram (HMAC-SHA256 avec la clé
+     * dérivée du jeton du bot) et récentes (24 h). Null sinon.
+     */
+    public static function initData(string $init, int $age = 86400): ?array
+    {
+        $jeton = self::jeton();
+        if (! $jeton || $init === '' || strlen($init) > 4096) {
+            return null;
+        }
+        parse_str($init, $champs);
+        $hash = (string) ($champs['hash'] ?? '');
+        unset($champs['hash']);
+        ksort($champs);
+        $chaine = implode("\n", array_map(fn ($k, $v) => $k.'='.(is_array($v) ? '' : $v), array_keys($champs), $champs));
+        $cle = hash_hmac('sha256', $jeton, 'WebAppData', true);
+        if ($hash === '' || ! hash_equals(hash_hmac('sha256', $chaine, $cle), $hash) || (int) ($champs['auth_date'] ?? 0) < time() - $age) {
+            return null;
+        }
+        $u = json_decode((string) ($champs['user'] ?? ''), true);
+
+        return is_array($u) && ! empty($u['id']) && empty($u['is_bot']) ? $u : null;
+    }
+
+    /** La ligne d'assistance de cet utilisateur Telegram (sa discussion privée avec le bot a le même numéro). */
+    public static function compteTelegram(array $tg): TelegramCompte
+    {
+        return self::compte(['id' => (int) $tg['id']], $tg);
+    }
+
+    /** Un jeton d'ouverture : la mini app ouvre la session de Letou avec lui, une fois, dans les 2 minutes. */
+    public static function jetonOuverture(User $u): string
+    {
+        $j = Str::random(40);
+        Cache::put('tg-app:'.$j, $u->id, now()->addMinutes(2));
+
+        return $j;
+    }
+
+    /** Le code de connexion par e-mail (mêmes limites que la discussion) ; rien ne dit si le compte existe. */
+    public static function codeConnexion(TelegramCompte $c, string $email): void
+    {
+        $cles = ['tg-otp-chat:'.$c->chat_id, 'tg-otp-mail:'.sha1($email)];
+        foreach ($cles as $cle) {
+            if (RateLimiter::tooManyAttempts($cle, 3)) {
+                throw new \DomainException('Trop de demandes de code. Réessayez dans quelques minutes.');
+            }
+        }
+        foreach ($cles as $cle) {
+            RateLimiter::hit($cle, 600);
+        }
+        $u = User::where('email', $email)->first();
+        if ($u && ! $u->closed_at) {
+            $code = (string) random_int(100000, 999999);
+            Cache::put('tg-otp:'.$c->chat_id, ['email' => $email, 'hash' => Hash::make($code), 'essais' => 0], now()->addMinutes(10));
+            try {
+                Mail::mailer('connexion')->to($email)->send(new OtpMail($code));
+            } catch (\Throwable $e) {
+                Log::error('telegram.otp : '.$e->getMessage());
+                throw new \DomainException('Je n’ai pas pu envoyer le code. Réessayez dans un instant.');
+            }
+        } else {
+            Cache::forget('tg-otp:'.$c->chat_id);
+        }
+    }
+
+    /** Le code reçu : rend le compte, ou lève \DomainException (incorrect, expiré, trop d'essais). */
+    public static function verifierConnexion(TelegramCompte $c, string $code): User
+    {
+        $code = preg_replace('/\D/', '', $code);
+        $rec = Cache::get('tg-otp:'.$c->chat_id);
+        if (! $rec || strlen($code) !== 6) {
+            throw new \DomainException(! $rec ? 'Ce code a expiré ou ne correspond à aucune demande. Redemandez un code.' : 'Le code fait 6 chiffres.');
+        }
+        if (! Hash::check($code, (string) $rec['hash'])) {
+            $rec['essais'] = (int) $rec['essais'] + 1;
+            if ($rec['essais'] >= 5) {
+                Cache::forget('tg-otp:'.$c->chat_id);
+                throw new \DomainException('Trop d’essais. Redemandez un code.');
+            }
+            Cache::put('tg-otp:'.$c->chat_id, $rec, now()->addMinutes(10));
+            throw new \DomainException('Code incorrect. Encore '.(5 - $rec['essais']).' essai(s).');
+        }
+        Cache::forget('tg-otp:'.$c->chat_id);
+        $u = User::where('email', $rec['email'])->first();
+        if (! $u || $u->closed_at) {
+            throw new \DomainException('Ce compte n’est plus ouvert.');
+        }
+
+        return $u;
+    }
+
     // ------------------------------------------------------------------ petits outils
 
     /** Un fichier envoyé à Telegram, téléchargé (20 Mo au plus), prêt pour LetouAgent::garder(). */
@@ -1219,7 +1308,7 @@ class TelegramAssistant
         return (string) ($u->tchinId() ?: ($u->business_name ?: self::masquer((string) $u->email)));
     }
 
-    private static function masquer(string $email): string
+    public static function masquer(string $email): string
     {
         [$a, $d] = array_pad(explode('@', $email, 2), 2, '');
 

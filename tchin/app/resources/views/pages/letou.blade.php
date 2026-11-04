@@ -896,4 +896,19 @@
         </div>
     </div>
 </div>
+@if (session('telegram_app'))
+    {{-- Ouvert depuis la mini app Telegram (4 nov. 2026) : plein écran, et le haut de Telegram à la couleur de la page. --}}
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script>
+        try {
+            const tg = window.Telegram.WebApp;
+            tg.ready();
+            tg.expand();
+            const c = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+            const fond = c.length >= 3 && (c.length < 4 || c[3] > 0) ? '#' + c.slice(0, 3).map((x) => Math.round(x).toString(16).padStart(2, '0')).join('') : '#FFF8EF';
+            tg.setHeaderColor(fond);
+            tg.setBackgroundColor(fond);
+        } catch (e) {}
+    </script>
+@endif
 </x-layouts.base>

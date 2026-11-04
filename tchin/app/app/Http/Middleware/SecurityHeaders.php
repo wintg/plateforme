@@ -22,7 +22,8 @@ class SecurityHeaders
 
         // Anti-clickjacking - sauf la page de paiement et la fenêtre de vérification d'identité de
         // l'API (17 oct. 2026), qui s'affichent en iframe chez le marchand (plugin/popup, js/tchin-kyc.js).
-        if (! $request->is('pay/*', 'verifier/*', 'retrait/*') && ! $response->headers->has('X-Frame-Options')) {
+        // La mini app Telegram (4 nov. 2026) : sa page d'entrée s'affiche dans Telegram Web (frame-ancestors posé par TelegramAppController).
+        if (! $request->is('pay/*', 'verifier/*', 'retrait/*', 'telegram/app') && ! $response->headers->has('X-Frame-Options')) {
             $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         }
 
