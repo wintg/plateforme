@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    // Shopify (4 nov. 2026) : l'app « Tchin » du compte Shopify Partner (voir App\Services\Shopify).
+    'shopify' => [
+        'client_id'     => env('SHOPIFY_CLIENT_ID'),
+        'client_secret' => env('SHOPIFY_CLIENT_SECRET'),
+    ],
+
 ];

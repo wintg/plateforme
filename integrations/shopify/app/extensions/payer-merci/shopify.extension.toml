@@ -1,0 +1,16 @@
+# « Payer avec Tchin » sur la page de remerciement (après la commande).
+api_version = "2026-10"
+
+[[extensions]]
+name = "Payer avec Tchin"
+handle = "payer-merci"
+type = "ui_extension"
+
+  [[extensions.targeting]]
+  module = "./src/Merci.jsx"
+  target = "purchase.thank-you.block.render"
+  default_placement = "ORDER_SUMMARY1"
+
+[extensions.capabilities]
+# Le bloc demande à tchin.tech si la commande est à payer avec Tchin, et si elle est payée.
+network_access = true

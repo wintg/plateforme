@@ -1,0 +1,33 @@
+# L'app « Tchin » de Shopify (4 nov. 2026) : elle relie la boutique au compte Tchin (installation sur tchin.tech),
+# reçoit les commandes, et ajoute le bloc « Payer avec Tchin » à la page de remerciement et à la page de la commande.
+# Le paiement lui-même se fait sur la page de paiement Tchin (lien de l'application du marchand).
+# client_id : celui de l'app créée dans le compte Shopify Partner (Apps › Tchin), rempli par « shopify app config link ».
+
+client_id = "A_REMPLIR"
+name = "Tchin"
+application_url = "https://tchin.tech/shopify/app"
+embedded = false
+
+[access_scopes]
+scopes = "read_orders,write_orders"
+use_legacy_install_flow = true
+
+[auth]
+redirect_urls = ["https://tchin.tech/shopify/retour"]
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  topics = ["orders/create", "app/uninstalled"]
+  uri = "https://tchin.tech/shopify/webhooks"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+  uri = "https://tchin.tech/shopify/webhooks"
+
+[pos]
+embedded = false
+
+[build]
+include_config_on_deploy = true

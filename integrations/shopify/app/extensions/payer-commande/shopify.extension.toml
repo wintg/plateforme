@@ -1,0 +1,14 @@
+# « Payer avec Tchin » sur la page de la commande, dans le compte client (tant qu'elle n'est pas payée).
+api_version = "2026-10"
+
+[[extensions]]
+name = "Payer avec Tchin (commande)"
+handle = "payer-commande"
+type = "ui_extension"
+
+  [[extensions.targeting]]
+  module = "./src/Commande.jsx"
+  target = "customer-account.order-status.block.render"
+
+[extensions.capabilities]
+network_access = true
