@@ -18,7 +18,7 @@ class AideTchin
     private const SOURCES = [
         'Démarrer' => 'demarrer', 'Authentification' => 'authentification', 'Paiements' => 'paiements', 'Moyens de paiement' => 'moyens',
         'Recevoir' => 'recevoir', 'Versements directs' => 'versements-directs', 'Abonnements' => 'abonnements', 'Webhooks' => 'webhooks',
-        'API KYC' => 'kyc', 'Kits' => 'kits', 'Paiement en caisse' => 'caisse', 'Référence' => 'reference', 'Passer en production' => 'production', 'WooCommerce' => 'woocommerce', 'Shopify' => 'shopify', 'Présentation' => '',
+        'API KYC' => 'kyc', 'Kits' => 'kits', 'Paiement en caisse' => 'caisse', 'Référence' => 'reference', 'Passer en production' => 'production', 'WooCommerce' => 'woocommerce', 'Présentation' => '',
         'Questions fréquentes' => 'faq', 'Tchin et l’IA' => 'ia', 'Outils IA' => 'outils-ia',
     ];
 

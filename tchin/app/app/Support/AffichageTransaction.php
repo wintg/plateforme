@@ -89,7 +89,7 @@ class AffichageTransaction
             $a = ['image' => $tchin, 'initiale' => null, 'pastille' => null, 'pInitiale' => null, 'paire' => null];
         }
 
-        // Une boutique Shopify, WooCommerce ou un bouton WordPress (4 nov. 2026) : le titre, le logo en pastille, le canal.
+        // Une boutique WooCommerce ou un bouton WordPress (4 nov. 2026) : le titre, le logo en pastille, le canal.
         if ($canal = Canaux::de($tx)) {
             $titre = $tx->paymentLink->title;
             $a['pastille'] = $canal['logo'];

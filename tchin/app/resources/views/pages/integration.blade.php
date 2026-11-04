@@ -9,7 +9,7 @@
     $chevron = '<svg class="int-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
     // Les outils : clé => [nom, image]
     $outils = [
-        'shopify' => ['Shopify', '/images/integrations/shopify.jpg'], 'woocommerce' => ['WooCommerce', '/images/integrations/woocommerce.svg'],
+        'woocommerce' => ['WooCommerce', '/images/integrations/woocommerce.svg'],
         'wordpress' => ['WordPress', '/images/integrations/wordpress.jpg'], 'odoo' => ['Odoo', '/images/integrations/odoo.svg'],
         'wix' => ['Wix', '/images/integrations/wix.svg'], 'zoho' => ['Zoho', '/images/integrations/zoho.svg'],
         'lovable' => ['Lovable', '/images/integrations/lovable.svg'], 'replit' => ['Replit', '/images/integrations/replit.svg'],
@@ -21,7 +21,7 @@
     // Les logos sont posés sur des lignes : leur place en % est la même pour le grand et le petit dessin.
     $pentes = array_map(fn ($k) => -4 / 3 + $k * (7 / 3) / 13, range(0, 13));
     // [clé, côté (-1 gauche, 1 droite), n° de la ligne, u]
-    $eventail = [['shopify', -1, 0, .806], ['odoo', -1, 5, .82], ['lovable', -1, 3, .37], ['woocommerce', -1, 10, .63],
+    $eventail = [['odoo', -1, 0, .806], ['lovable', -1, 3, .37], ['woocommerce', -1, 10, .63],
                  ['wordpress', 1, 1, .82], ['wix', 1, 2, .6], ['replit', 1, 4, .37], ['zoho', 1, 9, .76]];
     $lignes = function (int $l, int $h) use ($pentes) {
         $cx = $l / 2;
@@ -38,7 +38,7 @@
 @endphp
 
 <x-layouts.vitrine title="Intégration"
-    description="Branchez Tchin sur l’outil de votre boutique : Shopify, WooCommerce, WordPress, Odoo, Wix, Zoho, Lovable et Replit. Vos clients paient par Mobile Money, en crypto ou avec leur compte Tchin.">
+    description="Branchez Tchin sur l’outil de votre boutique : WooCommerce, WordPress, Odoo, Wix, Zoho, Lovable et Replit. Vos clients paient par Mobile Money, en crypto ou avec leur compte Tchin.">
 
     {{-- ===== La tête : titre, phrase, boutons, puis l'éventail des outils branchés sur Tchin ===== --}}
     <section class="panneau panneau--nuit panneau--motif int-tete" aria-labelledby="titre-int">

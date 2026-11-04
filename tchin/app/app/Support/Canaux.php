@@ -5,13 +5,12 @@ namespace App\Support;
 use App\Models\Transaction;
 
 /**
- * D'où vient un paiement (4 nov. 2026) : une boutique Shopify, WooCommerce ou un bouton WordPress. Le genre (« kind »)
+ * D'où vient un paiement (4 nov. 2026) : une boutique WooCommerce ou un bouton WordPress. Le genre (« kind »)
  * du lien de paiement le dit ; les transactions montrent le logo en pastille et « Canal : … », Letou peut filtrer.
  */
 class Canaux
 {
     public const LISTE = [
-        'shopify'     => ['nom' => 'Shopify', 'logo' => 'images/integrations/shopify.jpg'],
         'woocommerce' => ['nom' => 'WooCommerce', 'logo' => 'images/integrations/woocommerce-tuile.svg'],
         'wordpress'   => ['nom' => 'WordPress', 'logo' => 'images/integrations/wordpress.jpg'],
     ];

@@ -1,5 +1,0 @@
-node_modules/
-.shopify/
-extensions/*/dist/
-.marchands/
-shopify.app.*.toml

@@ -16,8 +16,6 @@
     $caisseOk = \App\Services\PaiementsVisage::autorise(auth()->user());
     $icCles = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="h-full w-full"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>';
     $carteApps = [];
-    // Shopify (4 nov. 2026) : l'onglet Shopify et ses feuilles (pages/_shopify-onglet, pages/_shopify-feuille).
-    $shopify = \App\Support\ShopifyPage::donnees(auth()->user(), $apps, request()->query('relier'));
     // Les outils (comptes test, vidéo, documentation, MCP, écrans) : une feuille, au lieu d'une rangée d'icônes.
     $icOutils = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>';
 @endphp
@@ -31,38 +29,23 @@
     [data-api] button, [data-api] a { white-space: nowrap; }
 </style>
 <div data-api class="mx-auto w-full max-w-md pb-4 lg:max-w-3xl"
-     x-data="apiPage({ ok: @js(session('ok')), kyc: @js($kyc), verifyUrl: @js(route('verification')), unlocked: @js($unlocked), csrf: @js(csrf_token()), cryptoPret: @js(\App\Models\ApiApp::CRYPTO_PRET), tauxEncaissement: @js($tauxEncaissement), tauxVersement: @js($tauxVersement), shopify: @js($shopify) })"
+     x-data="apiPage({ ok: @js(session('ok')), kyc: @js($kyc), verifyUrl: @js(route('verification')), unlocked: @js($unlocked), csrf: @js(csrf_token()), cryptoPret: @js(\App\Models\ApiApp::CRYPTO_PRET), tauxEncaissement: @js($tauxEncaissement), tauxVersement: @js($tauxVersement) })"
      x-on:keydown.escape.window="close()">
 
-    {{-- L'en-tête (4 nov. 2026) : le titre, les Outils (une feuille), et Créer ou Brancher selon l'onglet --}}
+    {{-- L'en-tête (4 nov. 2026) : le titre, le nombre, les Outils (une feuille) et Créer --}}
     <div class="flex items-center gap-1.5">
         <h1 class="min-w-0 truncate text-[1.0909rem] lg:text-xl">API</h1>
+        <span class="shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-[0.6667rem] text-ink/60">{{ $apps->count() }}</span>
         <span class="flex-1"></span>
         <button type="button" x-on:click="sheet = 'outils'" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white pl-2.5 pr-3 text-[0.7273rem] text-ink/70 ring-1 ring-ink/10 transition-colors hover:bg-ink hover:text-brand-50">{!! $icOutils !!} Outils</button>
-        <button type="button" x-show="onglet === 'apps'" x-on:click="create()" class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-ink pl-2.5 pr-3 text-[0.7273rem] text-brand-50 transition-colors hover:bg-coal">
+        <button type="button" x-on:click="create()" class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-ink pl-2.5 pr-3 text-[0.7273rem] text-brand-50 transition-colors hover:bg-coal">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
             Créer
-        </button>
-        <button type="button" x-show="onglet === 'shopify'" x-cloak x-on:click="shBrancher()" class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-ink pl-2.5 pr-3 text-[0.7273rem] text-brand-50 transition-colors hover:bg-coal">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3.5 w-3.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
-            Brancher
-        </button>
-    </div>
-
-    {{-- Les onglets : les applications, les boutiques Shopify --}}
-    <div class="mt-3 grid grid-cols-2 gap-1 rounded-full bg-ink/5 p-1">
-        <button type="button" x-on:click="ongletChoisir('apps')" class="flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[0.7273rem] transition"
-                x-bind:class="onglet === 'apps' ? 'bg-white text-ink shadow-sm' : 'text-ink/55'">
-            Applications <span class="text-ink/40">{{ $apps->count() }}</span>
-        </button>
-        <button type="button" x-on:click="ongletChoisir('shopify')" class="flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[0.7273rem] transition"
-                x-bind:class="onglet === 'shopify' ? 'bg-white text-ink shadow-sm' : 'text-ink/55'">
-            <img src="{{ $shopify['logo'] }}" alt="" class="h-4 w-4 rounded-full object-cover"> Shopify <span class="text-ink/40">{{ count($shopify['boutiques']) + count($shopify['demandes']) }}</span>
         </button>
     </div>
 
     {{-- Les applications en liste, reliées par la chaîne comme l'accueil --}}
-    <div class="mt-1" x-show="onglet === 'apps'">
+    <div class="mt-3">
         @forelse ($apps as $a)
             @php
                 $arr = ['id' => $a->id, 'name' => $a->name, 'description' => $a->description, 'webhook_url' => $a->webhook_url, 'logo' => $a->logoUrl(),
@@ -106,8 +89,6 @@
             </button>
         @endforelse
     </div>
-
-    @include('pages._shopify-onglet')
 
     {{-- ================= FEUILLES (dans l'écran de droite sur ordinateur large) ================= --}}
 
@@ -436,8 +417,6 @@
     @endif
 
     {{-- Compte en vérification --}}
-    @include('pages._shopify-feuille')
-
     <div x-show="sheet === 'pending'" x-cloak data-feuille class="fixed inset-0 z-[100]">
         <div class="absolute inset-0 bg-ink/50 backdrop-blur-sm" x-on:click="close()"></div>
         <div class="absolute inset-x-0 bottom-0 p-3 sm:inset-0 sm:flex sm:items-center sm:justify-center sm:p-4" x-on:click="close()">
@@ -458,7 +437,7 @@
     function apiPage(opts) {
         const seul = document.documentElement.classList.contains('feuille-seule');
         const vide = () => ({ id: '', name: '', description: '', webhook_url: '', logo: null, moyen_momo: true, moyen_crypto: false, moyen_tchin: false, frais_paiement: 'client', frais_retrait: 'marchand' });
-        return Object.assign({
+        return {
             sheet: null, step: 1, logoPreview: null, seul: seul, copie: '',
             kyc: opts.kyc, verifyUrl: opts.verifyUrl, unlocked: opts.unlocked, csrf: opts.csrf,
             cryptoPret: !!opts.cryptoPret, tauxEncaissement: opts.tauxEncaissement || 4, tauxVersement: opts.tauxVersement || 3.4,
@@ -470,7 +449,6 @@
                     try { window.top.sessionStorage.setItem('tchin_api_retour', opts.ok || ''); window.top.location.reload() } catch (_) {}
                     return;
                 }
-                if (this.shopifyInit(seul)) { return }
                 if (seul) {
                     const q = new URLSearchParams(window.location.search), fe = q.get('feuille');
                     let apps = {};
@@ -492,9 +470,6 @@
                     if (!ecran) { return }
                     const q = new URLSearchParams({ feuille: v });
                     if (['actions', 'edit', 'delete', 'view'].includes(v) && this.f.id) { q.set('a', this.f.id) }
-                    if (v === 'shopify-boutique' && this.shB) { q.set('b', this.shB.id) }
-                    if (v === 'shopify-demande' && this.shD) { q.set('d', this.shD.id) }
-                    if (v === 'shopify-relier' && this.sh.relier) { q.set('relier', this.sh.relier.jeton) }
                     if (window.tchinEcran.dessus('/api?' + q.toString())) { this.sheet = null }
                 });
                 try {
@@ -594,7 +569,7 @@
                 this.busy = false;
                 if (data.ok) { this.keys = data } else { this.unlocked = false; this.msg = data.message || 'Vérification requise.' }
             },
-        }, shopifyMixin(opts.shopify));
+        };
     }
 </script>
 </x-layouts.app>

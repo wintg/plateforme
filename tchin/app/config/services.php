@@ -35,17 +35,4 @@ return [
         ],
     ],
 
-    // Shopify (4 nov. 2026) : l'app « Tchin » du compte Shopify Partner (voir App\Services\Shopify).
-    'shopify' => [
-        'client_id'     => env('SHOPIFY_CLIENT_ID'),
-        'client_secret' => env('SHOPIFY_CLIENT_SECRET'),
-    ],
-
-    // L'app officielle de la caisse Shopify (Payments Partner), quand Shopify l'aura acceptée (4 nov. 2026).
-    'shopify_paiements' => [
-        'client_id'     => env('SHOPIFY_PAIEMENTS_CLIENT_ID'),
-        'client_secret' => env('SHOPIFY_PAIEMENTS_CLIENT_SECRET'),
-        'lien'          => env('SHOPIFY_PAIEMENTS_LIEN'), // l'app dans l'App Store de Shopify (pour passer les marchands à la nouvelle app)
-    ],
-
 ];

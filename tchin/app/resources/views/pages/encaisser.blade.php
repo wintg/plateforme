@@ -137,12 +137,12 @@
     </section>
 
     {{-- ===== Section 3 (28 oct. 2026, dictée) : comme la dernière section de la page Agent IA, un carrousel horizontal
-         qui avance au défilement. Quatre cartes : le moyen gardé, la réduction de 0,25 %, les outils (Shopify…), votre app. ===== --}}
+         qui avance au défilement. Quatre cartes : le moyen gardé, la réduction de 0,25 %, les outils (WooCommerce…), votre app. ===== --}}
     @php
         $points = '<i class="lc-points lc-points--a"></i><i class="lc-points lc-points--b"></i>';
         // Les outils où l'on branche Tchin : [nom, image] ; l'image manquante est remplacée par l'initiale
         $outilsCommerce = [
-            ['Shopify', '/images/integrations/shopify.jpg'], ['WooCommerce', '/images/integrations/woocommerce.svg'], ['WordPress', '/images/integrations/wordpress.jpg'],
+            ['WooCommerce', '/images/integrations/woocommerce.svg'], ['WordPress', '/images/integrations/wordpress.jpg'],
             ['Odoo', '/images/integrations/odoo.svg'], ['Wix', '/images/integrations/wix.svg'], ['Zoho', '/images/integrations/zoho.svg'],
             ['Lovable', '/images/integrations/lovable.svg'], ['Replit', '/images/integrations/replit.svg'],
         ];
@@ -150,7 +150,7 @@
         $cartesEnc = [
             ['Le moyen d’hier, gardé.', 'Votre client revient ? Son pays, son réseau et son numéro sont déjà remplis. Il n’a plus qu’à payer.'],
             ['−0,25 % pour aller jusqu’au bout.', 'Chaque jour, un moyen de paiement coûte 0,25 % de moins. Le client voit la réduction, et ne renonce pas au paiement.'],
-            ['Sur l’outil que vous utilisez déjà.', 'Shopify, WooCommerce, WordPress, Odoo, Wix, Zoho, Lovable, Replit : branchez Tchin à votre boutique, sans tout refaire.'],
+            ['Sur l’outil que vous utilisez déjà.', 'WooCommerce, WordPress, Odoo, Wix, Zoho, Lovable, Replit : branchez Tchin à votre boutique, sans tout refaire.'],
             ['Dans votre propre application.', 'Une API et des kits pour le web, Android, iOS, Flutter et React Native : la feuille de paiement Tchin s’ouvre dans votre app.'],
         ];
         $cartesEnc = array_map(fn ($c) => array_map(fn ($t) => str_replace([' ?', ' :'], ["\u{00A0}?", "\u{00A0}:"], $t), $c), $cartesEnc);

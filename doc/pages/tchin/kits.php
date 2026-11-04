@@ -60,4 +60,4 @@ TXT]) ?>
 <p>Les kits Android, iOS, Flutter, React Native et Cordova ouvrent la même feuille dans une vue web, avec les mêmes rappels (<code>onSuccess</code>, <code>onPending</code>, <code>onClose</code>) et une fonction <code>receive</code> pour Recevoir. Les portefeuilles crypto et les applications de paiement s'ouvrent dans le système.</p>
 
 <h2 id="sans-code">Sans code</h2>
-<p>WordPress et WooCommerce : l’extension Tchin, <a href="/telechargements/tchin/tchin.zip">tchin.zip</a>, à installer en un clic (voir <a href="/tchin/woocommerce">WordPress et WooCommerce</a>). Bientôt : Shopify, Bubble.</p>
+<p>WordPress et WooCommerce : l’extension Tchin, <a href="/telechargements/tchin/tchin.zip">tchin.zip</a>, à installer en un clic (voir <a href="/tchin/woocommerce">WordPress et WooCommerce</a>). Bientôt : Bubble.</p>

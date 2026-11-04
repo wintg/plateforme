@@ -860,7 +860,7 @@
                                     $affiche = ['image' => $tchin, 'initiale' => null, 'pastille' => null, 'pInitiale' => null, 'paire' => null, 'icone' => null];
                                 }
                                 if ($canal = \App\Support\Canaux::de($tx)) {
-                                    // Shopify, WooCommerce ou un bouton WordPress (4 nov. 2026) : le titre et le logo en pastille.
+                                    // WooCommerce ou un bouton WordPress (4 nov. 2026) : le titre et le logo en pastille.
                                     $titre = $tx->paymentLink->title;
                                     $affiche['pastille'] = $canal['logo'];
                                     $affiche['pInitiale'] = null;
