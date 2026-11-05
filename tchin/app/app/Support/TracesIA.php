@@ -22,9 +22,25 @@ class TracesIA
         return self::$trace ??= Str::lower(Str::random(16));
     }
 
+    /**
+     * L'évaluation du jour (tchin:evals-ia, 5 nov. 2026) : ses appels portent X-Tchin-Eval, un jeton tiré au hasard dont
+     * seule l'empreinte est gardée 15 min. Son attaque d'essai est tracée (client « eval ») mais ne prévient pas l'équipe.
+     */
+    public static function estEvaluation(): bool
+    {
+        $j = (string) request()?->header('X-Tchin-Eval');
+        $h = Cache::get('ia-eval-jeton');
+
+        return $j !== '' && is_string($h) && hash_equals($h, hash('sha256', $j));
+    }
+
     public static function noter(array $l): void
     {
         $l += ['source' => 'mcp', 'statut' => 'ok', 'garde' => 0];
+        $eval = self::estEvaluation();
+        if ($eval) {
+            $l['client'] ??= 'eval';
+        }
         try {
             DB::table('ia_traces')->insert([
                 'source' => $l['source'], 'trace' => self::trace(), 'user_id' => $l['user_id'] ?? null, 'client' => isset($l['client']) ? Str::limit((string) $l['client'], 64, '') : null,
@@ -38,7 +54,7 @@ class TracesIA
         }
         if ($l['garde'] > 0) {
             Log::warning('ia.garde', ['source' => $l['source'], 'quoi' => $l['quoi'] ?? null, 'user' => $l['user_id'] ?? null, 'trace' => self::trace(), 'nombre' => $l['garde']]);
-            if (Cache::add('ia-garde-alerte', 1, now()->addHour())) {
+            if (! $eval && Cache::add('ia-garde-alerte', 1, now()->addHour())) {
                 try {
                     app(\App\Services\NotificationEquipe::class)->alerte('🛡️ IA : '.$l['garde'].' texte(s) qui donnaient des consignes à une IA ont été masqués ('.($l['source'] ?? '').' · '.($l['quoi'] ?? '').', trace '.self::trace().'). Voir /wintg/ia.');
                 } catch (\Throwable $e) {

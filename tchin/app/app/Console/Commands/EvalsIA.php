@@ -37,7 +37,11 @@ class EvalsIA extends Command
     {
         $this->lot = now()->format('YmdHis').'-'.Str::lower(Str::random(4));
         $base = rtrim(config('tchin.url', 'https://tchin.tech'), '/');
-        $rpc = fn (string $ou, string $methode, array $p = []) => Http::timeout(20)->acceptJson()->post($base.$ou, ['jsonrpc' => '2.0', 'id' => 1, 'method' => $methode, 'params' => (object) $p]);
+        // Le jeton de l'évaluation (5 nov. 2026) : ses appels sont tracés « eval » et son attaque d'essai ne prévient pas l'équipe.
+        $jeton = Str::random(40);
+        Cache::put('ia-eval-jeton', hash('sha256', $jeton), now()->addMinutes(15));
+        $rpc = fn (string $ou, string $methode, array $p = []) => Http::timeout(20)->acceptJson()->withHeaders(['X-Tchin-Eval' => $jeton])
+            ->post($base.$ou, ['jsonrpc' => '2.0', 'id' => 1, 'method' => $methode, 'params' => (object) $p]);
 
         // ---------------------------------------------------------------- le serveur MCP
         $listes = [];
