@@ -147,7 +147,7 @@
             <p class="text-sm">Mode live et dictée (OpenAI)</p>
             <p class="mt-0.5 text-xs text-ink/50">Jamais montrés au marchand : pour lui, c’est Letou. Laissez vide pour la valeur par défaut.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                @foreach ([['live', 'Modèle du mode live', 'gpt-realtime'], ['transcription', 'Modèle de la dictée', 'gpt-4o-mini-transcribe']] as [$k, $l, $p])
+                @foreach ([['live', 'Modèle du mode live', 'gpt-realtime-mini'], ['transcription', 'Modèle de la dictée', 'gpt-4o-mini-transcribe']] as [$k, $l, $p])
                     <label class="block">
                         <span class="text-xs text-ink/55">{{ $l }}</span>
                         <input name="{{ $k }}" value="{{ $reglages[$k] }}" placeholder="{{ $p }}" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">

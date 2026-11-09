@@ -68,7 +68,7 @@ class Voix
     /** La voix de Gemini (modèle TTS), en WAV (Gemini rend du PCM 16 bits, 24 kHz, mono). */
     public static function gemini(string $texte): string
     {
-        $modele = (string) (\App\Models\Setting::get('ia_gemini_voix') ?: 'gemini-3.8-flash-tts');
+        $modele = (string) (\App\Models\Setting::get('ia_gemini_voix') ?: 'gemini-3.8-flash-lite-tts');
         $r = Http::withHeaders(['x-goog-api-key' => (string) Cerveau::cle('gemini')])->timeout(90)->acceptJson()
             ->post('https://generativelanguage.googleapis.com/v1beta/models/'.$modele.':generateContent', [
                 'contents' => [['parts' => [['text' => 'Lis ce texte en français, d’une voix chaleureuse et posée, débit naturel : '.Str::limit($texte, 3000, '…')]]]],

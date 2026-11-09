@@ -32,7 +32,7 @@ class LetouRouteur
     {
         // 3 nov. 2026 : réflexion moyenne au minimum (demandé), élevée pour une question difficile.
         $simple = LetouAgent::modeleChat();
-        $grand = (string) (Setting::get(self::DIFFICILE) ?: 'gpt-5.4');
+        $grand = (string) (Setting::get(self::DIFFICILE) ?: 'gpt-5.4-mini');
         if (Cache::has('letou-difficile-ko')) {
             return ['gpt-5.4-mini', 'medium', 'simple']; // le grand a refusé : le petit, une heure
         }

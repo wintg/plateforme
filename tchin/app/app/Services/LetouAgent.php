@@ -75,17 +75,17 @@ class LetouAgent
 
     public static function modeleChat(): string
     {
-        return (string) (Setting::get('letou_modele_chat') ?: 'gpt-5.4');
+        return (string) (Setting::get('letou_modele_chat') ?: 'gpt-5.4-mini');
     }
 
     public static function modeleLive(): string
     {
-        return (string) (Setting::get('letou_modele_live') ?: 'gpt-realtime');
+        return (string) (Setting::get('letou_modele_live') ?: 'gpt-realtime-mini'); // le moins cher (9 nov. 2026)
     }
 
     public static function modeleVoix(): string
     {
-        return (string) (Setting::get('letou_modele_transcription') ?: 'gpt-4o-transcribe');
+        return (string) (Setting::get('letou_modele_transcription') ?: 'gpt-4o-mini-transcribe'); // le moins cher (9 nov. 2026)
     }
 
     /** Ce que la transcription doit reconnaître : du français, avec les mots de Tchin. */
