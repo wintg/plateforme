@@ -35,11 +35,37 @@ class AssistanceInterneController extends Controller
                 'aide' => ['ok' => true] + AideTchin::chercher(Str::limit((string) $request->input('question'), 300, '')),
                 'paiement' => ['ok' => true] + MasqueDonnees::appliquer(GardeIA::proteger(PaiementsConversation::etat((string) $request->input('lien')))),
                 'deblocage' => $this->deblocage($request),
+                'statut_whatsapp' => $this->statutWhatsApp($request),
                 default => ['ok' => false, 'erreur' => 'Demande inconnue.'],
             });
         } catch (\DomainException $e) {
             return response()->json(['ok' => false, 'erreur' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * L'état d'un message WhatsApp envoyé par Tchin (9 nov. 2026), passé par le webhook de l'Espace : gardé 2 jours
+     * (WhatsAppTchin::suivre l'attend) ; un échec qui arrive après la réponse de Letou est écrit dans sa discussion.
+     */
+    private function statutWhatsApp(Request $r): array
+    {
+        $id = (string) $r->input('wamid');
+        if (! preg_match('/^wamid\.[A-Za-z0-9+\/=_-]{10,300}$/', $id)) {
+            return ['ok' => false, 'erreur' => 'Message inconnu.'];
+        }
+        $s = ['statut' => (string) $r->input('statut'), 'code' => $r->input('code') !== null ? (int) $r->input('code') : null,
+            'titre' => Str::limit((string) $r->input('titre'), 200, ''), 'details' => Str::limit((string) $r->input('details'), 300, '')];
+        // Un état ne recule pas (un « remis » arrivé après « lu » ne change rien), sauf l'échec.
+        $rang = ['sent' => 1, 'delivered' => 2, 'read' => 3, 'failed' => 4];
+        $avant = \Illuminate\Support\Facades\Cache::get('wa-statut:'.$id);
+        if (! is_array($avant) || ($rang[$s['statut']] ?? 0) > ($rang[$avant['statut'] ?? ''] ?? 0)) {
+            \Illuminate\Support\Facades\Cache::put('wa-statut:'.$id, $s, now()->addDays(2));
+        }
+        if ($s['statut'] === 'failed' && is_array($suivi = \Illuminate\Support\Facades\Cache::pull('wa-envoi:'.$id))) {
+            \App\Services\WhatsAppTchin::echecEnvoi($suivi, $s);
+        }
+
+        return ['ok' => true];
     }
 
     /**

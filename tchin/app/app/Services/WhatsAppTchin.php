@@ -59,6 +59,67 @@ class WhatsAppTchin
         return (string) ($r->json('messages.0.id') ?? '');
     }
 
+    /**
+     * Le suivi d'un message (9 nov. 2026) : Meta envoie l'état (sent, delivered, read, failed) au webhook de l'Espace Wintg,
+     * qui le passe à Tchin (/interne/assistance, « statut_whatsapp » → cache wa-statut:{wamid}). On l'attend quelques
+     * secondes ; $suivi (discussion, titre, a) sert à prévenir le marchand si l'échec arrive plus tard.
+     */
+    public static function suivre(string $wamid, array $suivi = [], float $secondes = 8.0): ?array
+    {
+        if ($wamid === '') {
+            return null;
+        }
+        $fin = microtime(true) + $secondes;
+        $vu = null;
+        do {
+            $s = Cache::get('wa-statut:'.$wamid);
+            if (is_array($s)) {
+                $vu = $s;
+                if (in_array($s['statut'] ?? '', ['delivered', 'read', 'failed'], true)) {
+                    return $s;
+                }
+            }
+            usleep(500000);
+        } while (microtime(true) < $fin);
+        // Pas encore de réponse finale : le suivi continue, un échec plus tardif sera écrit dans la discussion.
+        Cache::put('wa-envoi:'.$wamid, $suivi, now()->addDays(2));
+        $s = Cache::get('wa-statut:'.$wamid);
+        if (is_array($s) && ($s['statut'] ?? '') === 'failed') {
+            Cache::forget('wa-envoi:'.$wamid);
+
+            return $s;
+        }
+
+        return $vu;
+    }
+
+    /** Pourquoi WhatsApp n'a pas remis un message, en clair. */
+    public static function raison(array $s): string
+    {
+        return match ((int) ($s['code'] ?? 0)) {
+            130429, 131056 => 'WhatsApp limite les envois pour le moment (trop de messages en peu de temps). Réessayez dans quelques minutes.',
+            131026 => 'ce numéro ne peut pas recevoir ce message (pas de WhatsApp, ou une version trop ancienne).',
+            131049, 131050 => 'WhatsApp a retenu ce message pour ce client (il reçoit déjà beaucoup de messages d’entreprises, ou il les a refusés).',
+            131047 => 'la conversation avec ce client est fermée depuis plus de 24 h.',
+            131051 => 'ce type de message n’est pas pris en charge.',
+            131053 => 'le média n’a pas pu être envoyé.',
+            139000, 130497 => 'WhatsApp refuse les messages vers ce pays ou ce numéro pour le moment.',
+            default => trim((string) ($s['titre'] ?? 'WhatsApp a refusé le message').(! empty($s['details']) ? ' ('.$s['details'].')' : '')).'.',
+        };
+    }
+
+    /** Un échec arrivé après la réponse de Letou : il est écrit dans la discussion, pour que le marchand le sache. */
+    public static function echecEnvoi(array $suivi, array $s): void
+    {
+        if (empty($suivi['discussion']) || ! ($d = \App\Models\LetouDiscussion::find((int) $suivi['discussion']))) {
+            return;
+        }
+        \App\Models\LetouMessage::create(['discussion_id' => $d->id, 'role' => 'letou', 'humeur' => 'gene',
+            'texte' => 'Le lien « '.($suivi['titre'] ?? 'de paiement').' » n’a finalement pas été remis sur WhatsApp'.(! empty($suivi['a']) ? ' au '.$suivi['a'] : '').' : '
+                .self::raison($s).' Voulez-vous que je l’envoie par e-mail ?']);
+        $d->touch();
+    }
+
     /** La demande de paiement d'un lien (modèle tchin_demande_paiement : boutique, montant, titre ; bouton = jeton du lien). */
     public static function demandePaiement(string $numero, PaymentLink $l): string
     {

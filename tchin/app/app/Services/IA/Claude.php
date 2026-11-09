@@ -46,63 +46,73 @@ class Claude
             'cacheControl' => ['type' => 'ephemeral'],
         ] + ($outils ? ['tools' => $outils] : []);
 
-        $blocs = [];
-        $jetons = [0, 0];
-        $arret = null;
-        try {
-            $stream = $client->messages->createStream(...$params);
-            foreach ($stream as $ev) {
-                if ($ev instanceof RawMessageStartEvent) {
-                    $u = $ev->message->usage;
-                    $jetons[0] = (int) ($u->inputTokens ?? 0) + (int) ($u->cacheReadInputTokens ?? 0) + (int) ($u->cacheCreationInputTokens ?? 0);
-                } elseif ($ev instanceof RawContentBlockStartEvent) {
-                    $b = $ev->contentBlock;
-                    $blocs[$ev->index] = match ($b->type) {
-                        'text' => ['type' => 'text', 'text' => ''],
-                        'thinking' => ['type' => 'thinking', 'thinking' => '', 'signature' => ''],
-                        'redacted_thinking' => ['type' => 'redacted_thinking', 'data' => (string) ($b->data ?? '')],
-                        'tool_use' => ['type' => 'tool_use', 'id' => (string) $b->id, 'name' => (string) $b->name, 'json' => ''],
-                        default => ['type' => 'autre'],
-                    };
-                    if ($b->type === 'tool_use' && $flux) {
-                        $flux(['t' => 'outil', 'nom' => (string) $b->name]);
-                    }
-                } elseif ($ev instanceof RawContentBlockDeltaEvent && isset($blocs[$ev->index])) {
-                    $d = $ev->delta;
-                    if ($d instanceof TextDelta) {
-                        $blocs[$ev->index]['text'] .= $d->text;
-                        if ($flux) {
-                            $flux(['t' => 'texte', 'd' => $d->text]);
+        for ($essai = 0; ; $essai++) {
+            $blocs = [];
+            $jetons = [0, 0];
+            $arret = null;
+            $emis = false;
+            try {
+                $stream = $client->messages->createStream(...$params);
+                foreach ($stream as $ev) {
+                    if ($ev instanceof RawMessageStartEvent) {
+                        $u = $ev->message->usage;
+                        $jetons[0] = (int) ($u->inputTokens ?? 0) + (int) ($u->cacheReadInputTokens ?? 0) + (int) ($u->cacheCreationInputTokens ?? 0);
+                    } elseif ($ev instanceof RawContentBlockStartEvent) {
+                        $b = $ev->contentBlock;
+                        $blocs[$ev->index] = match ($b->type) {
+                            'text' => ['type' => 'text', 'text' => ''],
+                            'thinking' => ['type' => 'thinking', 'thinking' => '', 'signature' => ''],
+                            'redacted_thinking' => ['type' => 'redacted_thinking', 'data' => (string) ($b->data ?? '')],
+                            'tool_use' => ['type' => 'tool_use', 'id' => (string) $b->id, 'name' => (string) $b->name, 'json' => ''],
+                            default => ['type' => 'autre'],
+                        };
+                        if ($b->type === 'tool_use' && $flux) {
+                            $flux(['t' => 'outil', 'nom' => (string) $b->name]);
                         }
-                    } elseif ($d instanceof ThinkingDelta) {
-                        $blocs[$ev->index]['thinking'] .= $d->thinking;
-                    } elseif ($d instanceof SignatureDelta) {
-                        $blocs[$ev->index]['signature'] .= $d->signature;
-                    } elseif ($d instanceof InputJSONDelta) {
-                        $blocs[$ev->index]['json'] .= $d->partialJSON;
+                    } elseif ($ev instanceof RawContentBlockDeltaEvent && isset($blocs[$ev->index])) {
+                        $d = $ev->delta;
+                        if ($d instanceof TextDelta) {
+                            $blocs[$ev->index]['text'] .= $d->text;
+                            if ($flux) {
+                                $flux(['t' => 'texte', 'd' => $d->text]);
+                                $emis = true;
+                            }
+                        } elseif ($d instanceof ThinkingDelta) {
+                            $blocs[$ev->index]['thinking'] .= $d->thinking;
+                        } elseif ($d instanceof SignatureDelta) {
+                            $blocs[$ev->index]['signature'] .= $d->signature;
+                        } elseif ($d instanceof InputJSONDelta) {
+                            $blocs[$ev->index]['json'] .= $d->partialJSON;
+                        }
+                    } elseif ($ev instanceof RawContentBlockStopEvent) {
+                        // rien : le bloc est fini, il est lu à la fin
+                    } elseif ($ev instanceof RawMessageDeltaEvent) {
+                        $arret = $ev->delta->stopReason;
+                        $jetons[1] = (int) ($ev->usage->outputTokens ?? 0);
                     }
-                } elseif ($ev instanceof RawContentBlockStopEvent) {
-                    // rien : le bloc est fini, il est lu à la fin
-                } elseif ($ev instanceof RawMessageDeltaEvent) {
-                    $arret = $ev->delta->stopReason;
-                    $jetons[1] = (int) ($ev->usage->outputTokens ?? 0);
+                    if ($flux && connection_aborted()) {
+                        throw new LetouArrete;
+                    }
                 }
-                if ($flux && connection_aborted()) {
-                    throw new LetouArrete;
+                break;
+            } catch (LetouArrete $e) {
+                throw $e;
+            } catch (APIStatusException $e) {
+                $texte = (string) ($e->getAPIMessage() ?? $e->getMessage());
+                // Un raisonnement signé que Claude ne reconnaît plus (lié à une autre version de la discussion) : une fois de plus, sans lui.
+                if ($essai === 0 && ! $emis && (int) ($e->status ?? 0) === 400 && str_contains($texte, 'thinking') && (str_contains($texte, 'signature') || str_contains($texte, 'bound'))) {
+                    $params['messages'] = self::sansPensees($params['messages']);
+                    continue;
                 }
+                $type = (string) ($e->getType() ?? '');
+                $genre = $type === 'billing_error' ? 'credit' : PanneIA::genreDe((int) ($e->status ?? 0), $type.' '.$texte);
+                if ($type === 'overloaded_error' || $type === 'api_error') {
+                    $genre = 'panne';
+                }
+                throw new PanneIA('claude', $genre, $type.' : '.$texte, $e->status);
+            } catch (APIConnectionException $e) {
+                throw new PanneIA('claude', 'panne', $e->getMessage());
             }
-        } catch (LetouArrete $e) {
-            throw $e;
-        } catch (APIStatusException $e) {
-            $texte = (string) ($e->getAPIMessage() ?? $e->getMessage());
-            $type = (string) ($e->getType() ?? '');
-            $genre = $type === 'billing_error' ? 'credit' : PanneIA::genreDe((int) ($e->status ?? 0), $type.' '.$texte);
-            if ($type === 'overloaded_error' || $type === 'api_error') {
-                $genre = 'panne';
-            }
-            throw new PanneIA('claude', $genre, $type.' : '.$texte, $e->status);
-        } catch (APIConnectionException $e) {
-            throw new PanneIA('claude', 'panne', $e->getMessage());
         }
         if ($arret === 'refusal') {
             throw new PanneIA('claude', 'refus', 'Claude a refusé de répondre.');
@@ -137,6 +147,21 @@ class Claude
 
         return ['texte' => $texte, 'appels' => $appels, 'pensees' => $pensees, 'jetons' => $jetons,
             'assistant' => ['role' => 'assistant', 'texte' => $texte, 'appels' => $appels, 'brut' => ['f' => 'claude', 'blocs' => $brut]]];
+    }
+
+    /** Les messages sans raisonnement signé (thinking, redacted_thinking) dans les réponses de Claude. */
+    private static function sansPensees(array $messages): array
+    {
+        foreach ($messages as $i => $m) {
+            if (($m['role'] ?? '') === 'assistant' && is_array($m['content'] ?? null)) {
+                $messages[$i]['content'] = array_values(array_filter($m['content'], fn ($b) => ! in_array($b['type'] ?? '', ['thinking', 'redacted_thinking'], true)));
+                if (! $messages[$i]['content']) {
+                    $messages[$i]['content'] = [['type' => 'text', 'text' => '…']];
+                }
+            }
+        }
+
+        return $messages;
     }
 
     private static function effort(string $e): string
