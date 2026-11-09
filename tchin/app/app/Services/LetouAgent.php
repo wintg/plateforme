@@ -867,10 +867,24 @@ class LetouAgent
         } else {
             // WhatsApp (9 nov. 2026) : Meta accepte d'abord, puis dit si le message est remis. On attend sa réponse quelques
             // secondes avant de dire « c'est fait » ; un échec plus tardif est écrit dans la discussion (WhatsAppTchin::echecEnvoi).
+            $suivi = ['discussion' => $discussionId, 'titre' => $l->title, 'a' => MasqueDonnees::appliquer(['telephone' => $dest])['telephone'] ?? ''];
             $wamid = WhatsAppTchin::demandePaiement($dest, $l);
-            $statut = WhatsAppTchin::suivre($wamid, ['discussion' => $discussionId, 'titre' => $l->title, 'a' => MasqueDonnees::appliquer(['telephone' => $dest])['telephone'] ?? '']);
+            $statut = WhatsAppTchin::suivre($wamid, $suivi);
             if (($statut['statut'] ?? '') === 'failed') {
-                throw new \DomainException('WhatsApp n’a pas remis le lien : '.WhatsAppTchin::raison($statut).' Proposez-lui de l’envoyer par e-mail, ou de partager l’adresse lui-même.');
+                // Le modèle est refusé : un message texte simple avec le lien, qui passe si le client a écrit à Tchin
+                // dans les dernières 24 h (vu le 9 nov. 2026 : modèle refusé en 130429, texte remis au même numéro).
+                $echec = $statut;
+                try {
+                    $montant = $l->is_fixed && $l->amount ? number_format((int) $l->amount, 0, ',', ' ').' F' : 'le montant de votre choix';
+                    $w2 = WhatsAppTchin::texte($dest, 'Bonjour'.($nom !== '' ? ' '.$nom : '').', '.($l->user?->business_name ?: 'un marchand Tchin').' vous envoie une demande de paiement : « '
+                        .$l->title.' » ('.$montant.'). Payez ici en toute sécurité : '.rtrim((string) config('tchin.url', 'https://tchin.tech'), '/').'/pay/'.$l->token);
+                    $statut = WhatsAppTchin::suivre($w2, $suivi);
+                } catch (\DomainException) {
+                    $statut = $echec;
+                }
+                if (($statut['statut'] ?? '') === 'failed') {
+                    throw new \DomainException('WhatsApp n’a pas remis le lien : '.WhatsAppTchin::raison($echec).' Proposez-lui de l’envoyer par e-mail, ou de partager l’adresse lui-même.');
+                }
             }
         }
         Cache::put($une, 1, now()->endOfDay());

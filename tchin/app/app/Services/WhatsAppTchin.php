@@ -120,6 +120,22 @@ class WhatsAppTchin
         $d->touch();
     }
 
+    /**
+     * Un message texte simple (9 nov. 2026) : permis seulement si la personne a écrit à notre numéro dans les dernières
+     * 24 h (sinon Meta le refuse). Sert de relève quand le modèle est refusé. Rend l'identifiant du message.
+     */
+    public static function texte(string $numero, string $corps): string
+    {
+        $r = Http::withToken((string) Setting::getSecret('wa_token'))->timeout(20)->post(self::GRAPH.self::NUMERO.'/messages', [
+            'messaging_product' => 'whatsapp', 'to' => preg_replace('/\D/', '', $numero), 'type' => 'text', 'text' => ['preview_url' => true, 'body' => $corps],
+        ]);
+        if (! $r->successful()) {
+            throw new \DomainException('WhatsApp n’a pas accepté le message texte ('.($r->json('error.code') ?? $r->status()).').');
+        }
+
+        return (string) ($r->json('messages.0.id') ?? '');
+    }
+
     /** La demande de paiement d'un lien (modèle tchin_demande_paiement : boutique, montant, titre ; bouton = jeton du lien). */
     public static function demandePaiement(string $numero, PaymentLink $l): string
     {
