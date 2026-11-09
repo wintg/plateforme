@@ -141,7 +141,7 @@ class Voix
                         ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($f->getRealPath()))]],
                         ['text' => 'Écris mot pour mot ce qui est dit dans cet audio, en français. Vocabulaire possible : '.LetouAgent::VOCABULAIRE.' Rends seulement le texte entendu, sans commentaire.'],
                     ]]],
-                    'generationConfig' => ['thinkingConfig' => ['thinkingLevel' => 'minimal'], 'maxOutputTokens' => 3000],
+                    'generationConfig' => ['maxOutputTokens' => 3000],
                 ]);
             if ($r->successful()) {
                 $t = collect($r->json('candidates.0.content.parts') ?? [])->reject(fn ($p) => ! empty($p['thought']))->pluck('text')->implode('');

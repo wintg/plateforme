@@ -30,12 +30,12 @@ class Cerveau
     /**
      * Les modèles par défaut, les moins chers de chaque famille (demandé le 9 nov. 2026 ; réglables dans /wintg/letou).
      * OpenAI : nano pour les petites tâches (titres, corrections), mini pour discuter et agir (nano est trop faible
-     * pour la soixantaine d'outils de Letou). Claude : Haiku. Gemini : Flash-Lite.
+     * pour la soixantaine d'outils de Letou). Claude : Haiku. Gemini : 2.5 Flash-Lite (0,10 $ / 0,40 $ le million, moins cher que 3.5).
      */
     public const DEFAUTS = [
         'openai' => ['rapide' => 'gpt-5.4-nano', 'simple' => 'gpt-5.4-mini', 'difficile' => 'gpt-5.4-mini'],
         'claude' => ['rapide' => 'claude-haiku-5-5', 'simple' => 'claude-haiku-5-5', 'difficile' => 'claude-haiku-5-5'],
-        'gemini' => ['rapide' => 'gemini-3.5-flash-lite', 'simple' => 'gemini-3.5-flash-lite', 'difficile' => 'gemini-3.5-flash-lite'],
+        'gemini' => ['rapide' => 'gemini-2.5-flash-lite', 'simple' => 'gemini-2.5-flash-lite', 'difficile' => 'gemini-2.5-flash-lite'],
     ];
 
     private const REGLAGES_MODELES = [

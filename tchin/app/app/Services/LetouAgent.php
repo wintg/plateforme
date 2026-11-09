@@ -1197,19 +1197,47 @@ class LetouAgent
         return $chemin;
     }
 
-    /** Le mode live : une clé éphémère pour le navigateur (WebRTC), avec les consignes et les outils. */
+    /**
+     * Le mode live (9 nov. 2026) : OpenAI (temps réel, WebRTC) quand il répond, sinon Gemini Live (WebSocket). Le
+     * navigateur ne reçoit qu'une clé éphémère, jamais la clé du compte. Chez Gemini, la configuration (consignes,
+     * outils) est scellée dans le jeton : le navigateur n'envoie que le nom du modèle et ne voit pas les consignes.
+     */
     public static function sessionLive(User $u, LetouDiscussion $d): array
     {
         if ($u->blocked) {
             throw new \DomainException('Le mode live n’est pas ouvert pendant la suspension : écrivez à Letou.');
         }
-        // Le live passe par OpenAI (temps réel) : écartée ou sans clé, Letou reste à l'écrit.
-        if (! \App\Services\IA\Cerveau::actif('openai') || \App\Services\IA\Cerveau::enPanne('openai')) {
-            throw new \DomainException('Le mode live n’est pas disponible pour le moment : écrivez à Letou, il vous répond par écrit.');
-        }
         $passe = collect(self::historique($d, 12))->map(fn ($m) => ($m['role'] === 'user' ? 'Marchand : ' : 'Letou : ').Str::limit($m['content'], 600))->implode("\n");
-        $instructions = 'Tu parles TOUJOURS en français. '.self::consignes($u, '', true).($passe !== '' ? "\nLA DISCUSSION JUSQU’ICI :\n".$passe : '')
+        $base = 'Tu parles TOUJOURS en français. '.self::consignes($u, '', true).($passe !== '' ? "\nLA DISCUSSION JUSQU’ICI :\n".$passe : '')
             ."\nCommence par saluer « ".self::nomAppel($u)." » en une phrase, en français, et demande-lui ce que tu peux faire.";
+        // Bien comprendre à l'oral (3 nov. 2026) : ne jamais deviner un nom, un montant ou une adresse.
+        $oral = "\nÀ L’ORAL : si tu n’as pas bien compris un mot important (le nom d’un lien, un montant, un e-mail, un numéro), dis-le simplement et redemande ; ne devine JAMAIS. "
+            .'Avant une action, redis en une phrase ce que tu vas faire (quel lien, quel montant, pour qui), puis appelle l’outil. Un e-mail dicté : épelle-le pour qu’il le vérifie.';
+        $erreur = null;
+        if (\App\Services\IA\Cerveau::actif('openai') && ! \App\Services\IA\Cerveau::enPanne('openai')) {
+            try {
+                return self::liveOpenAi($base, $oral) + ['fournisseur' => 'openai'];
+            } catch (\DomainException $e) {
+                $erreur = $e;
+            }
+        }
+        if (\App\Services\IA\Cerveau::actif('gemini') && ! \App\Services\IA\Cerveau::enPanne('gemini')) {
+            return self::liveGemini($base.$oral) + ['fournisseur' => 'gemini'];
+        }
+
+        throw $erreur ?? new \DomainException('Le mode live n’est pas disponible pour le moment : écrivez à Letou, il vous répond par écrit.');
+    }
+
+    /** Le modèle du live chez Gemini : le moins cher (audio natif 2.5 Flash, 9 nov. 2026). */
+    public static function modeleLiveGemini(): string
+    {
+        return (string) (Setting::get('ia_gemini_live') ?: 'gemini-2.5-flash-native-audio-preview-12-2025');
+    }
+
+    /** Le live chez OpenAI : la clé éphémère de l'API Realtime (avec la voix clonée d'ElevenLabs si elle lit). */
+    private static function liveOpenAi(string $base, string $oral): array
+    {
+        $instructions = $base;
         // La voix clonée (ElevenLabs) : le modèle répond en texte, écrit pour être dit, avec de rares balises d'émotion.
         $eleven = VoixEleven::pret();
         if ($eleven) {
@@ -1217,9 +1245,7 @@ class LetouAgent
                 .'Parle comme un humain : mets des effets naturels dans le flux, entre crochets et en anglais, à l’endroit où ils arrivent : une respiration ([breathes], [inhales]) avant une longue phrase, un petit rire ([chuckles], [laughs]) quand c’est drôle ou complice, un soupir ([sighs]) quand c’est embêtant, [pause] avant un chiffre important, et le ton ([warmly], [cheerfully], [reassuring], [whispers]). '
                 .'Un ou deux effets par réponse, jamais deux de suite, jamais sur un montant.';
         }
-        // Bien comprendre à l'oral (3 nov. 2026) : ne jamais deviner un nom, un montant ou une adresse.
-        $instructions .= "\nÀ L’ORAL : si tu n’as pas bien compris un mot important (le nom d’un lien, un montant, un e-mail, un numéro), dis-le simplement et redemande ; ne devine JAMAIS. "
-            .'Avant une action, redis en une phrase ce que tu vas faire (quel lien, quel montant, pour qui), puis appelle l’outil. Un e-mail dicté : épelle-le pour qu’il le vérifie.';
+        $instructions .= $oral;
         $r = Http::withToken((string) Letou::cle())->timeout(30)->acceptJson()->post('https://api.openai.com/v1/realtime/client_secrets', [
             'expires_after' => ['anchor' => 'created_at', 'seconds' => 600],
             'session' => [
@@ -1239,7 +1265,40 @@ class LetouAgent
             throw new \DomainException('Le mode live n’est pas disponible pour le moment : écrivez à Letou, il vous répond par écrit.');
         }
 
-        return ['cle' => (string) $r->json('value'), 'expire' => $r->json('expires_at'), 'eleven' => $eleven];
+        return ['cle' => (string) $r->json('value'), 'expire' => $r->json('expires_at'), 'eleven' => $eleven, 'modele' => self::modeleLive()];
+    }
+
+    /**
+     * Le live chez Gemini : un jeton éphémère (une session, à ouvrir dans les 2 minutes, valable 30 minutes) qui
+     * contient toute la configuration (consignes, outils, voix, transcriptions) ; le navigateur s'y connecte en WebSocket.
+     */
+    private static function liveGemini(string $instructions): array
+    {
+        $modele = self::modeleLiveGemini();
+        $outils = array_map(fn ($o) => ['name' => $o['name'], 'description' => $o['description'], 'parametersJsonSchema' => $o['parameters']], self::outils(true));
+        $setup = [
+            'model' => 'models/'.$modele,
+            'generationConfig' => ['responseModalities' => ['AUDIO'], 'speechConfig' => ['voiceConfig' => ['prebuiltVoiceConfig' => ['voiceName' => (string) (Setting::get('ia_gemini_voix_live') ?: 'Charon')]]]],
+            'systemInstruction' => ['parts' => [['text' => $instructions]]],
+            'tools' => [['functionDeclarations' => $outils]],
+            'inputAudioTranscription' => new \stdClass,
+            'outputAudioTranscription' => new \stdClass,
+            'realtimeInputConfig' => ['automaticActivityDetection' => ['silenceDurationMs' => 700]],
+        ];
+        $r = Http::withHeaders(['x-goog-api-key' => (string) \App\Services\IA\Cerveau::cle('gemini')])->timeout(30)->acceptJson()
+            ->post('https://generativelanguage.googleapis.com/v1beta/auth_tokens', [
+                'uses' => 1, 'expireTime' => now()->addMinutes(30)->utc()->format('Y-m-d\TH:i:s\Z'),
+                'newSessionExpireTime' => now()->addMinutes(2)->utc()->format('Y-m-d\TH:i:s\Z'), 'bidiGenerateContentSetup' => $setup,
+            ]);
+        $jeton = (string) $r->json('name');
+        if (! $r->successful() || $jeton === '') {
+            Log::warning('letou.live.gemini', ['status' => $r->status(), 'corps' => Str::limit($r->body(), 600)]);
+            \App\Services\IA\Cerveau::noter(new \App\Services\IA\PanneIA('gemini', \App\Services\IA\PanneIA::genreDe($r->status(), $r->body()), $r->body(), $r->status()));
+            throw new \DomainException('Le mode live n’est pas disponible pour le moment : écrivez à Letou, il vous répond par écrit.');
+        }
+
+        return ['ws' => 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token='.rawurlencode($jeton),
+            'setup' => ['model' => 'models/'.$modele], 'eleven' => false, 'modele' => $modele, 'cle' => null];
     }
 
     // ------------------------------------------------------------------ apprendre

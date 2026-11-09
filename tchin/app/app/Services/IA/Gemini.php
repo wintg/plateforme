@@ -22,8 +22,15 @@ class Gemini
     {
         $modele = (string) $q['modele'];
         $flux = isset($q['flux']) && is_callable($q['flux']) ? $q['flux'] : null;
-        $config = ['maxOutputTokens' => (int) ($q['max'] ?? 6000) + 4000,
-            'thinkingConfig' => ['thinkingLevel' => self::niveau((string) ($q['effort'] ?? 'medium'))] + (! empty($q['pensees']) ? ['includeThoughts' => true] : [])];
+        $effort = (string) ($q['effort'] ?? 'medium');
+        // Gemini 2.x : un budget de réflexion en jetons (0 = sans) ; Gemini 3 et plus : un niveau.
+        $reflexion = str_starts_with($modele, 'gemini-2')
+            ? ['thinkingBudget' => ['minimal' => 0, 'low' => 0, 'medium' => 1024, 'high' => 4096][$effort] ?? 1024]
+            : ['thinkingLevel' => self::niveau($effort)];
+        if (! empty($q['pensees']) && ($reflexion['thinkingBudget'] ?? 1) > 0) {
+            $reflexion['includeThoughts'] = true;
+        }
+        $config = ['maxOutputTokens' => (int) ($q['max'] ?? 6000) + 4000, 'thinkingConfig' => $reflexion];
         if (! empty($q['json'])) {
             $config['responseMimeType'] = 'application/json';
         }
@@ -37,14 +44,10 @@ class Gemini
             : Http::withHeaders(['x-goog-api-key' => $cle])->timeout(150)->acceptJson()->post(self::URL.$modele.':generateContent', $c);
         try {
             $r = $envoyer($corps);
-            // Un niveau de réflexion que ce modèle ne connaît pas : « low », puis sans réglage.
+            // Un réglage de réflexion que ce modèle ne connaît pas : la même demande sans lui.
             if ($r->status() === 400 && stripos((string) $r->body(), 'thinking') !== false) {
-                $corps['generationConfig']['thinkingConfig']['thinkingLevel'] = 'low';
+                unset($corps['generationConfig']['thinkingConfig']);
                 $r = $envoyer($corps);
-                if ($r->status() === 400 && stripos((string) $r->body(), 'thinking') !== false) {
-                    unset($corps['generationConfig']['thinkingConfig']);
-                    $r = $envoyer($corps);
-                }
             }
         } catch (\Throwable $e) {
             throw new PanneIA('gemini', 'panne', $e->getMessage());

@@ -525,7 +525,9 @@ class LetouController extends Controller
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 503);
         }
 
-        return response()->json(['ok' => true, 'discussion' => $this->fiche($d), 'cle' => $s['cle'], 'modele' => LetouAgent::modeleLive(), 'eleven' => (bool) ($s['eleven'] ?? false),
+        // OpenAI (clé éphémère, WebRTC) ou Gemini (adresse WebSocket avec son jeton, et le début de la configuration) : 9 nov. 2026.
+        return response()->json(['ok' => true, 'discussion' => $this->fiche($d), 'fournisseur' => $s['fournisseur'] ?? 'openai', 'cle' => $s['cle'] ?? null,
+            'ws' => $s['ws'] ?? null, 'setup' => $s['setup'] ?? null, 'modele' => $s['modele'] ?? LetouAgent::modeleLive(), 'eleven' => (bool) ($s['eleven'] ?? false),
             'routes' => ['outil' => route('letou.live.outil', $d), 'dit' => route('letou.live.dit', $d), 'voix' => route('letou.live.voix', $d)]]);
     }
 

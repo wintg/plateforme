@@ -10,6 +10,9 @@
     var jeton = function () { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.getAttribute('content') : '' };
 
     function sansBalises(t) { return String(t || '').replace(/\[[^\]\n]{1,40}\]/g, '').replace(/\s{2,}/g, ' ').trim() }
+    /* Le live par Gemini (9 nov. 2026) : un morceau de son en base64, et la réponse d'un outil en JSON si c'en est. */
+    function base64(ab) { var u = new Uint8Array(ab), s = ''; for (var i = 0; i < u.length; i += 0x8000) { s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)) } return btoa(s) }
+    function lireJson(t) { try { var j = JSON.parse(t); return j && typeof j === 'object' ? j : String(t) } catch (_) { return String(t) } }
     async function appel(url, options) {
         options = options || {};
         var entetes = { 'Accept': 'application/json', 'X-CSRF-TOKEN': jeton(), 'X-Requested-With': 'XMLHttpRequest' };
@@ -953,7 +956,13 @@
                     L.flux = flux;
                     var s = await appel(this.cfg.routes.live, { corps: { discussion: this.d ? this.d.id : null } });
                     if (!s.ok) { throw new Error(s.message) }
-                    L.d = s.discussion; L.routes = s.routes;
+                    L.d = s.discussion; L.routes = s.routes; L.fournisseur = s.fournisseur || 'openai';
+                    // OpenAI ne répond pas : le live passe par Gemini (WebSocket) - 9 nov. 2026.
+                    if (L.fournisseur === 'gemini') {
+                        if (!this.d) { this.d = s.discussion; this.remonter(s.discussion); this.messages = [] }
+                        await this.demarrerGemini(s, flux);
+                        return;
+                    }
                     // La voix clonée (ElevenLabs) : Letou répond en texte, chaque phrase est lue par notre serveur.
                     Object.assign(L, { eleven: !!s.eleven, brut: '', tampon: '', paquet: '', avant: '', file: [], joue: null, son: null });
                     if (!this.d) { this.d = s.discussion; this.remonter(s.discussion); this.messages = [] }
@@ -1101,8 +1110,136 @@
                 this.renvoyerLive(o.call_id, r.ok ? r.sortie : JSON.stringify({ erreur: r.message }));
             },
             renvoyerLive(callId, sortie) {
+                var L = this.live;
+                if (L.fournisseur === 'gemini') { this.renvoyerGemini(callId, sortie); return }
                 this.envoyerLive({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: String(sortie) } });
                 this.envoyerLive({ type: 'response.create' });
+            },
+
+            // ---------------------------------------------------------- le live par Gemini (9 nov. 2026)
+            /*
+             * Gemini Live : un WebSocket ouvert avec le jeton éphémère du serveur (consignes et outils sont scellés dedans).
+             * Le micro part en PCM 16 bits à 16 kHz (rééchantillonné dans un AudioWorklet), la voix revient en PCM 24 kHz,
+             * jouée morceau après morceau. Pendant que Letou parle, le micro n'envoie rien (sinon il s'entend).
+             */
+            async demarrerGemini(s, flux) {
+                var L = this.live;
+                if (!window.AudioWorkletNode || !window.WebSocket) { throw new Error('Le mode live n’est pas possible sur ce navigateur.') }
+                Object.assign(L, { eleven: false, gem: { pret: false, sources: [], fin: 0, entendu: '', dit: '', lot: null, noms: {} } });
+                var AC = window.AudioContext || window.webkitAudioContext;
+                var entree = new AC(), sortie = new AC(); L.ctxIn = entree; L.ctxOut = sortie;
+                try { await entree.resume(); await sortie.resume() } catch (_) {}
+                var an = sortie.createAnalyser(); an.fftSize = 512; an.connect(sortie.destination); L.gem.sortie = an;
+                this.niveauGemini();
+                var code = "class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.o=[]}"
+                    + "process(i){var x=i[0]&&i[0][0];if(!x){return true}while(this.t<x.length){var k=Math.floor(this.t),f=this.t-k,b=k+1<x.length?x[k+1]:x[k];this.o.push(x[k]+(b-x[k])*f);this.t+=this.r}"
+                    + "this.t-=x.length;if(this.o.length>=1600){var p=new Int16Array(this.o.length);for(var j=0;j<this.o.length;j++){var v=Math.max(-1,Math.min(1,this.o[j]));p[j]=v<0?v*32768:v*32767}"
+                    + "this.port.postMessage(p.buffer,[p.buffer]);this.o=[]}return true}}registerProcessor('letou-micro',P)";
+                var url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+                await entree.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+                var noeud = new AudioWorkletNode(entree, 'letou-micro'), muet = entree.createGain(); muet.gain.value = 0;
+                entree.createMediaStreamSource(flux).connect(noeud); noeud.connect(muet); muet.connect(entree.destination);
+                L.gem.noeud = noeud;
+                noeud.port.onmessage = (e) => {
+                    var G = L.gem;
+                    if (!G || !G.pret || !L.micro || G.sources.length || L.carte) { return }
+                    this.envoyerGemini({ realtimeInput: { audio: { data: base64(e.data), mimeType: 'audio/pcm;rate=16000' } } });
+                };
+                var ws = new WebSocket(s.ws); L.ws = ws;
+                ws.onopen = () => { ws.send(JSON.stringify({ setup: s.setup })) };
+                ws.onmessage = async (e) => {
+                    try { var t = typeof e.data === 'string' ? e.data : await e.data.text(); await this.evenementGemini(JSON.parse(t)) } catch (_) {}
+                };
+                ws.onclose = (e) => {
+                    if (L.ferme) { return }
+                    this.toast(/credit|quota|billing/i.test((e && e.reason) || '') ? 'Le mode live n’est pas disponible pour le moment.' : 'Le live s’est coupé.', 'erreur');
+                    this.couperLive();
+                };
+            },
+            envoyerGemini(o) { try { if (this.live.ws && this.live.ws.readyState === 1) { this.live.ws.send(JSON.stringify(o)) } } catch (_) {} },
+            async evenementGemini(m) {
+                var L = this.live, G = L.gem;
+                if (!G) { return }
+                if (m.setupComplete) {
+                    G.pret = true; L.etat = 'ecoute';
+                    this.envoyerGemini({ clientContent: { turns: [{ role: 'user', parts: [{ text: '(Le marchand vient d’ouvrir le live : salue-le en une phrase.)' }] }], turnComplete: true } });
+                    return;
+                }
+                var c = m.serverContent;
+                if (c) {
+                    if (c.inputTranscription && c.inputTranscription.text) { G.entendu += c.inputTranscription.text; L.etat = 'reflexion' }
+                    if (c.interrupted) { this.taireGemini() }
+                    if (c.modelTurn && c.modelTurn.parts) {
+                        this.ecritMoi();
+                        c.modelTurn.parts.forEach((p) => { if (p.inlineData && p.inlineData.data) { this.jouerGemini(p.inlineData.data, p.inlineData.mimeType) } });
+                    }
+                    if (c.outputTranscription && c.outputTranscription.text) { G.dit += c.outputTranscription.text; L.sousTitre = G.dit }
+                    if (c.turnComplete) {
+                        this.ecritMoi();
+                        if (G.dit.trim()) { this.dire('letou', G.dit.trim()) }
+                        G.dit = '';
+                    }
+                }
+                if (m.toolCall && m.toolCall.functionCalls) {
+                    this.ecritMoi();
+                    G.lot = { appels: m.toolCall.functionCalls, i: 0, reponses: [] };
+                    await this.appelsGemini();
+                }
+                if (m.toolCallCancellation && L.carte && (m.toolCallCancellation.ids || []).indexOf(L.carte.call_id) >= 0) { L.carte = null; L.etat = 'ecoute'; G.lot = null }
+            },
+            /* Ce que le marchand a dit, écrit dans la discussion une fois sa phrase finie. */
+            ecritMoi() { var G = this.live.gem; if (G && G.entendu.trim()) { this.dire('moi', G.entendu.trim()); G.entendu = '' } },
+            /* Les outils demandés : lus l'un après l'autre ; une action attend la confirmation à l'écran, puis la suite reprend. */
+            async appelsGemini() {
+                var L = this.live, lot = L.gem && L.gem.lot;
+                if (!lot) { return }
+                while (lot.i < lot.appels.length) {
+                    var fc = lot.appels[lot.i];
+                    L.gem.noms[fc.id] = fc.name; L.etat = 'reflexion';
+                    var r = await appel(L.routes.outil, { corps: { nom: fc.name, arguments: JSON.stringify(fc.args || {}), call_id: fc.id } });
+                    if (r.ok && r.attente) { L.carte = r.carte; L.etat = 'attente'; L.pin = ''; L.pinMsg = ''; return }
+                    lot.reponses.push({ id: fc.id, name: fc.name, response: { resultat: lireJson(r.ok ? r.sortie : JSON.stringify({ erreur: r.message })) } });
+                    lot.i++;
+                }
+                this.envoyerGemini({ toolResponse: { functionResponses: lot.reponses } });
+                L.gem.lot = null;
+            },
+            renvoyerGemini(callId, sortie) {
+                var L = this.live, G = L.gem, lot = G && G.lot;
+                if (!G) { return }
+                if (lot && lot.appels[lot.i] && lot.appels[lot.i].id === callId) {
+                    lot.reponses.push({ id: callId, name: lot.appels[lot.i].name, response: { resultat: lireJson(sortie) } });
+                    lot.i++;
+                    this.appelsGemini();
+                    return;
+                }
+                this.envoyerGemini({ toolResponse: { functionResponses: [{ id: callId, name: G.noms[callId] || 'outil', response: { resultat: lireJson(sortie) } }] } });
+            },
+            jouerGemini(b64, mime) {
+                var L = this.live, G = L.gem, ctx = L.ctxOut;
+                if (!ctx || !G) { return }
+                var bin = atob(b64), n = bin.length >> 1, taux = /rate=(\d+)/.exec(mime || '');
+                var tampon = ctx.createBuffer(1, Math.max(1, n), taux ? +taux[1] : 24000), d = tampon.getChannelData(0);
+                for (var i = 0; i < n; i++) { var v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); d[i] = (v >= 32768 ? v - 65536 : v) / 32768 }
+                var src = ctx.createBufferSource(); src.buffer = tampon; src.connect(G.sortie);
+                var t = Math.max(ctx.currentTime + 0.04, G.fin); src.start(t); G.fin = t + tampon.duration;
+                G.sources.push(src); L.etat = 'parle';
+                src.onended = () => {
+                    G.sources = G.sources.filter((x) => x !== src);
+                    if (!G.sources.length && L.etat === 'parle' && !L.carte) { L.etat = 'ecoute' }
+                };
+            },
+            taireGemini() { var G = this.live.gem; if (!G) { return } G.sources.forEach((x) => { try { x.stop() } catch (_) {} }); G.sources = []; G.fin = 0 },
+            niveauGemini() {
+                var L = this.live, an = L.gem.sortie, tab = new Uint8Array(an.frequencyBinCount);
+                var boucle = () => {
+                    if (!L.actif || !L.gem) { return }
+                    an.getByteTimeDomainData(tab);
+                    var m = 0; for (var i = 0; i < tab.length; i++) { m = Math.max(m, Math.abs(tab[i] - 128)) }
+                    L.niveau = L.niveau * 0.7 + Math.min(1, m / 50) * 0.3;
+                    requestAnimationFrame(boucle);
+                };
+                requestAnimationFrame(boucle);
             },
             async confirmerLive(pin, bio) {
                 var L = this.live, c = L.carte;
@@ -1132,6 +1269,11 @@
                 if (!L.actif) { return }
                 L.ferme = true; L.actif = false; L.carte = null;
                 try { this.taireEleven() } catch (_) {}
+                try { this.taireGemini() } catch (_) {}
+                try { L.ws && L.ws.close() } catch (_) {}
+                try { L.ctxIn && L.ctxIn.close() } catch (_) {}
+                try { L.ctxOut && L.ctxOut.close() } catch (_) {}
+                L.ws = null; L.ctxIn = null; L.ctxOut = null; L.gem = null;
                 try { L.dc && L.dc.close() } catch (_) {}
                 try { L.pc && L.pc.close() } catch (_) {}
                 try { L.flux && L.flux.getTracks().forEach((t) => t.stop()) } catch (_) {}
