@@ -242,6 +242,9 @@ Route::post('/whatsapp/flux', \App\Http\Controllers\WhatsAppFluxController::clas
 // L'assistance Telegram (@tchin_ia_bot, 4 nov. 2026) : le webhook signé par Telegram, hors du groupe web (pas de session ni de cookie).
 Route::post('/telegram/assistant', [\App\Http\Controllers\TelegramAssistantController::class, 'recevoir'])
     ->withoutMiddleware('web')->middleware('throttle:600,1,telegram.assistant')->name('telegram.assistant');
+// Le groupe d'alertes (@wintg_alert_bot, 9 nov. 2026) : la commande /vider (webhook signé par Telegram).
+Route::post('/telegram/alertes', [\App\Http\Controllers\TelegramAlertesController::class, 'recevoir'])
+    ->middleware('throttle:120,1,telegram.alertes')->name('telegram.alertes');
 // L'assistance WhatsApp de l'Espace Wintg (4 nov. 2026) : la base de Letou, l'état d'un paiement, la demande de déblocage. Appels signés.
 Route::post('/interne/assistance', \App\Http\Controllers\AssistanceInterneController::class)
     ->withoutMiddleware('web')->middleware('throttle:240,1,assistance.interne')->name('assistance.interne');
