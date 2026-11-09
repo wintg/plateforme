@@ -844,6 +844,9 @@ Route::prefix('wintg')->group(function () {
         Route::get('/letou', [\App\Http\Controllers\Admin\LetouController::class, 'index'])->name('admin.letou');
         Route::post('/letou/reglages', [\App\Http\Controllers\Admin\LetouController::class, 'reglages'])->name('admin.letou.reglages');
         Route::post('/letou/eleven', [\App\Http\Controllers\Admin\LetouController::class, 'eleven'])->name('admin.letou.eleven');
+        // Les intelligences de Letou (9 nov. 2026) : clés, allumées ou coupées, modèles, essai.
+        Route::post('/letou/cerveaux', [\App\Http\Controllers\Admin\LetouController::class, 'cerveaux'])->name('admin.letou.cerveaux');
+        Route::post('/letou/tester', [\App\Http\Controllers\Admin\LetouController::class, 'tester'])->middleware('throttle:10,1,admin.letou.tester')->name('admin.letou.tester');
         Route::post('/letou/telegram', [\App\Http\Controllers\Admin\LetouController::class, 'telegram'])->name('admin.letou.telegram');
         Route::post('/letou/ressources', [\App\Http\Controllers\Admin\LetouController::class, 'ajouter'])->name('admin.letou.ajouter');
         Route::post('/letou/ressources/{r}', [\App\Http\Controllers\Admin\LetouController::class, 'modifier'])->whereNumber('r')->name('admin.letou.modifier');

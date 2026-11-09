@@ -15,9 +15,77 @@
 
         @unless ($pret)
             <div class="mt-4 rounded-[1.5rem] border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                La clé OpenAI n’est pas réglée (Liens de paiement › Letou) : Letou ne peut pas répondre.
+                Aucune intelligence n’a de clé (OpenAI, Claude ou Gemini, ci-dessous) : Letou ne peut pas répondre.
             </div>
         @endunless
+
+        {{-- ---------- Les intelligences (9 nov. 2026) : une tirée au hasard à chaque question, une autre si elle ne répond pas ---------- --}}
+        @php
+            $marchent = collect($cerveaux)->filter(fn ($c) => $c['cle'] && $c['actif'] && ! $c['panne'])->count();
+            $logos = ['openai' => 'M12 3l7.5 4.3v8.6L12 20.2l-7.5-4.3V7.3z', 'claude' => 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4', 'gemini' => 'M12 2c.6 5.3 4.7 9.4 10 10-5.3.6-9.4 4.7-10 10-.6-5.3-4.7-9.4-10-10 5.3-.6 9.4-4.7 10-10z'];
+        @endphp
+        <form method="POST" action="{{ route('admin.letou.cerveaux') }}" class="mt-4 rounded-[1.5rem] border border-ink/10 bg-white p-5">
+            @csrf
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm">Intelligences</p>
+                    <p class="mt-0.5 text-xs text-ink/50">À chaque question, Letou tire au hasard l’une de celles qui marchent ; si elle ne répond pas (plus de crédit, clé refusée, panne), une autre prend la relève. L’équipe est prévenue sur Telegram. Les clés restent chiffrées et ne se réaffichent jamais : laissez un champ vide pour garder la clé.</p>
+                </div>
+                <span class="shrink-0 rounded-full px-3 py-1 text-xs {{ $marchent ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $marchent }} sur 3 répond{{ $marchent > 1 ? 'ent' : '' }}</span>
+            </div>
+            <div class="mt-4 space-y-3">
+                @foreach ($cerveaux as $f => $c)
+                    @php
+                        $etat = ! $c['cle'] ? ['Pas de clé', 'bg-ink/5 text-ink/55'] : (! $c['actif'] ? ['Coupée', 'bg-ink/5 text-ink/55']
+                            : ($c['panne'] ? [['credit' => 'Plus de crédit', 'cle' => 'Clé refusée', 'limite' => 'Trop de demandes', 'panne' => 'Ne répond pas'][$c['panne']['genre']] ?? 'En panne', 'bg-red-50 text-red-700'] : ['Répond', 'bg-emerald-50 text-emerald-700']));
+                        $essai = $essais[$f] ?? null;
+                    @endphp
+                    <div class="rounded-2xl border border-ink/10 p-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink text-brand-50">
+                                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="{{ $logos[$f] }}"/></svg>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm">{{ $c['nom'] }}</p>
+                                <p class="text-[0.7rem] text-ink/45">Clé {{ $c['cle'] ? 'enregistrée' : 'pas encore' }}@if ($c['panne']) · écartée jusqu’à {{ \Illuminate\Support\Carbon::createFromTimestamp($c['panne']['jusqua'])->fuseau()->format('H:i') }}@endif</p>
+                            </div>
+                            <span class="shrink-0 rounded-full px-2.5 py-1 text-[0.7rem] {{ $etat[1] }}">{{ $etat[0] }}</span>
+                            <label class="flex shrink-0 items-center gap-1.5 text-xs text-ink/60"><input type="hidden" name="{{ $f }}_actif" value="0"><input type="checkbox" name="{{ $f }}_actif" value="1" @checked($c['actif'])> Allumée</label>
+                        </div>
+                        @if ($c['panne'] && $c['panne']['message'])
+                            <p class="mt-2 rounded-xl bg-red-50 px-3 py-2 text-[0.7rem] text-red-700">{{ \Illuminate\Support\Str::limit($c['panne']['message'], 180) }}</p>
+                        @endif
+                        @if ($essai)
+                            <p class="mt-2 rounded-xl px-3 py-2 text-[0.7rem] {{ $essai['ok'] ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">
+                                Essai : {{ $essai['ok'] ? '« '.$essai['texte'].' »' : $essai['message'] }}@isset($essai['ms']) · {{ number_format($essai['ms'] / 1000, 1, ',', ' ') }} s @endisset
+                            </p>
+                        @endif
+                        <div class="mt-3 grid gap-2 sm:grid-cols-3">
+                            <label class="block sm:col-span-3">
+                                <span class="text-xs text-ink/55">Clé API {{ $c['nom'] }}</span>
+                                <input type="password" name="{{ $f }}_cle" autocomplete="off" placeholder="{{ $c['cle'] ? '•••••••• (vide = garder la clé actuelle)' : 'Collez la clé '.$c['nom'] }}" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-ink/55">Modèle (questions simples)</span>
+                                <input name="{{ $f }}_simple" value="{{ $c['modeles']['simple'] }}" placeholder="{{ \App\Services\IA\Cerveau::DEFAUTS[$f]['simple'] }}" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
+                            </label>
+                            <label class="block">
+                                <span class="text-xs text-ink/55">Modèle (questions difficiles)</span>
+                                <input name="{{ $f }}_difficile" value="{{ $c['modeles']['difficile'] }}" placeholder="{{ \App\Services\IA\Cerveau::DEFAUTS[$f]['difficile'] }}" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
+                            </label>
+                            @if ($c['cle'])
+                                <label class="flex items-end gap-2 pb-2 text-xs text-ink/55"><input type="checkbox" name="{{ $f }}_retirer" value="1"> Retirer la clé</label>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+                <button class="rounded-full bg-ink px-5 py-2.5 text-sm text-brand-50 transition-colors hover:bg-brand-500">Enregistrer</button>
+                <button formaction="{{ route('admin.letou.tester') }}" class="rounded-full border border-ink/15 px-5 py-2.5 text-sm transition-colors hover:border-ink/40">Tester les trois</button>
+                <span class="text-xs text-ink/45">Le mode live et la dictée passent par OpenAI (la dictée, sinon par Gemini).</span>
+            </div>
+        </form>
 
         {{-- ---------- Ressources d'étude ---------- --}}
         <div class="mt-6 rounded-[1.5rem] border border-ink/10 bg-white p-5">
@@ -76,10 +144,10 @@
         {{-- ---------- Réglages ---------- --}}
         <form method="POST" action="{{ route('admin.letou.reglages') }}" class="mt-4 rounded-[1.5rem] border border-ink/10 bg-white p-5">
             @csrf
-            <p class="text-sm">Réglages</p>
+            <p class="text-sm">Mode live et dictée (OpenAI)</p>
             <p class="mt-0.5 text-xs text-ink/50">Jamais montrés au marchand : pour lui, c’est Letou. Laissez vide pour la valeur par défaut.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                @foreach ([['chat', 'Modèle de la discussion', 'gpt-5.4-mini'], ['live', 'Modèle du mode live', 'gpt-realtime'], ['transcription', 'Modèle de la dictée', 'gpt-4o-mini-transcribe']] as [$k, $l, $p])
+                @foreach ([['live', 'Modèle du mode live', 'gpt-realtime'], ['transcription', 'Modèle de la dictée', 'gpt-4o-mini-transcribe']] as [$k, $l, $p])
                     <label class="block">
                         <span class="text-xs text-ink/55">{{ $l }}</span>
                         <input name="{{ $k }}" value="{{ $reglages[$k] }}" placeholder="{{ $p }}" class="mt-1 w-full rounded-full border border-ink/15 px-4 py-2 text-sm outline-none focus:border-ink/40">
@@ -102,8 +170,13 @@
         {{-- La voix ElevenLabs (3 nov. 2026) : la clé est collée ici par l'administrateur, gardée chiffrée, jamais réaffichée. --}}
         <form method="POST" action="{{ route('admin.letou.eleven') }}" class="mt-4 rounded-[1.5rem] border border-ink/10 bg-white p-5">
             @csrf
-            <p class="text-sm">Voix ElevenLabs</p>
-            <p class="mt-0.5 text-xs text-ink/50">La voix clonée de Letou pour le live et la lecture des réponses. La clé reste chiffrée et ne se réaffiche jamais : laissez le champ vide pour la garder.</p>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <p class="text-sm">Voix ElevenLabs</p>
+                @if ($eleven['cle'])
+                    <span class="shrink-0 rounded-full px-2.5 py-1 text-[0.7rem] {{ $eleven['panne'] ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $eleven['panne'] ? 'Écartée pour le moment' : 'Lit' }}</span>
+                @endif
+            </div>
+            <p class="mt-0.5 text-xs text-ink/50">La voix clonée de Letou pour le live et la lecture des réponses. Si elle n’a plus de crédit, Letou lit avec la voix de l’intelligence qui a répondu (OpenAI ou Gemini), sinon avec celle du navigateur. La clé reste chiffrée et ne se réaffiche jamais : laissez le champ vide pour la garder.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-3">
                 <label class="block sm:col-span-3">
                     <span class="text-xs text-ink/55">Clé API {{ $eleven['cle'] ? '(enregistrée)' : '(pas encore)' }}</span>

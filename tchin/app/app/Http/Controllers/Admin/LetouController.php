@@ -32,8 +32,11 @@ class LetouController extends Controller
             'ressources' => $ressources, 'q' => $q, 'origine' => $origine,
             'compte' => ['admin' => LetouRessource::where('origine', 'admin')->count(), 'appris' => LetouRessource::where('origine', 'appris')->count()],
             'stats' => ['discussions' => LetouDiscussion::count(), 'messages' => LetouMessage::count(), 'marchands' => LetouDiscussion::distinct('user_id')->count('user_id')],
-            'reglages' => ['chat' => LetouAgent::modeleChat(), 'live' => LetouAgent::modeleLive(), 'transcription' => LetouAgent::modeleVoix(), 'voix' => LetouAgent::voix()],
-            'eleven' => ['cle' => filled(Setting::getSecret('elevenlabs_cle')), 'voix' => Setting::get('elevenlabs_voix'), 'modele' => Setting::get('elevenlabs_modele')],
+            'reglages' => ['live' => LetouAgent::modeleLive(), 'transcription' => LetouAgent::modeleVoix(), 'voix' => LetouAgent::voix()],
+            'eleven' => ['cle' => filled(Setting::getSecret('elevenlabs_cle')), 'voix' => Setting::get('elevenlabs_voix'), 'modele' => Setting::get('elevenlabs_modele'),
+                'panne' => \Illuminate\Support\Facades\Cache::has('voix-eleven-panne')],
+            'cerveaux' => \App\Services\IA\Cerveau::etat(),
+            'essais' => session('essais_ia'),
             'telegram' => ['pret' => \App\Services\TelegramAssistant::pret(), 'nom' => \App\Services\TelegramAssistant::nom(),
                 'discussions' => \App\Models\TelegramCompte::count(), 'relies' => \App\Models\TelegramCompte::whereNotNull('user_id')->count(),
                 'aujourdhui' => \App\Models\TelegramCompte::where('vu_le', '>=', today())->count()],
@@ -43,16 +46,56 @@ class LetouController extends Controller
 
     public function reglages(Request $request)
     {
+        // Les modèles de la discussion se règlent dans « Intelligences » (cerveaux) depuis le 9 nov. 2026.
         $d = $request->validate([
-            'chat' => 'nullable|string|max:60', 'live' => 'nullable|string|max:60', 'transcription' => 'nullable|string|max:60',
+            'live' => 'nullable|string|max:60', 'transcription' => 'nullable|string|max:60',
             'voix' => 'nullable|in:alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar',
         ]);
-        Setting::put('letou_modele_chat', trim((string) ($d['chat'] ?? '')) ?: null);
         Setting::put('letou_modele_live', trim((string) ($d['live'] ?? '')) ?: null);
         Setting::put('letou_modele_transcription', trim((string) ($d['transcription'] ?? '')) ?: null);
         Setting::put('letou_voix', $d['voix'] ?? null);
 
         return back()->with('ok', 'Réglages de Letou enregistrés.');
+    }
+
+    /**
+     * Les intelligences de Letou (9 nov. 2026) : pour OpenAI, Claude et Gemini, la clé (gardée chiffrée, jamais
+     * réaffichée, vide = inchangée), allumée ou coupée, et les modèles (vide = par défaut).
+     */
+    public function cerveaux(Request $request)
+    {
+        $regles = [];
+        foreach (array_keys(\App\Services\IA\Cerveau::NOMS) as $f) {
+            $regles += [$f.'_cle' => 'nullable|string|max:300', $f.'_actif' => 'nullable|boolean', $f.'_retirer' => 'nullable|boolean',
+                $f.'_simple' => ['nullable', 'string', 'max:80', 'regex:/^[A-Za-z0-9._:-]+$/'], $f.'_difficile' => ['nullable', 'string', 'max:80', 'regex:/^[A-Za-z0-9._:-]+$/']];
+        }
+        $d = $request->validate($regles, ['regex' => 'Un nom de modèle : lettres, chiffres, « . », « - » et « _ » seulement.']);
+        $reglages = ['openai' => ['letou_modele_chat', 'letou_modele_difficile'], 'claude' => ['ia_claude_modele', 'ia_claude_difficile'], 'gemini' => ['ia_gemini_modele', 'ia_gemini_difficile']];
+        foreach (array_keys(\App\Services\IA\Cerveau::NOMS) as $f) {
+            if ($request->boolean($f.'_retirer')) {
+                Setting::putSecret($f.'_cle', null);
+            } elseif (filled($d[$f.'_cle'] ?? null)) {
+                Setting::putSecret($f.'_cle', trim($d[$f.'_cle']));
+                \Illuminate\Support\Facades\Cache::forget('ia-panne:'.$f); // une nouvelle clé : on la réessaie tout de suite
+            }
+            Setting::put('ia_actif_'.$f, $request->boolean($f.'_actif') ? '1' : '0');
+            Setting::put($reglages[$f][0], trim((string) ($d[$f.'_simple'] ?? '')) ?: null);
+            Setting::put($reglages[$f][1], trim((string) ($d[$f.'_difficile'] ?? '')) ?: null);
+        }
+
+        return back()->with('ok', 'Intelligences de Letou enregistrées.');
+    }
+
+    /** Une petite question à chaque intelligence qui a une clé : elle répond, ou on sait pourquoi pas. */
+    public function tester()
+    {
+        @set_time_limit(120);
+        $essais = [];
+        foreach (array_keys(\App\Services\IA\Cerveau::NOMS) as $f) {
+            $essais[$f] = \App\Services\IA\Cerveau::tester($f);
+        }
+
+        return back()->with('essais_ia', $essais)->with('ok', 'Essai fait : le résultat est sous chaque intelligence.');
     }
 
     /** La voix ElevenLabs de Letou (3 nov. 2026) : la clé (gardée chiffrée, vide = inchangée), la voix clonée, le modèle. */
@@ -66,6 +109,7 @@ class LetouController extends Controller
             Setting::putSecret('elevenlabs_cle', null);
         } elseif (filled($d['cle'] ?? null)) {
             Setting::putSecret('elevenlabs_cle', trim($d['cle']));
+            \Illuminate\Support\Facades\Cache::forget('voix-eleven-panne'); // une nouvelle clé : on la réessaie tout de suite
         }
         Setting::put('elevenlabs_voix', trim((string) ($d['voix'] ?? '')) ?: null);
         Setting::put('elevenlabs_modele', trim((string) ($d['modele'] ?? '')) ?: null);

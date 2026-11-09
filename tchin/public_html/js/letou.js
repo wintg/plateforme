@@ -588,8 +588,24 @@
                 this.lecture = { id: m.id, audio: a, charge: true };
                 a.addEventListener('playing', () => { if (this.lecture && this.lecture.id === m.id) { this.lecture.charge = false } });
                 a.addEventListener('ended', () => { this.lecture = null });
-                a.addEventListener('error', () => { this.lecture = null; this.toast('La lecture n’est pas disponible pour le moment.', 'erreur') });
-                a.play().catch(() => { this.lecture = null });
+                // Aucune voix sur le serveur (9 nov. 2026) : la voix du navigateur prend le relais.
+                a.addEventListener('error', () => { this.voixNavigateur(m) });
+                a.play().catch((e) => { if (e && e.name === 'NotAllowedError') { this.lecture = null } });
+            },
+            voixNavigateur(m) {
+                var s = window.speechSynthesis;
+                if (!s || !window.SpeechSynthesisUtterance) { this.lecture = null; this.toast('La lecture n’est pas disponible pour le moment.', 'erreur'); return }
+                var t = String(m.texte || '').replace(/```[\s\S]*?```/g, ' ').replace(/\[(.*?)\]\((.*?)\)/g, '$1').replace(/https?:\/\/\S+/g, 'le lien').replace(/[*_#`>|]/g, '').trim();
+                if (!t) { this.lecture = null; return }
+                var u = new SpeechSynthesisUtterance(t.slice(0, 4000));
+                u.lang = 'fr-FR';
+                var v = (s.getVoices() || []).find((x) => /^fr/i.test(x.lang));
+                if (v) { u.voice = v }
+                this.lecture = { id: m.id, audio: { pause() { s.cancel() } }, charge: false };
+                u.onend = () => { if (this.lecture && this.lecture.id === m.id) { this.lecture = null } };
+                u.onerror = () => { if (this.lecture && this.lecture.id === m.id) { this.lecture = null } };
+                s.cancel();
+                s.speak(u);
             },
 
             // ---------------------------------------------------------- exporter, mémoire, tâches

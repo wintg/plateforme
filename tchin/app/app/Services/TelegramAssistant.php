@@ -413,6 +413,7 @@ class TelegramAssistant
             case 'nouveau':
                 self::abandonnerTout($c);
                 $c->forceFill(['discussion_id' => null, 'reponse_id' => null])->save();
+                Cache::forget('tg-public:'.$c->chat_id);
                 self::envoyerHtml($c->chat_id, '🆕 Nouvelle discussion. Je vous écoute.', self::clavierBas('principal', $u));
 
                 return true;
@@ -664,6 +665,7 @@ class TelegramAssistant
             self::envoyer($autre->chat_id, 'Votre compte Tchin vient d’être connecté sur un autre Telegram : celui-ci est déconnecté.');
         }
         $c->forceFill(['user_id' => $u->id, 'discussion_id' => null, 'reponse_id' => null, 'etat' => null, 'relie_le' => now(), 'vu_le' => now()])->save();
+        Cache::forget('tg-public:'.$c->chat_id);
         try {
             Mail::mailer('connexion')->to($u->email)->send(new MessageAdmin($u, 'Votre compte est connecté à Telegram',
                 'Votre compte Tchin vient d’être connecté à l’assistance Telegram @'.self::nom().($c->tg_username ? ', depuis le compte Telegram @'.$c->tg_username : '').'. '
@@ -1035,7 +1037,10 @@ class TelegramAssistant
         self::montrer($c, $rep, $attente);
     }
 
-    /** Les actions laissées en suspens (il est passé à autre chose) : la suite chez le modèle reste valide. */
+    /**
+     * Les actions laissées en suspens (il est passé à autre chose) : annulées, leurs boutons retirés. La discussion
+     * repart de l'historique écrit (9 nov. 2026) : rien à refermer chez le modèle.
+     */
     public static function abandonnerTout(TelegramCompte $c): void
     {
         if (! $c->discussion_id) {
@@ -1045,18 +1050,6 @@ class TelegramAssistant
             $a->forceFill(['statut' => 'annule'])->save();
             if ($mid = Cache::pull('tg-carte:'.$a->id)) {
                 self::api('editMessageReplyMarkup', ['chat_id' => $c->chat_id, 'message_id' => (int) $mid, 'reply_markup' => ['inline_keyboard' => []]]);
-            }
-            try {
-                $sorties = array_merge((array) (($a->resultat ?? [])['autres'] ?? []), [['call_id' => $a->call_id, 'output' => 'Annulé : le marchand est passé à autre chose sans répondre.']]);
-                $r = Http::withToken((string) Letou::cle())->timeout(60)->acceptJson()->post('https://api.openai.com/v1/responses', [
-                    'model' => LetouAgent::modeleChat(), 'previous_response_id' => $a->reponse_id, 'store' => true, 'max_output_tokens' => 300,
-                    'instructions' => 'Réponds seulement « ok ».', 'tools' => LetouAgent::outils(),
-                    'input' => array_map(fn ($s) => ['type' => 'function_call_output', 'call_id' => $s['call_id'], 'output' => (string) $s['output']], $sorties),
-                ] + (preg_match('/^(gpt-5|o\d)/', LetouAgent::modeleChat()) ? ['reasoning' => ['effort' => 'low']] : []));
-                if ($r->successful() && ($d = LetouDiscussion::find($a->discussion_id))) {
-                    $d->forceFill(['reponse_id' => $r->json('id')])->save();
-                }
-            } catch (\Throwable $e) {
             }
         }
     }
@@ -1092,63 +1085,43 @@ class TelegramAssistant
     public static function reponsePublique(TelegramCompte $c, ?User $u, string $texte, ?UploadedFile $image): ?string
     {
         $t0 = microtime(true);
-        $contenu = [['type' => 'input_text', 'text' => $texte !== '' ? $texte : '(une photo, sans message)']];
+        $contenu = [['type' => 'texte', 'texte' => $texte !== '' ? $texte : '(une photo, sans message)']];
         if ($image && str_starts_with((string) $image->getMimeType(), 'image/')) {
-            $contenu[] = ['type' => 'input_image', 'image_url' => 'data:'.$image->getMimeType().';base64,'.base64_encode((string) file_get_contents($image->getRealPath())), 'detail' => 'auto'];
+            $contenu[] = ['type' => 'image', 'mime' => (string) $image->getMimeType(), 'data' => base64_encode((string) file_get_contents($image->getRealPath()))];
         }
-        $modele = LetouAgent::modeleChat();
-        $base = ['model' => $modele, 'instructions' => self::consignesPubliques($u), 'tools' => self::outilsPublics(), 'store' => true, 'max_output_tokens' => 3000]
-            + (preg_match('/^(gpt-5|o\d)/', $modele) ? ['reasoning' => ['effort' => 'low']] : []);
-        $r = self::modele($base + ['input' => [['role' => 'user', 'content' => $contenu]]] + ($c->reponse_id ? ['previous_response_id' => $c->reponse_id] : []));
-        if ($r === 'suite') {
-            $r = self::modele($base + ['input' => [['role' => 'user', 'content' => $contenu]]]);
-        }
-        for ($tour = 0; is_array($r) && $tour < 5; $tour++) {
-            $appels = array_values(array_filter($r['output'] ?? [], fn ($o) => ($o['type'] ?? '') === 'function_call'));
-            if (! $appels) {
-                break;
-            }
-            $sorties = array_map(fn ($ap) => ['type' => 'function_call_output', 'call_id' => $ap['call_id'],
-                'output' => self::outilPublic($c, (string) $ap['name'], json_decode((string) ($ap['arguments'] ?? '{}'), true) ?: [])], $appels);
-            $r = self::modele($base + ['previous_response_id' => $r['id'], 'input' => $sorties]);
-        }
-        if (! is_array($r)) {
-            return null;
-        }
-        $c->forceFill(['reponse_id' => $r['id'] ?? null])->save();
-        $sortie = '';
-        foreach ($r['output'] ?? [] as $o) {
-            foreach (($o['type'] ?? '') === 'message' ? ($o['content'] ?? []) : [] as $x) {
-                $sortie .= ($x['type'] ?? '') === 'output_text' ? $x['text'] : '';
-            }
-        }
-        $sortie = trim(preg_replace('/^\s*\[('.implode('|', LetouAgent::HUMEURS).')\]\s*/mu', '', str_replace(['—', '–'], '-', $sortie)));
-        TracesIA::noter(['source' => 'telegram', 'user_id' => $u?->id, 'quoi' => 'public', 'modele' => $modele, 'statut' => 'ok',
-            'duree_ms' => (int) round((microtime(true) - $t0) * 1000), 'jetons_entree' => $r['usage']['input_tokens'] ?? null, 'jetons_sortie' => $r['usage']['output_tokens'] ?? null,
-            'taille' => mb_strlen($sortie)]);
-
-        return $sortie !== '' ? $sortie : 'Je suis là. Quelle est votre question ?';
-    }
-
-    /** Un appel au modèle : la réponse, 'suite' (la suite a expiré) ou null. */
-    private static function modele(array $corps): array|string|null
-    {
+        // La discussion publique est gardée chez nous (9 nov. 2026) : les 12 derniers échanges écrits, 24 h.
+        $cleFil = 'tg-public:'.$c->chat_id;
+        $passe = (array) Cache::get($cleFil, []);
+        $messages = array_merge($passe, [['role' => 'user', 'contenu' => $contenu]]);
+        $outils = array_map(fn ($o) => ['name' => $o['name'], 'description' => $o['description'], 'parameters' => $o['parameters']], self::outilsPublics());
+        $q = ['systeme' => self::consignesPubliques($u), 'outils' => $outils, 'niveau' => 'simple', 'effort' => 'low', 'max' => 3000];
+        $fournisseur = null;
+        $jetons = [0, 0];
         try {
-            $r = Http::withToken((string) Letou::cle())->timeout(90)->acceptJson()->post('https://api.openai.com/v1/responses', $corps);
+            for ($tour = 0; $tour < 6; $tour++) {
+                $r = \App\Services\IA\Cerveau::repondre($q + ['messages' => $messages], $fournisseur);
+                $fournisseur = $r['fournisseur'];
+                $jetons = [$jetons[0] + $r['jetons'][0], $jetons[1] + $r['jetons'][1]];
+                if (! $r['appels'] || $tour === 5) {
+                    break;
+                }
+                $messages[] = $r['assistant'];
+                foreach ($r['appels'] as $ap) {
+                    $messages[] = ['role' => 'outil', 'id' => (string) $ap['id'], 'nom' => (string) $ap['nom'], 'sortie' => self::outilPublic($c, (string) $ap['nom'], (array) $ap['args'])];
+                }
+            }
         } catch (\Throwable $e) {
             Log::warning('telegram.public', ['erreur' => Str::limit($e->getMessage(), 200)]);
 
             return null;
         }
-        if ($r->successful()) {
-            return (array) $r->json();
-        }
-        if ($r->status() === 400 && isset($corps['previous_response_id']) && (str_contains($r->body(), 'previous_response') || str_contains($r->body(), 'No tool output'))) {
-            return 'suite';
-        }
-        Log::warning('telegram.public', ['statut' => $r->status(), 'corps' => Str::limit($r->body(), 300)]);
+        $sortie = trim(preg_replace('/^\s*\[('.implode('|', LetouAgent::HUMEURS).')\]\s*/mu', '', str_replace(['—', '–'], '-', (string) $r['texte'])));
+        Cache::put($cleFil, array_slice(array_merge($passe, [['role' => 'user', 'contenu' => Str::limit($texte !== '' ? $texte : '(une photo)', 2000)],
+            ['role' => 'assistant', 'texte' => Str::limit($sortie, 3000)]]), -24), now()->addDay());
+        TracesIA::noter(['source' => 'telegram', 'user_id' => $u?->id, 'quoi' => 'public', 'modele' => $fournisseur.':'.($r['modele'] ?? ''), 'statut' => 'ok',
+            'duree_ms' => (int) round((microtime(true) - $t0) * 1000), 'jetons_entree' => $jetons[0], 'jetons_sortie' => $jetons[1], 'taille' => mb_strlen($sortie)]);
 
-        return null;
+        return $sortie !== '' ? $sortie : 'Je suis là. Quelle est votre question ?';
     }
 
     private static function consignesPubliques(?User $u): string

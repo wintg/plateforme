@@ -335,24 +335,10 @@ class LetouController extends Controller
         }, 200, ['Content-Type' => 'text/event-stream; charset=UTF-8', 'Cache-Control' => 'no-cache, no-transform', 'X-Accel-Buffering' => 'no']);
     }
 
-    /** Une action abandonnée : le modèle reçoit « annulé » à la prochaine reprise, sans rien faire. */
+    /** Une action abandonnée (il est passé à autre chose) : annulée ; la suite repart de l'historique écrit (9 nov. 2026). */
     private function abandonner(LetouAction $a): void
     {
         $a->forceFill(['statut' => 'annule'])->save();
-        // Pour que la suite chez le modèle reste valide, la réponse à l'appel est donnée tout de suite.
-        try {
-            $d = LetouDiscussion::find($a->discussion_id);
-            $sorties = array_merge((array) (($a->resultat ?? [])['autres'] ?? []), [['call_id' => $a->call_id, 'output' => 'Annulé : le marchand est passé à autre chose sans répondre.']]);
-            $r = \Illuminate\Support\Facades\Http::withToken((string) \App\Services\Letou::cle())->timeout(60)->acceptJson()->post('https://api.openai.com/v1/responses', [
-                'model' => LetouAgent::modeleChat(), 'previous_response_id' => $a->reponse_id, 'store' => true, 'max_output_tokens' => 300,
-                'instructions' => 'Réponds seulement « ok ».', 'tools' => LetouAgent::outils(),
-                'input' => array_map(fn ($s) => ['type' => 'function_call_output', 'call_id' => $s['call_id'], 'output' => (string) $s['output']], $sorties),
-            ] + (preg_match('/^(gpt-5|o\d)/', LetouAgent::modeleChat()) ? ['reasoning' => ['effort' => 'low']] : []));
-            if ($r->successful() && $d) {
-                $d->forceFill(['reponse_id' => $r->json('id')])->save();
-            }
-        } catch (\Throwable $e) {
-        }
     }
 
     private function action(Request $request, LetouAction $a): LetouDiscussion
@@ -676,7 +662,10 @@ class LetouController extends Controller
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
         }
 
-        return Storage::disk('local')->response($chemin, 'letou.mp3', ['Content-Type' => 'audio/mpeg', 'Cache-Control' => 'private, max-age=86400']);
+        // MP3 (ElevenLabs, OpenAI) ou WAV (Gemini).
+        $wav = str_ends_with($chemin, '.wav');
+
+        return Storage::disk('local')->response($chemin, $wav ? 'letou.wav' : 'letou.mp3', ['Content-Type' => $wav ? 'audio/wav' : 'audio/mpeg', 'Cache-Control' => 'private, max-age=86400']);
     }
 
     // ------------------------------------------------------------------ exporter (le partage par lien a été retiré le 23 oct. 2026)
@@ -739,19 +728,21 @@ class LetouController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
-    /** Une phrase du live, dite avec la voix clonée (ElevenLabs) : le flux MP3 passe par ici, la clé reste sur le serveur. */
+    /**
+     * Une phrase du live, dite avec la voix clonée (ElevenLabs), sinon avec la voix d'OpenAI (9 nov. 2026) : le flux
+     * MP3 passe par ici, les clés restent sur le serveur.
+     */
     public function voixLive(Request $request, LetouDiscussion $d)
     {
         $this->sienne($request, $d);
         $x = $request->validate(['texte' => 'required|string|max:700', 'avant' => 'nullable|string|max:700']);
         $u = $request->user();
-        if (! \App\Services\VoixEleven::pret() || $u->blocked) {
+        if ($u->blocked) {
             return response()->json(['ok' => false, 'message' => 'La voix n’est pas disponible.'], 503);
         }
         $texte = trim($x['texte']);
         try {
-            \App\Services\VoixEleven::compter($u->id, mb_strlen($texte));
-            $corps = \App\Services\VoixEleven::flux($texte, trim((string) ($x['avant'] ?? '')));
+            $corps = \App\Services\IA\Voix::live($texte, trim((string) ($x['avant'] ?? '')), $u->id);
         } catch (\DomainException $e) {
             return response()->json(['ok' => false, 'message' => $e->getMessage()], 503);
         }

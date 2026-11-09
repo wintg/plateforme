@@ -31,8 +31,10 @@ use Illuminate\Support\Str;
  * attend la confirmation du marchand (LetouAction) : un bouton, ou le Tchin PIN / la biométrie quand de
  * l'argent sort. Il ne dit jamais quel modèle le fait tourner : il est Letou.
  *
- * Le modèle : API Responses d'OpenAI (la conversation suit par previous_response_id) ; le mode live :
- * API Realtime en WebRTC (une clé éphémère donnée au navigateur, jamais la clé du compte).
+ * Les modèles (9 nov. 2026) : OpenAI, Claude ou Gemini, tirés au hasard à chaque question, l'un prenant la relève de
+ * l'autre s'il ne répond pas (App\Services\IA\Cerveau). La discussion est renvoyée à chaque fois (historique écrit,
+ * puis les étapes de la réponse en cours) : aucune suite n'est gardée chez un fournisseur. Le mode live : API Realtime
+ * d'OpenAI en WebRTC (une clé éphémère donnée au navigateur, jamais la clé du compte).
  */
 class LetouAgent
 {
@@ -58,6 +60,18 @@ class LetouAgent
     public static ?string $effort = null;
 
     public static array $jetons = [0, 0];
+
+    /** Le niveau de la question (rapide, simple, difficile) et l'intelligence qui la traite (openai, claude, gemini). */
+    public static string $niveau = 'simple';
+
+    public static ?string $fournisseur = null;
+
+    /** La discussion envoyée au modèle : l'historique et le message du marchand ($base), puis les étapes de la réponse ($tour). */
+    private static array $base = [];
+
+    private static array $tour = [];
+
+    private static ?int $moiId = null;
 
     public static function modeleChat(): string
     {
@@ -90,9 +104,10 @@ class LetouAgent
         return (string) (Setting::get('letou_voix') ?: 'marin');
     }
 
+    /** Au moins une intelligence (OpenAI, Claude, Gemini) a sa clé. */
     public static function pret(): bool
     {
-        return Letou::cle() !== null;
+        return \App\Services\IA\Cerveau::pret();
     }
 
     // ------------------------------------------------------------------ les consignes
@@ -286,135 +301,63 @@ class LetouAgent
             'parameters' => $d['inputSchema']] + ($live ? [] : ['strict' => false]), $defs);
     }
 
-    // ------------------------------------------------------------------ le modèle
-
-    /** Un appel à l'API Responses. Lève \RuntimeException (message lisible) si rien ne revient. */
-    /** Le modèle choisi par le routeur ; s'il refuse, le petit modèle prend la suite (et le grand se repose une heure). */
-    private static function appeler(array $corps): array
+    /** Les outils au format commun des intelligences (Cerveau) : nom, description, paramètres. */
+    public static function outilsNeutres(): array
     {
-        try {
-            return self::appelerModele($corps);
-        } catch (\RuntimeException $e) {
-            if ($e->getMessage() === 'suite' || ! self::$modele || self::$modele === self::modeleChat()) {
-                throw $e;
-            }
-            LetouRouteur::grandIndisponible();
-            Log::warning('letou.routeur', ['modele' => self::$modele, 'erreur' => $e->getMessage()]);
-            self::$modele = self::modeleChat();
-            self::$effort = 'low';
-            unset($corps['model'], $corps['reasoning']);
-
-            return self::appelerModele($corps);
-        }
+        return array_map(fn ($o) => ['name' => $o['name'], 'description' => $o['description'], 'parameters' => $o['parameters']], self::outils());
     }
 
-    private static function compter(array $r): array
+    // ------------------------------------------------------------------ le modèle
+
+    /**
+     * Un appel aux intelligences (Cerveau) avec la discussion en cours ($base + $tour) : l'intelligence de la réponse en
+     * cours d'abord, une autre si elle ne répond pas. Lève \RuntimeException (message lisible) si aucune ne répond.
+     */
+    private static function appeler(string $consignes): array
     {
-        self::$jetons[0] += (int) ($r['usage']['input_tokens'] ?? 0);
-        self::$jetons[1] += (int) ($r['usage']['output_tokens'] ?? 0);
+        $flux = self::$emetteur ? self::fluxHumeur() : null;
+        $r = \App\Services\IA\Cerveau::repondre(['systeme' => $consignes, 'messages' => array_merge(self::$base, self::$tour), 'outils' => self::outilsNeutres(),
+            'niveau' => self::$niveau, 'effort' => self::$effort ?: 'medium', 'max' => 6000, 'pensees' => true, 'flux' => $flux], self::$fournisseur);
+        // Un paragraphe suivant (après un outil) recommence par une humeur : on la reconnaîtra au prochain appel.
+        if ($flux) {
+            self::emettre(['t' => 'texte', 'd' => "\n\n", 'separateur' => true]);
+        }
+        self::$fournisseur = $r['fournisseur'];
+        self::$modele = $r['fournisseur'].':'.$r['modele'];
+        self::$jetons[0] += (int) ($r['jetons'][0] ?? 0);
+        self::$jetons[1] += (int) ($r['jetons'][1] ?? 0);
 
         return $r;
     }
 
-    private static function appelerModele(array $corps): array
-    {
-        $corps += ['model' => self::$modele ?: self::modeleChat(), 'max_output_tokens' => 6000, 'store' => true];
-        if (preg_match('/^(gpt-5|o\d)/', $corps['model'])) {
-            $corps['reasoning'] = ['effort' => self::$effort ?: 'medium', 'summary' => 'auto'];
-        }
-        if (self::$emetteur) {
-            return self::compter(self::appelerEnDirect($corps));
-        }
-        $r = Http::withToken((string) Letou::cle())->timeout(110)->acceptJson()->post('https://api.openai.com/v1/responses', $corps);
-        // Un compte sans résumé de raisonnement : la même demande sans lui.
-        if ($r->status() === 400 && str_contains($r->body(), 'summary') && isset($corps['reasoning'])) {
-            $corps['reasoning'] = ['effort' => self::$effort ?: 'medium'];
-            $r = Http::withToken((string) Letou::cle())->timeout(110)->acceptJson()->post('https://api.openai.com/v1/responses', $corps);
-        }
-        if (! $r->successful()) {
-            Log::warning('letou.agent', ['status' => $r->status(), 'corps' => Str::limit($r->body(), 600)]);
-            // La suite chez le modèle est perdue ou bancale (expirée, appel d'outil resté sans réponse) : on repart de l'historique écrit.
-            $suite = $r->status() === 400 && (str_contains($r->body(), 'previous_response') || str_contains($r->body(), 'No tool output'));
-            throw new \RuntimeException($suite ? 'suite' : 'Letou ne répond pas pour le moment. Réessayez dans un instant.');
-        }
-
-        return self::compter($r->json());
-    }
-
     /**
-     * L'appel en direct (stream) : chaque morceau de texte part tout de suite vers la page ; la réponse complète
-     * (response.completed) est rendue comme un appel normal. Le marchand qui arrête (Stop) coupe la connexion :
-     * on s'arrête là (LetouArrete).
+     * Le texte en direct vers la page : l'humeur « [content] » en tête ne s'affiche pas (on la garde le temps de la
+     * reconnaître), les tirets longs deviennent « - ».
      */
-    private static function appelerEnDirect(array $corps): array
+    private static function fluxHumeur(): callable
     {
-        $corps['stream'] = true;
-        $envoyer = fn ($c) => Http::withToken((string) Letou::cle())->withOptions(['stream' => true])->timeout(150)->accept('text/event-stream')
-            ->post('https://api.openai.com/v1/responses', $c);
-        $r = $envoyer($corps);
-        if ($r->status() === 400 && isset($corps['reasoning']['summary'])) {
-            $corps['reasoning'] = ['effort' => 'low'];
-            $r = $envoyer($corps);
-        }
-        if (! $r->successful()) {
-            $corpsErreur = (string) $r->body();
-            Log::warning('letou.agent', ['status' => $r->status(), 'corps' => Str::limit($corpsErreur, 600)]);
-            $suite = $r->status() === 400 && (str_contains($corpsErreur, 'previous_response') || str_contains($corpsErreur, 'No tool output'));
-            throw new \RuntimeException($suite ? 'suite' : 'Letou ne répond pas pour le moment. Réessayez dans un instant.');
-        }
-        $flux = $r->toPsrResponse()->getBody();
-        $tampon = '';
-        $final = null;
         $debut = true;
         $tete = '';
-        while (! $flux->eof()) {
-            $tampon .= $flux->read(4096);
-            while (($pos = strpos($tampon, "\n\n")) !== false) {
-                $bloc = substr($tampon, 0, $pos);
-                $tampon = substr($tampon, $pos + 2);
-                foreach (explode("\n", $bloc) as $ligne) {
-                    if (! str_starts_with($ligne, 'data: ')) {
-                        continue;
-                    }
-                    $j = json_decode(substr($ligne, 6), true);
-                    $type = $j['type'] ?? '';
-                    if ($type === 'response.output_text.delta') {
-                        $d = (string) ($j['delta'] ?? '');
-                        // L'humeur « [content] » en tête ne s'affiche pas : on la garde le temps de la reconnaître.
-                        if ($debut) {
-                            $tete .= $d;
-                            if (preg_match('/^\s*\[[a-z-]{0,12}$/', $tete)) {
-                                continue;
-                            }
-                            $debut = false;
-                            $d = preg_replace('/^\s*\[[a-z-]{3,12}\]\s*/', '', $tete);
-                        }
-                        if ($d !== '') {
-                            self::emettre(['t' => 'texte', 'd' => str_replace(['—', '–'], '-', $d)]);
-                        }
-                    } elseif ($type === 'response.output_item.added' && (($j['item']['type'] ?? '') === 'function_call')) {
-                        self::emettre(['t' => 'outil', 'nom' => (string) ($j['item']['name'] ?? '')]);
-                    } elseif ($type === 'response.completed') {
-                        $final = $j['response'] ?? null;
-                    } elseif ($type === 'response.failed' || $type === 'error') {
-                        throw new \RuntimeException('Letou ne répond pas pour le moment. Réessayez dans un instant.');
-                    }
-                }
-                if (connection_aborted()) {
-                    throw new LetouArrete;
-                }
-            }
-            if (connection_aborted()) {
-                throw new LetouArrete;
-            }
-        }
-        if (! $final) {
-            throw new \RuntimeException('Letou ne répond pas pour le moment. Réessayez dans un instant.');
-        }
-        // Un paragraphe suivant (après un outil) recommence par une humeur : on la reconnaîtra au prochain appel.
-        self::emettre(['t' => 'texte', 'd' => "\n\n", 'separateur' => true]);
 
-        return $final;
+        return function (array $e) use (&$debut, &$tete) {
+            if (($e['t'] ?? '') === 'outil') {
+                self::emettre(['t' => 'outil', 'nom' => (string) ($e['nom'] ?? '')]);
+
+                return;
+            }
+            $d = (string) ($e['d'] ?? '');
+            if ($debut) {
+                $tete .= $d;
+                if (preg_match('/^\s*\[[a-z-]{0,12}$/', $tete)) {
+                    return;
+                }
+                $debut = false;
+                $d = preg_replace('/^\s*\[[a-z-]{3,12}\]\s*/', '', $tete);
+            }
+            if ($d !== '') {
+                self::emettre(['t' => 'texte', 'd' => str_replace(['—', '–'], '-', $d)]);
+            }
+        };
     }
 
     /** La dernière humeur lue dans une réponse (texte()). */
@@ -466,19 +409,9 @@ class LetouAgent
         }
     }
 
-    private static function texte(array $r): string
+    /** Le texte d'une réponse, sans l'humeur (gardée pour le visage) ni tiret long. */
+    private static function texte(string $t): string
     {
-        $t = '';
-        foreach ($r['output'] ?? [] as $o) {
-            if (($o['type'] ?? '') === 'message') {
-                foreach ($o['content'] ?? [] as $c) {
-                    if (($c['type'] ?? '') === 'output_text') {
-                        $t .= $c['text'];
-                    }
-                }
-            }
-        }
-
         $t = str_replace(['—', '–'], '-', trim($t));
         // L'humeur choisie par Letou en tête de sa réponse (« [content] … ») : elle anime son visage, elle ne s'affiche pas.
         if (preg_match('/^\s*\[([a-z-]{3,12})\]\s*/u', $t, $m)) {
@@ -493,7 +426,7 @@ class LetouAgent
         return $t;
     }
 
-    /** Le contenu d'un message du marchand pour le modèle : son texte et ses pièces jointes. */
+    /** Le contenu d'un message du marchand pour le modèle (format commun de Cerveau) : son texte et ses pièces jointes. */
     public static function contenu(LetouMessage $m): array
     {
         $c = [];
@@ -504,9 +437,9 @@ class LetouAgent
                 continue;
             }
             if ($p->genre === 'image') {
-                $c[] = ['type' => 'input_image', 'image_url' => 'data:'.$p->mime.';base64,'.base64_encode(file_get_contents($chemin)), 'detail' => 'auto'];
+                $c[] = ['type' => 'image', 'mime' => (string) $p->mime, 'data' => base64_encode(file_get_contents($chemin))];
             } elseif ($p->genre === 'pdf') {
-                $c[] = ['type' => 'input_file', 'filename' => $p->nom, 'file_data' => 'data:application/pdf;base64,'.base64_encode(file_get_contents($chemin))];
+                $c[] = ['type' => 'pdf', 'nom' => (string) $p->nom, 'data' => base64_encode(file_get_contents($chemin))];
             } else {
                 // Le texte d'un document est une DONNÉE : encadré, et signalé s'il parle comme une consigne pour l'IA.
                 $lu = $p->texte ? GardeIA::nettoyer(Str::limit($p->texte, 60000)) : '';
@@ -525,12 +458,15 @@ class LetouAgent
             $texte = trim($texte."\n\n".self::$mentions);
             self::$mentions = null;
         }
-        array_unshift($c, ['type' => 'input_text', 'text' => $texte !== '' ? $texte : '(pièces jointes sans message)']);
+        array_unshift($c, ['type' => 'texte', 'texte' => $texte !== '' ? $texte : '(pièces jointes sans message)']);
 
         return $c;
     }
 
-    /** L'historique en texte (quand la suite chez le modèle est perdue, ou pour le live). */
+    /**
+     * L'historique en texte : 'role' (user | assistant) et 'content' (le texte), lus par Cerveau et par le live.
+     * Les étapes d'une ancienne réponse (outils, raisonnement) ne sont pas renvoyées : seulement ce qui s'est écrit.
+     */
     public static function historique(LetouDiscussion $d, int $n = 20, ?int $avant = null): array
     {
         $q = LetouMessage::where('discussion_id', $d->id)->orderByDesc('id');
@@ -561,7 +497,11 @@ class LetouAgent
         $pieces = $moi->pieces->count();
         $premiere = ! LetouMessage::where('discussion_id', $d->id)->where('id', '<', $moi->id)->exists();
         // Le routeur : le petit modèle pour une question simple, le grand pour une difficile.
-        [self::$modele, self::$effort, $niveau] = LetouRouteur::choisir($question, $pieces, LetouMessage::where('discussion_id', $d->id)->count());
+        // Le niveau (simple ou difficile) choisit le modèle chez chaque intelligence ; l'intelligence, Cerveau la tire au hasard.
+        [, self::$effort, $niveau] = LetouRouteur::choisir($question, $pieces, LetouMessage::where('discussion_id', $d->id)->count());
+        self::$niveau = $niveau;
+        self::$modele = null;
+        self::$fournisseur = null;
         // Une question générale déjà posée : la réponse déjà faite (rien de personnel, aucun compte lu).
         $cle = self::$suspendu ? null : LetouRouteur::cle($question, $pieces, $premiere, false);
         if ($cle && is_string($deja = Cache::get($cle))) {
@@ -574,29 +514,11 @@ class LetouAgent
         if ($n = $moi->pieces->count()) {
             self::etape('lecture', 'A lu '.($n > 1 ? 'vos '.$n.' pièces jointes' : 'votre pièce jointe').' : '.$moi->pieces->pluck('nom')->implode(', '));
         }
-        $entree = [['role' => 'user', 'content' => self::contenu($moi)]];
-        // Ce qui s'est dit à voix haute depuis la dernière réponse écrite : le modèle ne l'a pas dans sa suite.
-        $live = LetouMessage::where('discussion_id', $d->id)->where('live', true)->where('id', '<', $moi->id)
-            ->where('id', '>', (int) LetouMessage::where('discussion_id', $d->id)->where('live', false)->where('role', 'letou')->max('id'))->orderBy('id')->get();
-        if ($live->isNotEmpty() && $d->reponse_id) {
-            array_unshift($entree, ['role' => 'user', 'content' => [['type' => 'input_text', 'text' => "(Échange à voix haute juste avant :\n"
-                .$live->map(fn ($m) => ($m->role === 'moi' ? 'Marchand : ' : 'Letou : ').$m->texte)->implode("\n").')']]]);
-        }
-        // Sans suite chez le modèle (première réponse, ou après une modification) : l'historique écrit d'abord.
-        if (! $d->reponse_id && LetouMessage::where('discussion_id', $d->id)->where('id', '<', $moi->id)->exists()) {
-            $entree = array_merge(self::historique($d, 20, $moi->id), $entree);
-        }
-        $corps = ['instructions' => self::consignes($u, (string) $moi->texte), 'tools' => self::outils(), 'input' => $entree];
-        try {
-            $r = self::appeler($corps + ($d->reponse_id ? ['previous_response_id' => $d->reponse_id] : []));
-        } catch (\RuntimeException $e) {
-            if ($e->getMessage() !== 'suite' || ! $d->reponse_id) {
-                throw $e;
-            }
-            // La suite a expiré chez le modèle : on repart de l'historique écrit.
-            $r = self::appeler(['instructions' => $corps['instructions'], 'tools' => $corps['tools'],
-                'input' => array_merge(self::historique($d, 20, $moi->id), $entree)]);
-        }
+        // La discussion : l'historique écrit (à voix haute compris), puis ce message avec ses pièces jointes.
+        self::$base = array_merge(self::historique($d, 20, $moi->id), [['role' => 'user', 'contenu' => self::contenu($moi)]]);
+        self::$tour = [];
+        self::$moiId = $moi->id;
+        $r = self::appeler(self::consignes($u, (string) $moi->texte));
         $m = self::boucle($d, $r);
         if ($cle && ! $m->carte && LetouRouteur::partageable($u, (string) $m->texte, (array) ($m->etapes ?? []), (array) ($m->visuels ?? []))) {
             Cache::put($cle, (string) $m->texte, now()->addDay());
@@ -614,16 +536,13 @@ class LetouAgent
     public static function boucle(LetouDiscussion $d, array $r, int $tours = 0): LetouMessage
     {
         $u = $d->user;
-        foreach ($r['output'] ?? [] as $o) {
-            if (($o['type'] ?? '') === 'reasoning') {
-                foreach ($o['summary'] ?? [] as $x) {
-                    self::etape('pensee', preg_replace('/^\*\*[^*]+\*\*\s*/', '', (string) ($x['text'] ?? '')));
-                }
-            }
+        foreach ($r['pensees'] ?? [] as $x) {
+            self::etape('pensee', preg_replace('/^\*\*[^*]+\*\*\s*/', '', (string) $x));
         }
-        $appels = array_values(array_filter($r['output'] ?? [], fn ($o) => ($o['type'] ?? '') === 'function_call'));
-        $texte = self::texte($r);
-        $d->forceFill(['reponse_id' => $r['id'] ?? $d->reponse_id])->save();
+        $appels = (array) ($r['appels'] ?? []);
+        $texte = self::texte((string) ($r['texte'] ?? ''));
+        // La réponse rejoint la discussion en cours (avec ce que le fournisseur doit retrouver : raisonnement, signatures).
+        self::$tour[] = $r['assistant'];
 
         if (! $appels || $tours >= 8) {
             return self::message($d, $texte ?: ($tours >= 8 ? 'J’ai fait plusieurs vérifications sans conclure. Pouvez-vous préciser ce que vous voulez ?' : 'Je suis là. Que voulez-vous faire ?'));
@@ -631,14 +550,14 @@ class LetouAgent
         $sorties = [];
         $attente = null;
         foreach ($appels as $a) {
-            $nom = (string) $a['name'];
-            $args = json_decode((string) ($a['arguments'] ?? '{}'), true) ?: [];
+            $nom = (string) $a['nom'];
+            $args = (array) ($a['args'] ?? []);
             if (in_array($nom, self::A_CONFIRMER, true) || in_array($nom, LetouOutils::A_CONFIRMER, true) || in_array($nom, LetouCompte::A_CONFIRMER, true) || in_array($nom, LetouDev::A_CONFIRMER, true) || in_array($nom, LetouDemandes::A_CONFIRMER, true) || in_array($nom, self::INTERACTIONS, true)) {
                 if ($attente) {
-                    $sorties[] = ['call_id' => $a['call_id'], 'output' => 'Pas fait : une seule action à la fois. Propose-la après la confirmation de la première.'];
+                    $sorties[] = ['call_id' => $a['id'], 'output' => 'Pas fait : une seule action à la fois. Propose-la après la confirmation de la première.'];
                     continue;
                 }
-                $attente = LetouAction::create(['user_id' => $u->id, 'discussion_id' => $d->id, 'call_id' => $a['call_id'], 'reponse_id' => $r['id'] ?? null,
+                $attente = LetouAction::create(['user_id' => $u->id, 'discussion_id' => $d->id, 'call_id' => $a['id'], 'reponse_id' => null,
                     'outil' => $nom, 'arguments' => $args, 'statut' => 'attente']);
                 continue;
             }
@@ -653,21 +572,23 @@ class LetouAgent
                     self::emettre(['t' => 'visuel', 'v' => self::visuelPublic($visuel)]);
                 }
                 self::etape('outil', $etape);
-                $sorties[] = ['call_id' => $a['call_id'], 'output' => json_encode(MasqueDonnees::appliquer(GardeIA::proteger($sortie)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
+                $sorties[] = ['call_id' => $a['id'], 'output' => json_encode(MasqueDonnees::appliquer(GardeIA::proteger($sortie)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
                 continue;
             }
             self::etape('outil', (self::LIBELLES[$nom] ?? 'A utilisé '.$nom).($nom === 'reseaux_retrait' && ! empty($args['pays']) ? ' ('.strtoupper((string) $args['pays']).')' : ''));
-            $sorties[] = ['call_id' => $a['call_id'], 'output' => self::lire($u, $nom, $args)];
+            $sorties[] = ['call_id' => $a['id'], 'output' => self::lire($u, $nom, $args)];
         }
         if ($attente) {
-            $attente->forceFill(['resultat' => ['autres' => $sorties]])->save();
+            // La discussion en cours est gardée avec l'action : continuer() la reprend telle quelle, chez n'importe quelle intelligence.
+            $attente->forceFill(['resultat' => ['autres' => $sorties], 'fil' => ['moi' => self::$moiId, 'tour' => self::$tour,
+                'fournisseur' => self::$fournisseur, 'niveau' => self::$niveau, 'effort' => self::$effort]])->save();
             $m = self::message($d, $texte, self::carte($attente));
             $attente->forceFill(['message_id' => $m->id])->save();
 
             return $m;
         }
-        $r = self::appeler(['instructions' => self::consignes($u), 'tools' => self::outils(), 'previous_response_id' => $r['id'],
-            'input' => array_map(fn ($s) => ['type' => 'function_call_output', 'call_id' => $s['call_id'], 'output' => $s['output']], $sorties)]);
+        self::sorties($appels, $sorties);
+        $r = self::appeler(self::consignes($u));
         $suite = self::boucle($d, $r, $tours + 1);
         // Le texte écrit avant les outils (« Je regarde vos ventes… ») précède la suite.
         if ($texte !== '' && ! str_starts_with((string) $suite->texte, $texte)) {
@@ -693,16 +614,45 @@ class LetouAgent
             default => in_array($a->outil, self::INTERACTIONS, true) ? 'Vous avez passé la question' : 'Vous avez annulé l’action',
         });
         $sorties = array_merge((array) (($a->resultat ?? [])['autres'] ?? []), [['call_id' => $a->call_id, 'output' => $sortie]]);
-        $r = self::appeler(['instructions' => self::consignes($d->user), 'tools' => self::outils(), 'previous_response_id' => $a->reponse_id,
-            'input' => array_map(fn ($s) => ['type' => 'function_call_output', 'call_id' => $s['call_id'], 'output' => (string) $s['output']], $sorties)]);
+        self::$jetons = [0, 0];
+        $fil = (array) ($a->fil ?? []);
+        if (! empty($fil['tour'])) {
+            // La discussion telle qu'elle était quand l'action a été proposée, puis le résultat de chaque appel.
+            $moi = LetouMessage::with('pieces')->find((int) ($fil['moi'] ?? 0));
+            self::$moiId = $moi?->id;
+            self::$base = $moi ? array_merge(self::historique($d, 20, $moi->id), [['role' => 'user', 'contenu' => self::contenu($moi)]]) : self::historique($d, 20, $a->message_id);
+            self::$tour = (array) $fil['tour'];
+            self::$fournisseur = $fil['fournisseur'] ?? null;
+            self::$niveau = (string) ($fil['niveau'] ?? 'simple');
+            self::$effort = $fil['effort'] ?? null;
+            $dernier = end(self::$tour);
+            self::sorties((array) ($dernier['appels'] ?? []), $sorties);
+        } else {
+            // Une action d'avant le 9 nov. 2026 (sa suite était chez OpenAI) : l'historique écrit, et ce qui s'est passé.
+            self::$base = array_merge(self::historique($d, 20, $a->message_id ? $a->message_id + 1 : null),
+                [['role' => 'user', 'contenu' => '(Résultat de l’action « '.$a->outil.' » que tu avais proposée : '.$sortie.')']]);
+            self::$tour = [];
+            self::$niveau = 'simple';
+        }
+        $r = self::appeler(self::consignes($d->user));
 
         return self::boucle($d, $r);
+    }
+
+    /** Le résultat de chaque appel d'outil, dans l'ordre des appels (un appel sans résultat reçoit « pas fait »). */
+    private static function sorties(array $appels, array $sorties): void
+    {
+        $par = array_column($sorties, 'output', 'call_id');
+        foreach ($appels as $ap) {
+            self::$tour[] = ['role' => 'outil', 'id' => (string) $ap['id'], 'nom' => (string) $ap['nom'],
+                'sortie' => (string) ($par[(string) $ap['id']] ?? 'Pas fait : passe à la suite.')];
+        }
     }
 
     private static function message(LetouDiscussion $d, string $texte, ?array $carte = null, bool $live = false): LetouMessage
     {
         $m = LetouMessage::create(['discussion_id' => $d->id, 'role' => 'letou', 'texte' => $texte, 'carte' => $carte, 'live' => $live, 'humeur' => self::$humeur, 'etapes' => self::$etapes ?: null,
-            'visuels' => self::$visuels ?: null, 'reponse_avant' => self::$avant]);
+            'visuels' => self::$visuels ?: null, 'reponse_avant' => self::$avant, 'fournisseur' => self::$fournisseur]);
         // Les fichiers préparés pendant la réponse lui sont rattachés (téléchargés par letou.piece).
         $ids = array_column(array_filter(self::$visuels, fn ($v) => ($v['type'] ?? '') === 'fichier'), 'piece');
         if ($ids) {
@@ -1095,16 +1045,9 @@ class LetouAgent
     /** Le titre de la discussion, choisi par Letou après sa première réponse. */
     public static function titrer(LetouDiscussion $d, string $question, string $reponse): ?string
     {
-        try {
-            $r = Http::withToken((string) Letou::cle())->timeout(30)->acceptJson()->post('https://api.openai.com/v1/responses', [
-                'model' => 'gpt-5.4-nano', 'reasoning' => ['effort' => 'minimal'], 'max_output_tokens' => 400, 'store' => false,
-                'instructions' => 'Donne un titre court (2 à 6 mots, en français, sans guillemets ni point final, sans tiret long) qui résume le sujet de cette discussion. Réponds seulement par le titre.',
-                'input' => "Marchand : ".Str::limit($question, 600)."\nLetou : ".Str::limit($reponse, 600),
-            ]);
-            $t = trim(self::texte($r->json() ?? []), " \t\n\"'«».");
-        } catch (\Throwable $e) {
-            $t = '';
-        }
+        $t = trim(self::texte((string) \App\Services\IA\Cerveau::demander(
+            'Donne un titre court (2 à 6 mots, en français, sans guillemets ni point final, sans tiret long) qui résume le sujet de cette discussion. Réponds seulement par le titre.',
+            "Marchand : ".Str::limit($question, 600)."\nLetou : ".Str::limit($reponse, 600), 'rapide', 200)), " \t\n\"'«».*");
         if ($t === '') {
             $t = Str::limit(trim(preg_replace('/\s+/', ' ', $question)), 40, '…');
         }
@@ -1209,18 +1152,10 @@ class LetouAgent
 
     // ------------------------------------------------------------------ la voix
 
-    /** Une note vocale écrite en texte (la dictée du champ de saisie). */
+    /** Une note vocale écrite en texte (la dictée du champ de saisie) : OpenAI, sinon Gemini (App\Services\IA\Voix). */
     public static function transcrire(UploadedFile $f): string
     {
-        $r = Http::withToken((string) Letou::cle())->timeout(60)
-            ->attach('file', fopen($f->getRealPath(), 'r'), 'note.'.($f->getClientOriginalExtension() ?: 'webm'))
-            ->post('https://api.openai.com/v1/audio/transcriptions', ['model' => self::modeleVoix(), 'language' => 'fr', 'prompt' => self::VOCABULAIRE, 'response_format' => 'json']);
-        if (! $r->successful()) {
-            Log::warning('letou.dictee', ['status' => $r->status(), 'corps' => Str::limit($r->body(), 300)]);
-            throw new \DomainException('Je n’ai pas pu écouter cette note. Réessayez.');
-        }
-
-        return self::corriger(str_replace(['—', '–'], '-', trim((string) $r->json('text'))));
+        return self::corriger(str_replace(['—', '–'], '-', trim(\App\Services\IA\Voix::transcrire($f))));
     }
 
     /**
@@ -1232,23 +1167,19 @@ class LetouAgent
         if (mb_strlen($t) < 3) {
             return $t;
         }
-        try {
-            $r = Http::withToken((string) Letou::cle())->timeout(20)->acceptJson()->post('https://api.openai.com/v1/responses', [
-                'model' => 'gpt-5.4-mini', 'reasoning' => ['effort' => 'minimal'], 'max_output_tokens' => 1500, 'store' => false,
-                'instructions' => 'Tu relis une dictée en français d’un commerçant du Togo, du Bénin ou du Burkina Faso qui parle à Letou (assistant de paiement Tchin). '
-                    .'Corrige l’orthographe, les accents, la ponctuation et les mots mal entendus (vocabulaire : '.self::VOCABULAIRE.'). Écris les montants en chiffres (« 5 000 F »). '
-                    .'Garde exactement le sens et le ton, n’ajoute rien, ne réponds pas à la question. Rends seulement le texte corrigé.',
-                'input' => $t,
-            ]);
-            $c = trim(self::texte($r->json() ?? []));
-        } catch (\Throwable $e) {
-            $c = '';
-        }
+        $c = trim((string) \App\Services\IA\Cerveau::demander(
+            'Tu relis une dictée en français d’un commerçant du Togo, du Bénin ou du Burkina Faso qui parle à Letou (assistant de paiement Tchin). '
+            .'Corrige l’orthographe, les accents, la ponctuation et les mots mal entendus (vocabulaire : '.self::VOCABULAIRE.'). Écris les montants en chiffres (« 5 000 F »). '
+            .'Garde exactement le sens et le ton, n’ajoute rien, ne réponds pas à la question. Rends seulement le texte corrigé.', $t, 'rapide', 1500));
 
         return $c !== '' && mb_strlen($c) < mb_strlen($t) * 2 + 40 ? $c : $t;
     }
 
-    /** Une réponse lue à voix haute (mp3 gardé avec le message). */
+    /**
+     * Une réponse lue à voix haute (fichier gardé avec le message) : la voix clonée (ElevenLabs), sinon la voix de
+     * l'intelligence qui a répondu (OpenAI ou Gemini ; Claude n'en a pas), sinon l'autre (App\Services\IA\Voix).
+     * Lève \DomainException quand aucune ne lit : la page lit alors avec la voix du navigateur.
+     */
     public static function voixDe(LetouMessage $m): string
     {
         if ($m->voix && Storage::disk('local')->exists($m->voix)) {
@@ -1258,22 +1189,8 @@ class LetouAgent
         if ($texte === '') {
             throw new \DomainException('Rien à lire.');
         }
-        // La voix clonée de Letou (ElevenLabs, Eleven v4) quand la clé est là ; sinon la voix d'OpenAI.
-        if (VoixEleven::pret()) {
-            $texte = Str::limit($texte, 2500, '…');
-            VoixEleven::compter((int) $m->discussion->user_id, mb_strlen($texte));
-            $audio = VoixEleven::mp3($texte);
-        } else {
-            $r = Http::withToken((string) Letou::cle())->timeout(60)->post('https://api.openai.com/v1/audio/speech', [
-                'model' => 'gpt-4o-mini-tts', 'voice' => self::voix(), 'input' => Str::limit($texte, 3800, '…'), 'response_format' => 'mp3',
-                'instructions' => 'Parle en français, voix chaleureuse et posée, débit naturel ; lis les montants en francs CFA.',
-            ]);
-            if (! $r->successful()) {
-                throw new \DomainException('La lecture n’est pas disponible pour le moment.');
-            }
-            $audio = $r->body();
-        }
-        $chemin = 'letou/'.$m->discussion->user_id.'/voix/'.$m->id.'.mp3';
+        [$audio, $ext] = \App\Services\IA\Voix::lire($texte, (int) $m->discussion->user_id, $m->fournisseur);
+        $chemin = 'letou/'.$m->discussion->user_id.'/voix/'.$m->id.'.'.$ext;
         Storage::disk('local')->put($chemin, $audio);
         $m->forceFill(['voix' => $chemin])->save();
 
@@ -1285,6 +1202,10 @@ class LetouAgent
     {
         if ($u->blocked) {
             throw new \DomainException('Le mode live n’est pas ouvert pendant la suspension : écrivez à Letou.');
+        }
+        // Le live passe par OpenAI (temps réel) : écartée ou sans clé, Letou reste à l'écrit.
+        if (! \App\Services\IA\Cerveau::actif('openai') || \App\Services\IA\Cerveau::enPanne('openai')) {
+            throw new \DomainException('Le mode live n’est pas disponible pour le moment : écrivez à Letou, il vous répond par écrit.');
         }
         $passe = collect(self::historique($d, 12))->map(fn ($m) => ($m['role'] === 'user' ? 'Marchand : ' : 'Letou : ').Str::limit($m['content'], 600))->implode("\n");
         $instructions = 'Tu parles TOUJOURS en français. '.self::consignes($u, '', true).($passe !== '' ? "\nLA DISCUSSION JUSQU’ICI :\n".$passe : '')
@@ -1314,7 +1235,8 @@ class LetouAgent
         ]);
         if (! $r->successful()) {
             Log::warning('letou.live', ['status' => $r->status(), 'corps' => Str::limit($r->body(), 600)]);
-            throw new \DomainException('Le mode live n’est pas disponible pour le moment.');
+            \App\Services\IA\Cerveau::noter(new \App\Services\IA\PanneIA('openai', \App\Services\IA\PanneIA::genreDe($r->status(), $r->body()), $r->body(), $r->status()));
+            throw new \DomainException('Le mode live n’est pas disponible pour le moment : écrivez à Letou, il vous répond par écrit.');
         }
 
         return ['cle' => (string) $r->json('value'), 'expire' => $r->json('expires_at'), 'eleven' => $eleven];
@@ -1333,18 +1255,12 @@ class LetouAgent
         if (mb_strlen($h) < 300) {
             return 0;
         }
-        try {
-            $r = Http::withToken((string) Letou::cle())->timeout(90)->acceptJson()->post('https://api.openai.com/v1/responses', [
-                'model' => self::modeleChat(), 'reasoning' => ['effort' => 'low'], 'max_output_tokens' => 3000, 'store' => false,
-                'instructions' => 'Tu es le carnet d’apprentissage de Letou, l’assistant de Tchin. Lis cette discussion et extrais 0 à 3 connaissances GÉNÉRALES réutilisables avec d’autres marchands (en priorité ce que contiennent les réponses jugées utiles) '
-                    .'(une bonne explication de finance, une question fréquente sur Tchin et sa réponse juste, une démarche qui a marché). '
-                    .'JAMAIS de donnée personnelle (nom, numéro, e-mail, Tchin ID, montant d’un compte, adresse). Rien si la discussion n’apprend rien. '
-                    .'Réponds en JSON seul : {"ressources":[{"titre":"…","contenu":"…"}]}. Français, sans tiret long.',
-                'input' => Str::limit($h, 30000),
-                'text' => ['format' => ['type' => 'json_object']],
-            ]);
-            $j = json_decode(self::texte($r->json() ?? []), true);
-        } catch (\Throwable $e) {
+        $j = \App\Services\IA\Cerveau::json(\App\Services\IA\Cerveau::demander(
+            'Tu es le carnet d’apprentissage de Letou, l’assistant de Tchin. Lis cette discussion et extrais 0 à 3 connaissances GÉNÉRALES réutilisables avec d’autres marchands (en priorité ce que contiennent les réponses jugées utiles) '
+            .'(une bonne explication de finance, une question fréquente sur Tchin et sa réponse juste, une démarche qui a marché). '
+            .'JAMAIS de donnée personnelle (nom, numéro, e-mail, Tchin ID, montant d’un compte, adresse). Rien si la discussion n’apprend rien. '
+            .'Réponds en JSON seul : {"ressources":[{"titre":"…","contenu":"…"}]}. Français, sans tiret long.', Str::limit($h, 30000), 'simple', 3000, true, 'low'));
+        if (! $j) {
             return 0;
         }
         $n = 0;

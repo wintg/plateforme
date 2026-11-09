@@ -9,7 +9,7 @@ class LetouAction extends Model
 {
     protected $table = 'letou_actions';
 
-    protected $fillable = ['user_id', 'discussion_id', 'message_id', 'call_id', 'reponse_id', 'outil', 'arguments', 'statut', 'resultat', 'live'];
+    protected $fillable = ['user_id', 'discussion_id', 'message_id', 'call_id', 'reponse_id', 'outil', 'arguments', 'statut', 'resultat', 'live', 'fil'];
 
-    protected $casts = ['arguments' => 'array', 'resultat' => 'array', 'live' => 'boolean'];
+    protected $casts = ['arguments' => 'array', 'resultat' => 'array', 'live' => 'boolean', 'fil' => 'array'];
 }

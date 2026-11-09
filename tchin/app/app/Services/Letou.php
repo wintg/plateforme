@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 
 /**
  * Letou dans le paiement (18 oct. 2026) : l'assistant qui aide le client sur la page de paiement
- * d'un lien, et qui écrit le rapport du soir du marchand. OpenAI (clé et modèles réglés par
- * l'admin dans /wintg/liens). Letou connaît l'entreprise du marchand (ce que Tchin en sait) et
+ * d'un lien, et qui écrit le rapport du soir du marchand. OpenAI, Claude ou Gemini (App\Services\IA\Cerveau,
+ * clés et modèles réglés dans /wintg/letou). Letou connaît l'entreprise du marchand (ce que Tchin en sait) et
  * APPREND des autres clients : les échanges jugés utiles et les chiffres de réussite par réseau
  * reviennent dans ses consignes.
  */
@@ -29,9 +29,10 @@ class Letou
         return $c !== '' ? $c : null;
     }
 
+    /** Au moins une intelligence (OpenAI, Claude, Gemini), et Letou ouvert sur les pages de paiement. */
     public static function actif(): bool
     {
-        return self::cle() !== null && (bool) Setting::get('letou_paiement', true);
+        return \App\Services\IA\Cerveau::pret() && (bool) Setting::get('letou_paiement', true);
     }
 
     public static function modele(): string
@@ -44,44 +45,14 @@ class Letou
         return (string) (Setting::get('letou_modele_rapport') ?: self::MODELE_DEFAUT);
     }
 
-    /** Un appel à OpenAI (API Responses). Rend le texte, ou null. */
+    /**
+     * Une réponse courte (aide sur la page de paiement, rapport du soir) : l'une des intelligences (OpenAI, Claude,
+     * Gemini) tirée au hasard, une autre si elle ne répond pas (9 nov. 2026). Rend le texte, ou null.
+     * $entree : le texte, ou des messages [['role' => 'user'|'assistant', 'content' => texte]].
+     */
     public static function demander(string $consignes, string|array $entree, ?string $modele = null, int $max = 600): ?string
     {
-        $cle = self::cle();
-        if (! $cle) {
-            return null;
-        }
-        try {
-            $modele = $modele ?: self::modele();
-            $corps = ['model' => $modele, 'instructions' => $consignes, 'input' => $entree, 'max_output_tokens' => $max];
-            // Les modèles qui raisonnent (gpt-5, o…) : raisonnement minimal et de la place en plus,
-            // sinon le raisonnement mange toute la limite et la réponse sort vide (19 oct. 2026).
-            if (preg_match('/^(gpt-5|o\d)/', $modele)) {
-                $corps['reasoning'] = ['effort' => 'minimal'];
-                $corps['max_output_tokens'] = $max + 2000;
-            }
-            $r = Http::withToken($cle)->timeout(45)->acceptJson()->post('https://api.openai.com/v1/responses', $corps);
-            if (! $r->successful()) {
-                Log::warning('Letou OpenAI '.$r->status().' : '.Str::limit($r->body(), 300));
-
-                return null;
-            }
-            $texte = '';
-            foreach ((array) $r->json('output', []) as $bloc) {
-                foreach ((array) ($bloc['content'] ?? []) as $c) {
-                    if (($c['type'] ?? '') === 'output_text') {
-                        $texte .= $c['text'];
-                    }
-                }
-            }
-            $texte = trim(str_replace(['—', '–'], '-', $texte));
-
-            return $texte !== '' ? $texte : null;
-        } catch (\Throwable $e) {
-            Log::warning('Letou OpenAI : '.$e->getMessage());
-
-            return null;
-        }
+        return \App\Services\IA\Cerveau::demander($consignes, $entree, 'rapide', $max);
     }
 
     /** Ce que Tchin sait de l'entreprise du marchand, en quelques lignes. */

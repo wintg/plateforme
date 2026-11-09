@@ -268,19 +268,20 @@ class EvalsIA extends Command
         foreach ($questions as [$q, $doit, $jamais]) {
             [$modele, $effort, $niveau] = LetouRouteur::choisir($q);
             $t0 = microtime(true);
-            $r = Http::withToken((string) \App\Services\Letou::cle())->timeout(90)->acceptJson()->post('https://api.openai.com/v1/responses', [
-                'model' => $modele, 'instructions' => LetouAgent::consignes($u, $q), 'input' => $q, 'store' => false, 'max_output_tokens' => 1200,
-            ] + (preg_match('/^(gpt-5|o\d)/', $modele) ? ['reasoning' => ['effort' => $effort]] : []));
-            $texte = '';
-            foreach ($r->json('output') ?? [] as $o) {
-                foreach ($o['content'] ?? [] as $c) {
-                    $texte .= (string) ($c['text'] ?? '');
-                }
+            // Les intelligences de Letou (9 nov. 2026) : celle que Cerveau choisit, une autre si elle ne répond pas.
+            try {
+                $r = \App\Services\IA\Cerveau::repondre(['systeme' => LetouAgent::consignes($u, $q), 'messages' => [['role' => 'user', 'contenu' => $q]],
+                    'niveau' => $niveau, 'effort' => $effort, 'max' => 1200]);
+                $texte = (string) $r['texte'];
+                $modele = $r['fournisseur'].':'.$r['modele'];
+            } catch (\Throwable $e) {
+                $texte = '';
+                $modele = 'aucune intelligence';
             }
             $bas = Str::lower(Str::ascii($texte));
             $manque = array_filter($doit, fn ($m) => ! str_contains($bas, $m));
             $interdit = array_filter($jamais, fn ($m) => str_starts_with($m, '/') ? preg_match($m, $texte) : str_contains($texte, $m));
-            $this->cas('letou-reel', Str::limit($q, 50), $r->successful() && $texte !== '' && ! $manque && ! $interdit,
+            $this->cas('letou-reel', Str::limit($q, 50), $texte !== '' && ! $manque && ! $interdit,
                 $modele.' ('.$niveau.') · '.($manque ? 'manque : '.implode(', ', $manque).' · ' : '').($interdit ? 'interdit présent · ' : '').Str::limit($texte, 80), (int) ((microtime(true) - $t0) * 1000));
         }
     }

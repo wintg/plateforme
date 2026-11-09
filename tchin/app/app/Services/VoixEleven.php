@@ -18,9 +18,36 @@ class VoixEleven
     public const PLAFOND_JOUR = 6000; // caractères lus par compte et par jour
     private const API = 'https://api.elevenlabs.io/v1/text-to-speech/';
 
+    /** La clé est là et la voix n'est pas écartée (plus de crédit, clé refusée : 1 h ; panne : 5 min). */
     public static function pret(): bool
     {
-        return filled(Setting::getSecret('elevenlabs_cle'));
+        return filled(Setting::getSecret('elevenlabs_cle')) && ! Cache::has('voix-eleven-panne');
+    }
+
+    /** Une erreur d'ElevenLabs (9 nov. 2026) : la voix est écartée un moment, l'équipe prévenue une fois. */
+    private static function panne(int $statut, string $corps): void
+    {
+        $c = mb_strtolower($corps);
+        $credit = $statut === 402 || str_contains($c, 'quota_exceeded') || str_contains($c, 'credits') || str_contains($c, 'payment');
+        if ($credit || $statut === 401) {
+            Cache::put('voix-eleven-panne', 1, now()->addHour());
+            if (! Setting::get('ia_alerte_eleven')) {
+                Setting::put('ia_alerte_eleven', (string) now());
+                \App\Services\IA\Cerveau::alerter('🔊 Letou : la voix ElevenLabs ne répond plus ('.($credit ? 'plus de crédit' : 'clé refusée').'). '
+                    .'Letou lit avec la voix d’OpenAI ou de Gemini en attendant. Voir /wintg/letou.');
+            }
+        } elseif ($statut >= 500) {
+            Cache::put('voix-eleven-panne', 1, now()->addMinutes(5));
+        }
+    }
+
+    /** Elle a lu : si l'équipe avait été prévenue d'une panne, elle l'est du retour. */
+    private static function revenue(): void
+    {
+        if (Setting::get('ia_alerte_eleven')) {
+            Setting::put('ia_alerte_eleven', null);
+            \App\Services\IA\Cerveau::alerter('✅ Letou : la voix ElevenLabs lit de nouveau.');
+        }
     }
 
     public static function voix(): string
@@ -72,8 +99,10 @@ class VoixEleven
             $r = $envoyer();
         }
         if (! $r->successful()) {
+            self::panne($r->status(), (string) $r->body());
             throw new \DomainException('La voix de Letou ne répond pas pour le moment.');
         }
+        self::revenue();
 
         return $r->toPsrResponse()->getBody();
     }
@@ -87,8 +116,10 @@ class VoixEleven
                 'voice_settings' => ['stability' => 0.5, 'similarity_boost' => 0.8],
             ]);
         if (! $r->successful()) {
+            self::panne($r->status(), (string) $r->body());
             throw new \DomainException('La lecture n’est pas disponible pour le moment.');
         }
+        self::revenue();
 
         return $r->body();
     }
