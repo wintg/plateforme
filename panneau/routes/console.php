@@ -6,3 +6,4 @@ use Illuminate\Support\Facades\Schedule;
 // Planificateur lancé chaque minute par /etc/cron.d/wintg-panneau.
 Schedule::command('panneau:sonder')->everyMinute()->withoutOverlapping(5);
 Schedule::command('panneau:claude-battement')->everyMinute()->withoutOverlapping(2);
+Schedule::command('panneau:hostinger')->everyThirtyMinutes()->withoutOverlapping(10);

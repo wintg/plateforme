@@ -92,6 +92,16 @@
   .champ-boite input { @apply h-full w-full min-w-0 bg-transparent text-[0.9rem] text-texte outline-none; }
   .champ-boite.faux { @apply border-rouge/50; }
 
+  /* ---------- Vue d'ensemble : graphiques SVG (app/Support/Graphe.php), onglets, légendes ---------- */
+  .graphe { display: block; width: 100%; height: 100%; overflow: visible; }
+  .onglets { @apply flex items-center gap-0.5 rounded-lg border border-bord bg-carte p-0.5; }
+  .onglet { @apply rounded-md px-3 py-1.5 text-[0.76rem] whitespace-nowrap text-gris transition hover:text-texte; }
+  .onglet.actif { @apply bg-white font-medium text-black hover:text-black; }
+  .legende-plein { @apply inline-block size-2.5 shrink-0 rounded-[0.15rem] bg-[#f3f3f3]; }
+  .legende-hachure { @apply inline-block size-2.5 shrink-0 rounded-[0.15rem] border border-[#555]; background: repeating-linear-gradient(45deg, #e4e4e4 0 0.1rem, transparent 0.1rem 0.28rem); }
+  .jauge-fine { @apply relative h-1.5 overflow-hidden rounded-full bg-[#1f1f1f]; }
+  .jauge-fine-plein { @apply absolute inset-y-0 left-0 w-0 rounded-full bg-[#cfcfcf]; transition: width 0.7s ease; }
+
   /* ---------- Volet Claude (le fil est construit par resources/js/claude.js) ---------- */
   .cl-defile { scrollbar-width: thin; scrollbar-color: #2a2a2a transparent; }
   .cl-pulse { animation: cl-pulse 1.4s ease-in-out infinite; }

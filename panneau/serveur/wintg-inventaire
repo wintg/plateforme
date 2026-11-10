@@ -1,0 +1,86 @@
+#!/bin/bash
+# Inventaire du serveur pour le panneau wintg.org (root, toutes les 15 min par wintg-inventaire.timer) :
+# services (version, état, mémoire, processeur), outils, mises à jour en attente, dernière sauvegarde, place par dossier.
+# Écrit /srv/sites/wintg.org/donnees/inventaire.json (lisible par le panneau seulement). Aucun secret dedans.
+set -uo pipefail
+export LC_ALL=C
+SORTIE=/srv/sites/wintg.org/donnees/inventaire.json
+install -d -o root -g panneau -m 750 "$(dirname "$SORTIE")"
+
+v() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1; }
+js() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"; }
+
+service() { # id nom role version
+  local actif=false memoire=0 cpu=0 depuis=""
+  systemctl is-active -q "$1" && actif=true
+  memoire=$(systemctl show -p MemoryCurrent --value "$1" 2>/dev/null); [[ "$memoire" =~ ^[0-9]+$ ]] || memoire=0
+  cpu=$(systemctl show -p CPUUsageNSec --value "$1" 2>/dev/null); [[ "$cpu" =~ ^[0-9]+$ ]] || cpu=0
+  depuis=$(systemctl show -p ActiveEnterTimestamp --value "$1" 2>/dev/null)
+  [ -n "$depuis" ] && depuis=$(date -u -d "$depuis" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "")
+  printf '{"id":%s,"nom":%s,"role":%s,"version":%s,"actif":%s,"memoire":%s,"cpu":%s,"depuis":%s}' \
+    "$(js "$1")" "$(js "$2")" "$(js "$3")" "$(js "$4")" "$actif" "$memoire" "$((cpu / 1000000000))" "$(js "$depuis")"
+}
+outil() { printf '{"nom":%s,"role":%s,"version":%s}' "$(js "$1")" "$(js "$2")" "$(js "$3")"; }
+taille() { du -sxb "$1" 2>/dev/null | cut -f1 || echo 0; }
+
+S=()
+S+=("$(service caddy Caddy 'Serveur web (HTTPS, HTTP/3)' "$(v caddy version)")")
+S+=("$(service php8.4-fpm 'PHP 8.4' 'Exécute les sites Laravel' "$(v php8.4 -v)")")
+S+=("$(service php8.3-fpm 'PHP 8.3' 'Sites restés en PHP 8.3' "$(v php8.3 -v)")")
+S+=("$(service mariadb MariaDB 'Bases de données' "$(v mariadb --version)")")
+S+=("$(service redis-server Redis 'Cache et files d’attente' "$(redis-server --version | grep -oE 'v=[0-9.]+' | cut -c3-)")")
+S+=("$(service docker Docker 'Conteneurs (letou…)' "$(v docker --version)")")
+S+=("$(service wintg-claude 'Claude' 'Claude du panneau (Agent SDK)' "$(grep -oE '"version": *"[^"]+"' /opt/wintg-claude/node_modules/@anthropic-ai/claude-agent-sdk/package.json | grep -oE '[0-9][^"]*')")")
+S+=("$(service crowdsec CrowdSec 'Bloque les attaques connues' "$(cscli version 2>/dev/null | grep -oE 'v[0-9.]+' | head -1 | cut -c2-)")")
+S+=("$(service fail2ban Fail2ban 'Bloque les essais SSH' "$(fail2ban-client version 2>/dev/null)")")
+S+=("$(service clamav-daemon ClamAV 'Antivirus' "$(v clamd --version)")")
+S+=("$(service ssh SSH 'Accès au serveur (port 52022)' "$(ssh -V 2>&1 | grep -oE 'OpenSSH_[0-9.p]+' | cut -c9-)")")
+S+=("$(service auditd auditd 'Journal de sécurité' "$(v auditctl -v)")")
+S+=("$(service postfix Postfix 'Courriel local du serveur' "$(postconf -h mail_version 2>/dev/null)")")
+S+=("$(service monarx-agent Monarx 'Anti-maliciel de Hostinger' '')")
+
+O=()
+O+=("$(outil 'Node.js' 'JavaScript côté serveur' "$(node -v 2>/dev/null | tr -d v)")")
+O+=("$(outil Composer 'Paquets PHP' "$(v composer --version)")")
+O+=("$(outil restic 'Sauvegardes chiffrées' "$(v restic version)")")
+O+=("$(outil Git 'Versions du code' "$(v git --version)")")
+O+=("$(outil 'GitHub CLI' 'GitHub en ligne de commande' "$(v gh --version)")")
+O+=("$(outil 'Claude Code' 'Claude en terminal' "$(v claude --version)")")
+O+=("$(outil Trivy 'Failles connues (CVE)' "$(v trivy --version)")")
+O+=("$(outil Nuclei 'Tests de failles web' "$(nuclei -version 2>&1 | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1 | cut -c2-)")")
+O+=("$(outil Semgrep 'Failles dans le code' "$(v semgrep --version)")")
+O+=("$(outil 'OWASP ZAP' 'Attaque des sites (Docker)' "$(docker image ls zaproxy/zap-stable --format '{{.Tag}}' 2>/dev/null | head -1)")")
+O+=("$(outil nmap 'Ports ouverts' "$(v nmap --version)")")
+O+=("$(outil Lynis 'Audit du système' "$(v lynis --version)")")
+
+MAJ=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
+SECU=$(apt list --upgradable 2>/dev/null | grep -c -- '-security')
+REDEM=false; [ -f /var/run/reboot-required ] && REDEM=true
+SAUV=$(tail -1 /var/log/wintg-sauvegarde.log 2>/dev/null)
+SAUV_DATE=$(echo "$SAUV" | awk '{print $1}')
+SAUV_ERR=$(echo "$SAUV" | grep -oE 'erreurs=[0-9]+' | cut -d= -f2)
+SAUV_DEPOT=$(taille /srv/sauvegardes/restic)
+
+D=()
+for d in "Sites:/srv/sites" "Bases de données:/var/lib/mysql" "Docker:/var/lib/docker /var/lib/containerd" "Sauvegardes:/srv/sauvegardes" "Journaux:/var/log" "Comptes (/home):/home" "Logiciels (/opt):/opt" "Système (/usr):/usr"; do
+  total=0
+  for chemin in ${d#*:}; do total=$((total + $(taille "$chemin"))); done
+  D+=("$(printf '{"nom":%s,"chemin":%s,"octets":%s}' "$(js "${d%%:*}")" "$(js "${d#*:}")" "$total")")
+done
+CONT=$(docker ps -q 2>/dev/null | wc -l)
+IMG=$(docker images -q 2>/dev/null | sort -u | wc -l)
+
+joindre() { local IFS=,; echo "$*"; }
+TMP=$(mktemp)
+cat > "$TMP" <<EOF
+{"date":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","services":[$(joindre "${S[@]}")],"outils":[$(joindre "${O[@]}")],
+"mises_a_jour":{"total":${MAJ:-0},"securite":${SECU:-0}},"redemarrage":$REDEM,
+"sauvegarde":{"date":$(js "$SAUV_DATE"),"erreurs":${SAUV_ERR:-0},"depot":${SAUV_DEPOT:-0}},
+"dossiers":[$(joindre "${D[@]}")],"docker":{"conteneurs":$CONT,"images":$IMG}}
+EOF
+if python3 -m json.tool "$TMP" >/dev/null 2>&1; then
+  install -o root -g panneau -m 640 "$TMP" "$SORTIE"
+else
+  echo "inventaire invalide" >&2
+fi
+rm -f "$TMP"
