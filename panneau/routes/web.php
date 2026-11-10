@@ -16,6 +16,7 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::post('/deconnexion', [ConnexionController::class, 'deconnecter'])->name('deconnexion');
 
     Route::get('/tableau', [TableauController::class, 'afficher'])->name('tableau');
+    Route::get('/tableau/contenu', [TableauController::class, 'contenu'])->middleware('throttle:120,1,tableau-contenu')->name('tableau.contenu');
 
     Route::get('/administrateurs', [AdministrateurController::class, 'index'])->name('admins');
     Route::post('/administrateurs', [AdministrateurController::class, 'ajouter'])

@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Une session du panneau dure 12 h au plus (même active), 2 h sans action, et s'arrête tout de suite si le compte
- * est désactivé. Le volet Claude interroge le serveur toutes les quelques secondes : ces lectures ne comptent pas
+ * est désactivé. Le volet Claude et la vue d'ensemble interrogent le serveur toutes les quelques secondes : ces lectures ne comptent pas
  * comme une action (sinon un onglet resté ouvert garderait la session vivante sans fin).
  */
 class SessionLimitee
@@ -19,7 +19,7 @@ class SessionLimitee
     public const INACTIVITE_S = 7200;
 
     /** Les lectures automatiques du volet Claude. */
-    private const LECTURES = ['claude.fil', 'claude.image', 'claude.fichier'];
+    private const LECTURES = ['claude.fil', 'claude.image', 'claude.fichier', 'tableau.contenu'];
 
     public function handle(Request $request, Closure $next): Response
     {

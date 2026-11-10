@@ -64,6 +64,63 @@ class Machine
         ];
     }
 
+    /**
+     * En direct : processeur (%) et débit réseau (octets/s) depuis la lecture précédente (/proc/stat, /proc/net/dev).
+     * La lecture précédente est gardée dans le cache ; la première fois, on mesure sur un quart de seconde.
+     *
+     * @return array{cpu:?float,entrant:?float,sortant:?float}
+     */
+    public static function direct(): array
+    {
+        $maintenant = self::compteurs();
+        if (! $maintenant) {
+            return ['cpu' => null, 'entrant' => null, 'sortant' => null];
+        }
+        $avant = cache()->get('machine-compteurs');
+        if (! $avant || $maintenant['t'] - $avant['t'] < 1 || $maintenant['t'] - $avant['t'] > 600) {
+            usleep(250000);
+            $avant = $maintenant;
+            $maintenant = self::compteurs() ?? $avant;
+        }
+        cache()->put('machine-compteurs', $maintenant, 900);
+        $dt = max(0.001, $maintenant['t'] - $avant['t']);
+        $total = $maintenant['total'] - $avant['total'];
+
+        return [
+            'cpu' => $total > 0 ? round(100 * (1 - ($maintenant['repos'] - $avant['repos']) / $total), 1) : null,
+            'entrant' => max(0, $maintenant['rx'] - $avant['rx']) / $dt,
+            'sortant' => max(0, $maintenant['tx'] - $avant['tx']) / $dt,
+        ];
+    }
+
+    private static function compteurs(): ?array
+    {
+        $stat = @file_get_contents('/proc/stat');
+        $dev = @file_get_contents('/proc/net/dev');
+        if (! $stat || ! preg_match('/^cpu\s+(.+)$/m', $stat, $m)) {
+            return null;
+        }
+        $v = array_map('intval', preg_split('/\s+/', trim($m[1])));
+        $repos = ($v[3] ?? 0) + ($v[4] ?? 0);
+        // Carte réseau principale : celle de la route par défaut (sinon eth0)
+        $carte = 'eth0';
+        foreach (explode("\n", (string) @file_get_contents('/proc/net/route')) as $l) {
+            $c = preg_split('/\s+/', trim($l));
+            if (($c[1] ?? '') === '00000000' && ! empty($c[0])) {
+                $carte = $c[0];
+                break;
+            }
+        }
+        $rx = $tx = 0;
+        if ($dev && preg_match('/^\s*'.preg_quote($carte, '/').':\s*(.+)$/m', $dev, $d)) {
+            $n = preg_split('/\s+/', trim($d[1]));
+            $rx = (int) ($n[0] ?? 0);
+            $tx = (int) ($n[8] ?? 0);
+        }
+
+        return ['t' => microtime(true), 'total' => array_sum(array_slice($v, 0, 8)), 'repos' => $repos, 'rx' => $rx, 'tx' => $tx];
+    }
+
     /** Secondes depuis le démarrage. */
     public static function allume(): ?int
     {

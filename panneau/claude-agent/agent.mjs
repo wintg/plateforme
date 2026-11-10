@@ -307,6 +307,9 @@ function resumeOutil(nom, entree = {}) {
         case 'Task': case 'Agent': return coupe(`${entree.subagent_type || 'agent'} : ${entree.description || ''}`, 160);
         case 'ExitPlanMode': return '';
         default:
+            if (nom === 'mcp__hostinger__execute') return coupe(`${entree.operation} ${JSON.stringify(entree.params || {})}`, 300);
+            if (nom === 'mcp__hostinger__multi-execute') return coupe((entree.steps || []).map((x) => x?.operation).join(', '), 300);
+            if (nom === 'mcp__hostinger__search') return coupe(entree.query, 200);
             if (String(nom).startsWith('mcp__playwright__')) return coupe(entree.url || entree.element || entree.text || '', 200);
             return coupe(JSON.stringify(entree), 200);
     }

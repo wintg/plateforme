@@ -43,8 +43,25 @@ const HOSTINGER_INTERDIT = [
 const HOSTINGER_ARGENT = /purchase|_renew$|auto-renewal|payment-methods|orders_plan|_transfer_start$|_claim-free$/;
 const HOSTINGER_LECTURE = /(^|-)(list|get|show|status|logs?|info|information|metrics|check|search|suggest|usage|performance|preview|count|detect|output|containers|result|validate)(-|$)/;
 
-export function jugerHostinger(outil) {
-    const nom = String(outil).split('__').pop();
+// Le connecteur Hostinger n'a que 3 outils : search (catalogue), execute (operation) et multi-execute (steps[].operation).
+// On juge chaque opération réelle ; dans un lot, une opération interdite bloque tout, un achat donne l'avertissement.
+export function jugerHostinger(outil, entree = {}) {
+    const meta = String(outil).split('__').pop();
+    if (meta === 'search') return null;
+    const operations = meta === 'multi-execute' ? (Array.isArray(entree.steps) ? entree.steps.map((x) => x?.operation) : [])
+        : meta === 'execute' ? [entree.operation] : [meta];
+    if (!operations.length) return { ask: true, raison: 'Action Hostinger : accord nécessaire.' };
+    let pire = null;
+    for (const op of operations) {
+        const avis = jugerOperation(String(op || ''));
+        if (avis?.deny) return avis;
+        if (avis && (!pire || avis.raison.startsWith('💸'))) pire = avis;
+    }
+    return pire;
+}
+
+function jugerOperation(nom) {
+    if (!nom) return { ask: true, raison: 'Action Hostinger sans nom : accord nécessaire.' };
     const action = nom.split('_').pop();
     for (const [motif, raison] of HOSTINGER_INTERDIT) if (motif.test(nom)) return { deny: true, raison };
     if (HOSTINGER_ARGENT.test(nom)) return { ask: true, raison: '💸 Cette action peut COÛTER DE L’ARGENT (achat, renouvellement, paiement) : accord nécessaire.' };
@@ -59,7 +76,7 @@ function cheminsDe(entree = {}) {
 
 /** Décision pour un appel d'outil : null (laisser faire le mode choisi), { deny, raison } ou { ask, raison }. */
 export function juger(outil, entree = {}, contexte = {}) {
-    if (/^mcp__hostinger__/.test(outil)) return jugerHostinger(outil);
+    if (/^mcp__hostinger__/.test(outil)) return jugerHostinger(outil, entree);
     if (outil === 'Bash') {
         const commande = String(entree.command || '');
         for (const [motif, raison] of INTERDIT) if (motif.test(commande)) return { deny: true, raison };

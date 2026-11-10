@@ -235,6 +235,9 @@ function outil(nom) {
     if (OUTILS[nom]) return OUTILS[nom];
     if (String(nom).startsWith('mcp__playwright__')) return ['navigateur', 'Navigateur', 'utiliser le navigateur'];
     if (String(nom).startsWith('mcp__context7__')) return ['docs', 'Documentation', 'lire une documentation'];
+    if (String(nom).startsWith('mcp__hostinger__')) return ['serveur', 'Hostinger', 'agir chez Hostinger'];
+    if (String(nom).startsWith('mcp__github__')) return ['github', 'GitHub', 'lire GitHub'];
+    if (String(nom).startsWith('mcp__chrome-devtools__')) return ['navigateur2', 'Chrome DevTools', 'mesurer une page'];
     return ['outil', String(nom).replace(/^mcp__\w+__/, ''), `utiliser ${nom}`];
 }
 

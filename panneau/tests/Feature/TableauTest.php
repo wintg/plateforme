@@ -46,14 +46,15 @@ class TableauTest extends TestCase
         Http::fake();
         Reglage::poserSecret('jeton_hostinger', str_repeat('a', 40));
         $this->mesures('nouveau', 3);
-        $this->mesures('ancien', 40);
+        $this->mesures('ancien', 40); // ignorées : le panneau ne parle que de ce serveur
 
         foreach (['24h', '7j', '30j'] as $periode) {
             $this->get("/tableau?periode=$periode")->assertOk()->assertSee('Bande passante')->assertSee('<svg', false);
         }
-        $this->get('/tableau?serveur=ancien&periode=7j')->assertOk()->assertSee('Ancien serveur')
-            ->assertSee('Après la bascule')->assertSee('KVM 4 est la bonne');
-        $this->get('/tableau?serveur=inconnu&periode=1an')->assertOk();
+        $this->get('/tableau')->assertOk()->assertDontSee('Ancien serveur')->assertSee('En direct')->assertSee('à juger');
+        $this->get('/tableau?periode=1an')->assertOk();
+        // Le contenu seul, pour la mise à jour en direct (sans la coque ni le volet)
+        $this->get('/tableau/contenu?periode=7j')->assertOk()->assertSee('Bande passante')->assertDontSee('<aside', false)->assertHeader('Cache-Control');
     }
 
     public function test_lecture_des_mesures_hostinger(): void
@@ -73,7 +74,7 @@ class TableauTest extends TestCase
         ]);
         $this->artisan('panneau:hostinger')->assertSuccessful();
         $this->artisan('panneau:hostinger')->assertSuccessful(); // deux fois : pas de doublon
-        $this->assertSame(2, DB::table('mesures_vps')->count());
+        $this->assertSame(1, DB::table('mesures_vps')->count()); // seulement ce serveur
         $this->assertEquals(12.5, DB::table('mesures_vps')->where('serveur', 'nouveau')->value('cpu'));
         Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer '.str_repeat('a', 40)));
     }

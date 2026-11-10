@@ -109,6 +109,8 @@ Alpine.data('coque', () => ({
         try { this.claude = localStorage.getItem('wintg_claude') === '1'; } catch (e) { /* stockage bloqué */ }
         // Claude attend l'accord d'un administrateur : un point sur le bouton quand le volet est fermé
         window.addEventListener('claude-attente', (e) => { this.attenteClaude = e.detail || 0; });
+        // Une action de la page demande à Claude de travailler : on ouvre le volet pour suivre
+        window.addEventListener('claude-ouvrir', () => { this.claude = true; this.retenir(); });
         window.addEventListener('keydown', (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.$refs.recherche.focus(); }
         });
@@ -120,6 +122,58 @@ Alpine.data('coque', () => ({
     basculerClaude() { this.claude = !this.claude; this.retenir(); },
     fermerClaude() { this.claude = false; this.retenir(); },
     retenir() { try { localStorage.setItem('wintg_claude', this.claude ? '1' : '0'); } catch (e) { /* rien */ } },
+}));
+
+// La vue d'ensemble se met à jour seule : le contenu est redemandé toutes les 10 s et remplacé, sans recharger la page
+Alpine.data('tableauDirect', () => ({
+    minuterie: null,
+    enCours: false,
+    init() {
+        this.planifier();
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.rafraichir(); });
+    },
+    destroy() { clearTimeout(this.minuterie); },
+    planifier() {
+        clearTimeout(this.minuterie);
+        this.minuterie = setTimeout(() => this.rafraichir(), 10000);
+    },
+    async rafraichir() {
+        if (document.hidden || this.enCours) { this.planifier(); return; }
+        this.enCours = true;
+        try {
+            const r = await fetch(this.$el.dataset.url, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+            if (r.status === 401 || r.redirected) { window.location.href = '/'; return; }
+            if (r.ok) this.$el.innerHTML = await r.text();
+        } catch (e) { /* réseau coupé : on réessaie au prochain tour */ } finally {
+            this.enCours = false;
+            this.planifier();
+        }
+    },
+}));
+
+// « Demander à Claude » : lance une tâche de Claude (ex. mises à jour de sécurité) et ouvre le volet pour la suivre
+Alpine.data('demandeClaude', () => ({
+    envoi: false,
+    fait: false,
+    erreur: '',
+    get libelle() { return this.erreur || (this.fait ? 'Claude s’en occupe' : 'Demander à Claude'); },
+    async demander() {
+        this.envoi = true;
+        this.erreur = '';
+        try {
+            const r = await fetch(`/claude/taches/${this.$el.dataset.tache}/lancer`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) { this.fait = true; window.dispatchEvent(new CustomEvent('claude-ouvrir')); return; }
+            this.erreur = d.erreur || 'Impossible pour le moment';
+        } catch (e) {
+            this.erreur = 'Connexion perdue';
+        }
+        this.envoi = false;
+    },
 }));
 
 // Le volet Claude (resources/js/claude.js)

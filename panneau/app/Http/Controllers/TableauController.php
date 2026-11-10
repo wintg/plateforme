@@ -9,37 +9,52 @@ use App\Support\Inventaire;
 use App\Support\Machine;
 use App\Support\Mesures;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 /**
- * La vue d'ensemble : les deux serveurs (mesures Hostinger toutes les 30 min + valeurs en direct pour celui-ci),
- * la bande passante entrante et sortante, l'activité, l'inventaire des outils et l'analyse des coûts.
+ * La vue d'ensemble de CE serveur (wintg-fr1) : valeurs en direct (/proc) et mesures Hostinger (toutes les 30 min),
+ * bande passante entrante et sortante, activité, inventaire des outils, analyse des coûts.
+ * La page se met à jour seule : /tableau/contenu renvoie le contenu, remplacé toutes les 10 s sans recharger la page.
  */
 class TableauController extends Controller
 {
     public function afficher(Request $request)
     {
-        $serveurs = config('serveurs');
-        $serveur = array_key_exists((string) $request->query('serveur'), $serveurs) ? (string) $request->query('serveur') : 'nouveau';
-        $periode = array_key_exists((string) $request->query('periode'), Mesures::PERIODES) ? (string) $request->query('periode') : '24h';
-        $p = Mesures::PERIODES[$periode];
+        return view('tableau', $this->donnees($this->periode($request)));
+    }
 
+    /** Le contenu seul (sans en-tête ni volet), pour la mise à jour en direct. */
+    public function contenu(Request $request)
+    {
+        return response()->view('partials.tableau-contenu', $this->donnees($this->periode($request)))
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function periode(Request $request): string
+    {
+        return array_key_exists((string) $request->query('periode'), Mesures::PERIODES) ? (string) $request->query('periode') : '24h';
+    }
+
+    private function donnees(string $periode): array
+    {
+        $serveur = 'nouveau';
+        $p = Mesures::PERIODES[$periode];
         $serie = Mesures::serie($serveur, $periode);
         $resume = Mesures::resume($serie);
         $avant = Mesures::resume(Mesures::serie($serveur, $periode, 1));
         $fiche = Mesures::fiche($serveur);
         $ram = $fiche['memory'] * 1048576;
         $place = $fiche['disk'] * 1048576;
-        $dernier = Mesures::dernier($serveur);
-        $ici = $serveur === 'nouveau';
         $inventaire = Inventaire::lire();
 
-        // Valeurs actuelles : en direct pour ce serveur, dernière mesure Hostinger pour l'autre
-        $memoire = $ici ? Machine::memoire() : null;
-        $disque = $ici ? Machine::disque() : null;
+        // En direct (lu dans /proc à chaque mise à jour)
+        $direct = Machine::direct();
+        $memoire = Machine::memoire();
+        $disque = Machine::disque();
         $actuel = [
-            'cpu' => $ici ? (Machine::charge()['pct'] ?? null) : ($dernier['cpu'] ?? null),
-            'ram' => $ici && $memoire ? ($memoire['total'] - $memoire['dispo']) * 1073741824 : ($dernier['ram'] ?? null),
-            'disque' => $ici && $disque ? ($disque['total'] - $disque['libre']) * 1073741824 : ($dernier['disque'] ?? null),
+            'cpu' => $direct['cpu'] ?? (Machine::charge()['pct'] ?? null),
+            'ram' => $memoire ? ($memoire['total'] - $memoire['dispo']) * 1073741824 : null,
+            'disque' => $disque ? ($disque['total'] - $disque['libre']) * 1073741824 : null,
         ];
 
         // Un écart avec la période d'avant n'a de sens que si elle a presque autant de mesures
@@ -50,25 +65,26 @@ class TableauController extends Controller
         $titres = fn (string $champ, callable $format) => array_map(fn ($t) => $etiquette($t).' : '.($t['n'] ? $format($t[$champ]) : 'pas de mesure'), $serie);
         $pct = fn ($v) => Graphe::pct($v, 1);
         $o = fn ($v) => Graphe::octets((float) $v);
+        $debit = fn ($v) => $v === null ? '-' : Graphe::octets($v).'/s';
 
         $tuiles = [
-            ['nom' => 'Processeur', 'icone' => 'bolt', 'valeur' => Graphe::pct($actuel['cpu']),
+            ['nom' => 'Processeur', 'icone' => 'bolt', 'valeur' => Graphe::pct($actuel['cpu']), 'direct' => true,
              'sous' => 'Moyenne '.$p['nom'].' : '.Graphe::pct($resume['cpu'], 1).($resume['pic_cpu'] !== null ? ' · pic '.Graphe::pct($resume['pic_cpu']) : ''),
              'ecart' => $ecart($resume['cpu'], $avant['cpu']),
              'graphe' => Graphe::aire(array_column($serie, 'cpu'), max(10, (float) ($resume['pic_cpu'] ?? 0) * 1.15), $titres('cpu', $pct))],
-            ['nom' => 'Mémoire', 'icone' => 'cpu-chip', 'valeur' => $actuel['ram'] !== null ? Graphe::octets($actuel['ram']) : '-',
+            ['nom' => 'Mémoire', 'icone' => 'cpu-chip', 'valeur' => $actuel['ram'] !== null ? Graphe::octets($actuel['ram']) : '-', 'direct' => true,
              'sous' => 'sur '.Graphe::octets($ram).' · '.Graphe::pct($actuel['ram'] !== null ? $actuel['ram'] / $ram * 100 : null),
              'ecart' => $ecart($resume['ram'], $avant['ram']),
              'graphe' => Graphe::aire(array_column($serie, 'ram'), $ram, $titres('ram', $o))],
-            ['nom' => 'Disque', 'icone' => 'circle-stack', 'valeur' => $actuel['disque'] !== null ? Graphe::octets($actuel['disque']) : '-',
+            ['nom' => 'Disque', 'icone' => 'circle-stack', 'valeur' => $actuel['disque'] !== null ? Graphe::octets($actuel['disque']) : '-', 'direct' => true,
              'sous' => 'sur '.Graphe::octets($place).' · '.Graphe::pct($actuel['disque'] !== null ? $actuel['disque'] / $place * 100 : null),
              'ecart' => $ecart($resume['disque'], $avant['disque']),
              'graphe' => Graphe::aire(array_column($serie, 'disque'), $place * 0.5, $titres('disque', $o))],
-            ['nom' => 'Trafic entrant', 'icone' => 'arrow-down-tray', 'valeur' => Graphe::octets($resume['entrant']),
-             'sous' => 'reçu en '.$p['nom'], 'ecart' => $ecart($resume['entrant'], $avant['entrant']),
+            ['nom' => 'Trafic entrant', 'icone' => 'arrow-down-tray', 'valeur' => Graphe::octets($resume['entrant']), 'direct' => false,
+             'sous' => 'reçu en '.$p['nom'].' · en ce moment '.$debit($direct['entrant']), 'ecart' => $ecart($resume['entrant'], $avant['entrant']),
              'graphe' => Graphe::miniBarres(array_column($serie, 'entrant'), $titres('entrant', $o))],
-            ['nom' => 'Trafic sortant', 'icone' => 'arrow-up-tray', 'valeur' => Graphe::octets($resume['sortant']),
-             'sous' => 'envoyé en '.$p['nom'], 'ecart' => $ecart($resume['sortant'], $avant['sortant']),
+            ['nom' => 'Trafic sortant', 'icone' => 'arrow-up-tray', 'valeur' => Graphe::octets($resume['sortant']), 'direct' => false,
+             'sous' => 'envoyé en '.$p['nom'].' · en ce moment '.$debit($direct['sortant']), 'ecart' => $ecart($resume['sortant'], $avant['sortant']),
              'graphe' => Graphe::miniBarres(array_column($serie, 'sortant'), $titres('sortant', $o))],
         ];
 
@@ -85,8 +101,8 @@ class TableauController extends Controller
             $axeX[] = $i % $pas === 0 ? $etiquette($t) : '';
         }
 
-        // Charge moyenne : cette période (plein) et celle d'avant (hachures), en %
-        $avantSur = fn ($v) => $comparable ? $v : null; // période d'avant incomplète : pas de comparaison
+        // Charge moyenne : cette période (plein) et celle d'avant (hachures, seulement si elle est complète)
+        $avantSur = fn ($v) => $comparable ? $v : null;
         $charges = [
             ['Processeur', $resume['cpu'], $avantSur($avant['cpu'])],
             ['Mémoire', $resume['ram'] !== null ? $resume['ram'] / $ram * 100 : null, $avantSur($avant['ram'] !== null ? $avant['ram'] / $ram * 100 : null)],
@@ -94,13 +110,13 @@ class TableauController extends Controller
         ];
         $comparaison = Graphe::barres(
             [[array_map(fn ($c) => (float) $c[1], $charges), 'plein'], [array_map(fn ($c) => (float) $c[2], $charges), 'hachure']],
-            array_map(fn ($c) => $c[0].' : '.Graphe::pct($c[1], 1).' (avant : '.Graphe::pct($c[2], 1).')', $charges),
+            array_map(fn ($c) => $c[0].' : '.Graphe::pct($c[1], 1).($c[2] !== null ? ' (avant : '.Graphe::pct($c[2], 1).')' : ''), $charges),
             max(10, ...array_map(fn ($c) => (float) max($c[1], $c[2]), $charges)) * 1.15, 300, 160, false,
         );
 
-        // Mémoire par service (inventaire) : les 5 plus gros, le reste, le libre
+        // Mémoire par service (inventaire) : les 5 plus gros, puis le reste
         $anneau = null;
-        if ($ici && $inventaire && $memoire) {
+        if ($inventaire && $memoire) {
             $total = $memoire['total'] * 1073741824;
             $utilise = ($memoire['total'] - $memoire['dispo']) * 1073741824;
             $gros = array_slice(array_values(array_filter($inventaire['services'], fn ($s) => $s['memoire'] > 0)), 0, 5);
@@ -115,30 +131,45 @@ class TableauController extends Controller
                 'pct' => $utilise / $total * 100, 'segments' => $segments];
         }
 
-        return view('tableau', [
-            'serveurs' => $serveurs, 'serveur' => $serveur, 'periode' => $periode, 'periodes' => Mesures::PERIODES,
+        return [
+            'serveur' => config('serveurs.nouveau'), 'periode' => $periode, 'periodes' => Mesures::PERIODES,
             'fiche' => $fiche, 'tuiles' => $tuiles, 'resume' => $resume, 'bande' => $bande, 'axeX' => $axeX,
             'maxTrafic' => $maxTrafic, 'comparaison' => $comparaison, 'charges' => $charges, 'anneau' => $anneau,
-            'activite' => Mesures::activite($serveur), 'inventaire' => $ici ? $inventaire : null,
-            'analyse' => Analyse::lignes($inventaire), 'allume' => $ici ? Machine::allume() : ($dernier['uptime'] ?? null),
-            'jeton' => Reglage::existe('jeton_hostinger'), 'mesures' => $resume['points'] > 0 || $dernier !== null,
-            'avis' => $this->avis($inventaire),
-        ]);
+            'activite' => Mesures::activite($serveur), 'inventaire' => $inventaire, 'direct' => $direct,
+            'analyse' => Analyse::lignes($inventaire), 'allume' => Machine::allume(),
+            'mesures' => $resume['points'] > 0, 'avis' => $this->avis($inventaire), 'heure' => now()->format('H:i:s'),
+        ];
     }
 
-    /** Le bandeau du haut : ce qui demande une action (comme « solde bas » dans le modèle). */
+    /** Le bandeau du haut : ce qui demande une action. [icône, texte, tâche de Claude à lancer ou null] */
     private function avis(?array $inventaire): ?array
     {
         if (! Reglage::existe('jeton_hostinger')) {
-            return ['key', 'Ajoutez le jeton Hostinger dans la feuille Connecteurs du volet Claude pour voir les graphiques.'];
+            return ['key', 'Ajoutez le jeton Hostinger dans la feuille Connecteurs du volet Claude pour voir les graphiques.', null];
         }
         if ($inventaire && $inventaire['redemarrage']) {
-            return ['arrow-path', 'Un redémarrage du serveur est nécessaire pour finir des mises à jour.'];
+            return ['arrow-path', 'Un redémarrage du serveur est nécessaire pour finir des mises à jour : demandez-le à Claude dans le volet.', null];
         }
         if ($inventaire && $inventaire['mises_a_jour']['securite'] > 0) {
-            return ['shield-exclamation', $inventaire['mises_a_jour']['securite'].' mise(s) à jour de sécurité en attente : elles s\'installent seules la nuit, ou demandez-le à Claude.'];
+            $enCours = $this->tacheEnCours() === 'mises-a-jour';
+
+            return ['shield-exclamation', $enCours
+                ? 'Claude installe les mises à jour de sécurité en ce moment : suivez-le dans le volet.'
+                : $inventaire['mises_a_jour']['securite'].' mise(s) à jour de sécurité en attente.', $enCours ? null : 'mises-a-jour'];
         }
 
         return null;
+    }
+
+    private function tacheEnCours(): ?string
+    {
+        try {
+            $r = Http::baseUrl((string) config('services.claude.url'))
+                ->withHeaders(['x-wintg-secret' => (string) config('services.claude.secret')])->connectTimeout(1)->timeout(2)->get('/sante');
+
+            return $r->ok() ? $r->json('tache') : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }
