@@ -2,6 +2,7 @@
 
 @section('corps')
 @php($moi = auth()->user())
+<div class="seul-ordi"><img src="/img/wintg-logo.svg" alt="Wintg"><p>Ordinateur seulement</p><span>Ouvrez wintg.org depuis un ordinateur.</span></div>
 <div class="pn">
     <aside class="pn-barre">
         <a href="{{ route('tableau') }}" class="pn-logo" aria-label="Wintg"><img src="/img/wintg-symbole.svg" alt=""></a>

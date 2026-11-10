@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['session.limitee' => \App\Http\Middleware\SessionLimitee::class]);
+        $middleware->web(append: [\App\Http\Middleware\OrdinateurSeulement::class]);
         $middleware->redirectGuestsTo(fn () => route('connexion'));
         $middleware->redirectUsersTo(fn () => route('tableau'));
     })

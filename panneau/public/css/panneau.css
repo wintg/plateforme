@@ -270,3 +270,13 @@ dialog.fenetre::backdrop { background: rgba(0, 0, 0, 0.62); backdrop-filter: blu
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Ordinateur seulement (pages intérieures, en attendant Tailwind) */
+.seul-ordi { display: none; }
+@media (max-width: 1023px) {
+  .pn, .toasts { display: none !important; }
+  .seul-ordi { display: flex; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 0 2rem; text-align: center; }
+  .seul-ordi img { height: 2rem; width: auto; }
+  .seul-ordi p { font-size: 1.25rem; font-weight: 600; }
+  .seul-ordi span { color: var(--gris); font-size: 0.875rem; }
+}

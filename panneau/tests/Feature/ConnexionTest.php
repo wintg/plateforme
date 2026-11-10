@@ -125,4 +125,22 @@ class ConnexionTest extends TestCase
             ->post('/deconnexion')->assertRedirect(route('connexion'));
         $this->assertGuest();
     }
+
+    public function test_telephone_voit_seulement_ordinateur_seulement(): void
+    {
+        $iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+        $this->withHeader('User-Agent', $iphone)->get('/')
+            ->assertOk()->assertSee('Ordinateur seulement')->assertDontSee('name="identifiant"', false);
+
+        User::factory()->create(['username' => 'Wintg']);
+        $this->withHeader('User-Agent', $iphone)->post('/connexion', ['identifiant' => 'Wintg', 'mot_de_passe' => 'Essai1234'])
+            ->assertSee('Ordinateur seulement');
+        $this->assertGuest();
+    }
+
+    public function test_android_tablette_refusee(): void
+    {
+        $this->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36')
+            ->get('/')->assertSee('Ordinateur seulement')->assertDontSee('name="mot_de_passe"', false);
+    }
 }
