@@ -1,4 +1,4 @@
-{{-- Le volet Claude : une seule discussion, partagée par tous les administrateurs, avec Claude sur le serveur wintg-fr1.
+{{-- Le volet Claude : une seule discussion, partagée par tous les administrateurs, avec Claude sur le serveur wintg.
      Le fil, les feuilles et les demandes d'accord sont dessinés par resources/js/claude.js (aucun script dans la page). --}}
 <aside x-show="claude" x-cloak x-transition.opacity.duration.150ms
        class="sticky top-0 z-20 flex h-screen w-[30rem] shrink-0 flex-col border-l border-bord bg-surface">

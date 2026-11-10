@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
- * La vue d'ensemble de CE serveur (wintg-fr1) : valeurs en direct (/proc) et mesures Hostinger (toutes les 30 min),
+ * La vue d'ensemble de CE serveur (wintg) : valeurs en direct (/proc) et mesures Hostinger (toutes les 30 min),
  * bande passante entrante et sortante, activité, inventaire des outils, analyse des coûts.
  * La page se met à jour seule : /tableau/contenu renvoie le contenu, remplacé toutes les 10 s sans recharger la page.
  */

@@ -1,9 +1,9 @@
 ---
 name: intervention-serveur
-description: Procédure sûre pour modifier la configuration du serveur wintg-fr1 (Caddy, PHP-FPM, MariaDB, Redis, SSH, pare-feu, sysctl, services) sans casser les sites ni couper l'accès. À utiliser avant tout changement de configuration ou correction de faille.
+description: Procédure sûre pour modifier la configuration du serveur wintg (Caddy, PHP-FPM, MariaDB, Redis, SSH, pare-feu, sysctl, services) sans casser les sites ni couper l'accès. À utiliser avant tout changement de configuration ou correction de faille.
 ---
 
-# Intervenir sur wintg-fr1 sans rien casser
+# Intervenir sur le serveur wintg sans rien casser
 
 1. **Comprendre avant de toucher** : lis le fichier concerné (morceau utile seulement), et `CLAUDE.md` pour le plan du serveur.
 2. **Copie** : `sudo cp -a fichier fichier.avant-$(date +%Y%m%d-%H%M)` (une copie par intervention).

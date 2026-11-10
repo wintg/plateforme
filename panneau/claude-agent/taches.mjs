@@ -1,11 +1,11 @@
-// Les tâches planifiées de Claude sur wintg-fr1 : une fois par semaine, toutes les deux semaines ou une fois par mois
+// Les tâches planifiées de Claude sur le serveur wintg : une fois par semaine, toutes les deux semaines ou une fois par mois
 // (jamais chaque jour, pour ne pas consommer). Heures en UTC (= heure de Lomé), la nuit, quand personne ne travaille.
 
 export const FREQUENCES = { semaine: 7, '2semaines': 14, mois: 30 };
 
 const COMMUN = [
     'Tâche planifiée, lancée seule la nuit : aucun administrateur ne regarde en direct.',
-    'Ne touche qu\'à CE serveur (wintg-fr1, 2.24.63.55, et les sites qu\'il héberge). Jamais une autre machine.',
+    'Ne touche qu\'à CE serveur (wintg, 2.24.63.55, et les sites qu\'il héberge). Jamais une autre machine.',
     'Avant de modifier un fichier de configuration, garde une copie (fichier.avant-AAAAMMJJ). Après, valide (caddy validate, php-fpm -t, nginx -t, sshd -t…), recharge le service et vérifie qu\'il répond.',
     'Ne redémarre jamais le serveur toi-même. Ne coupe jamais le pare-feu ni l\'accès SSH (port 52022).',
     'Économise : commandes courtes, sorties filtrées (| tail, --quiet, grep), pas de relecture inutile.',
@@ -18,7 +18,7 @@ export const TACHES_DEFAUT = [
         nom: 'Audit de sécurité complet',
         frequence: 'semaine', jour: 2, heure: '02:00',
         modele: 'claude-opus-5-5', effort: 'high', budget: 4,
-        consigne: 'Comporte-toi comme un attaquant décidé : fais TOUS les tests de sécurité de ce serveur (de l\'extérieur vers 2.24.63.55 et ses domaines, et de l\'intérieur), avec la compétence audit-securite-wintg. Lance en parallèle un agent auditeur-securite par domaine (réseau et services ; web et applications ; TLS, DNS et courriel ; système et élévation de droits ; secrets et fichiers ; conteneurs et bases ; dépendances et mises à jour). Chaque faille prouvée : corrige-la tout de suite si la correction est sûre (compétence intervention-serveur, puis agent verificateur) et refais l\'attaque pour prouver qu\'elle est fermée ; sinon explique ce qu\'il faut décider.',
+        consigne: 'Audit de sécurité hebdomadaire de NOTRE serveur, demandé par Wintg, son propriétaire. Périmètre : 2.24.63.55 et les domaines qu\'il héberge, rien d\'autre. Suis la compétence audit-securite-wintg : vérifie ce qui est visible depuis Internet, puis la configuration interne. Lance en parallèle un agent auditeur-securite par domaine (réseau et services ; web et applications ; TLS, DNS et courriel ; système et droits des comptes ; secrets et fichiers ; conteneurs et bases ; dépendances et mises à jour). Pour chaque point faible confirmé : corrige-le tout de suite si la correction est sûre (compétence intervention-serveur, puis agent verificateur) et refais la vérification pour montrer qu\'il est corrigé ; sinon explique ce qu\'il faut décider.',
     },
     {
         id: 'mises-a-jour',

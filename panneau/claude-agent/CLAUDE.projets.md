@@ -1,4 +1,4 @@
-# Serveur wintg-fr1 (2.24.63.55) - plan pour Claude
+# Serveur wintg (2.24.63.55) - plan pour Claude
 
 Lis ceci au lieu d'explorer. Détails : `sudo cat /root/wintg/LISEZMOI.md`.
 
@@ -12,8 +12,8 @@ Lis ceci au lieu d'explorer. Détails : `sudo cat /root/wintg/LISEZMOI.md`.
 - Sites : `/srv/sites/<domaine>/`. Panneau wintg.org : `/srv/sites/wintg.org/app` (Laravel, utilisateur `panneau`), mis en ligne depuis le PC
   de Wintg (ne modifie pas son code ici, propose plutôt). Secrets : `/etc/wintg/` (ne jamais les afficher).
 - Sauvegardes : `wintg-sauvegarde` chaque nuit 2 h 30 (restic chiffré `/srv/sauvegardes/restic`, `RESTIC_PASSWORD_FILE=/etc/wintg/restic.pass`).
-- Surveillance : `wintg-sante` toutes les 2 min et bilan à 7 h -> Telegram (`/usr/local/bin/wintg-telegram "<message HTML>"`).
-- Cron existants : antivirus et ménage Docker le dimanche. Mises à jour de sécurité automatiques (unattended-upgrades), sans redémarrage.
+- Surveillance : `wintg-sante` toutes les 15 min et bilan à 7 h -> Telegram (`/usr/local/bin/wintg-telegram "<message HTML>"`).
+- Cron existants : antivirus et ménage Docker le dimanche. Mises à jour de sécurité automatiques (unattended-upgrades), redémarrage automatique à 4 h quand une mise à jour l'exige. Ces réglages se changent dans le panneau (Réglages du serveur), pas à la main.
 - Bascule prévue : les sites de l'ancien serveur (72.61.231.11, Tchin, etc.) arrivent ici dans la nuit du 15 au 16 nov. 2026.
 - Ton service : `wintg-claude` (/opt/wintg-claude, root) ; tes données `/home/wintg/.wintg-claude` (privé). Fichiers joints : `envois/`, tes créations : `sorties/`.
 - Outils de sécurité : nmap, nikto, testssl, sslscan, whatweb, ffuf (+ listes dirb), wapiti, sqlmap, nuclei, trivy, semgrep, OWASP ZAP (Docker `zaproxy/zap-stable:20261026`), lynis, rkhunter, chkrootkit, ClamAV, curl, openssl.

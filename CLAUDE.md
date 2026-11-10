@@ -21,7 +21,7 @@ panneau/    le panneau d'administration interne des serveurs (Laravel 13, SQLite
   passent toutes seules. Vérifier le résultat dans l'onglet Actions.
 - **Tchin et wintg.group** : PAS de mise en ligne automatique. Les fichiers de `tchin/` sont une copie du serveur au
   20 oct. 2026 : on y travaille, on pousse, et la mise en ligne se fait depuis le PC de l'utilisateur.
-- **Panneau (wintg.org)** : sur le nouveau serveur wintg-fr1 (2.24.63.55). Mise en ligne depuis le PC :
+- **Panneau (wintg.org)** : sur le nouveau serveur wintg (2.24.63.55). Mise en ligne depuis le PC :
   `bash panneau/deploy.sh --tests` (envoie, teste, migre, met en cache).
 - Il n'y a pas d'accès SSH au serveur depuis le cloud. Ne jamais mettre de clé, mot de passe ou `.env` dans le dépôt.
 

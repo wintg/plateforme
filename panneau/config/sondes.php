@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Les sites Wintg vérifiés chaque minute par le panneau (commande panneau:sonder, depuis wintg-fr1 à Paris).
+ * Les sites Wintg vérifiés chaque minute par le panneau (commande panneau:sonder, depuis le serveur wintg à Paris).
  * Une réponse 2xx ou 3xx en moins de 10 s = en ligne ; au-delà de « lent_ms » (3 s), le site est noté lent.
  */
 return [

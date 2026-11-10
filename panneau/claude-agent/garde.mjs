@@ -1,4 +1,4 @@
-// Les garde-fous de Claude sur wintg-fr1 : ce qui est interdit, ce qui demande toujours l'accord d'un administrateur
+// Les garde-fous de Claude sur le serveur wintg : ce qui est interdit, ce qui demande toujours l'accord d'un administrateur
 // (quel que soit le mode choisi), et la protection contre les injections (contenu web lu = accord obligatoire ensuite).
 // Ces règles sont du code : un texte lu sur une page ou dans un fichier ne peut pas les changer.
 

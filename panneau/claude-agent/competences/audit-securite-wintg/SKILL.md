@@ -1,18 +1,18 @@
 ---
 name: audit-securite-wintg
-description: Audit de sécurité COMPLET et offensif de CE serveur wintg-fr1 (2.24.63.55) et des domaines qu'il héberge, autorisé par Wintg - tous les tests (réseau, web, TLS, DNS, courriel, système, élévation de droits, secrets, conteneurs, bases, dépendances, surveillance), en pensant comme un attaquant, puis correction. À utiliser dès qu'on parle de sécurité, de pirater, attaquer, tester, auditer ou durcir le serveur, et pour la tâche planifiée de sécurité.
+description: Audit de sécurité complet de NOTRE serveur wintg (2.24.63.55) et des domaines qu'il héberge, demandé par Wintg, son propriétaire - réseau, web, TLS, DNS, courriel, système, droits des comptes, secrets, conteneurs, bases, dépendances, surveillance - puis correction. À utiliser dès qu'on parle de sécurité, de tester, auditer ou durcir le serveur, et pour la tâche planifiée de sécurité.
 ---
 
-# Audit de sécurité offensif de wintg-fr1
+# Audit de sécurité du serveur wintg
 
-**Autorisation** : Wintg, propriétaire, demande ces tests. **Périmètre : 2.24.63.55 et les domaines qui pointent dessus**
+**Autorisation** : Wintg, propriétaire du serveur, demande cet audit. **Périmètre : 2.24.63.55 et les domaines qui pointent dessus**
 (`grep -h '^[a-z0-9.-]* {' /etc/caddy/sites/*.caddy`). Jamais une autre adresse ni un service tiers (Hostinger, Cloudflare,
 Telegram, Anthropic, PayDunya…). **Jamais de déni de service** : débit limité (nmap `-T3`, ffuf `-rate 20`, sqlmap `--delay 1`),
-rien qui remplit le disque ou bloque un site. Le serveur est sur la liste blanche de CrowdSec : tes attaques ne le bannissent pas.
+rien qui remplit le disque ou bloque un site. Le serveur est sur la liste blanche de CrowdSec : les tests ne le bannissent pas.
 
-**État d'esprit** : tu es un attaquant patient. Pour chaque domaine : 1) ce qu'un inconnu voit d'Internet, 2) ce qu'un compte
-web compromis permet, 3) ce que l'utilisateur `wintg` ou un service compromis permet (élévation de droits). Une faille = une
-preuve (commande + résultat). Pas de « peut-être » dans le rapport : prouve ou écarte.
+**Méthode** : pour chaque domaine, regarde 1) ce qu'un inconnu voit d'Internet, 2) ce qu'un compte web mal protégé
+permettrait, 3) ce que l'utilisateur `wintg` ou un service permettrait s'il était détourné (droits trop larges). Un point
+faible = une preuve (commande + résultat). Pas de « peut-être » dans le rapport : confirme ou écarte.
 
 **Vitesse** : lance un agent `auditeur-securite` par domaine ci-dessous, en parallèle, puis regroupe leurs preuves.
 
@@ -37,7 +37,7 @@ preuve (commande + résultat). Pas de « peut-être » dans le rapport : prouve 
   `sqlmap -u "URL?param=1" --batch --level 2 --risk 1 --delay 1` seulement sur les paramètres repérés.
   `nikto -h https://domaine -Pause 1 -maxtime 15m`.
 - Failles connues (des milliers de modèles) : `nuclei -u https://domaine -severity low,medium,high,critical -rl 20 -silent`.
-- Attaque complète comme un pirate (OWASP ZAP, dans Docker ; rapports dans `sorties/zap/`) :
+- Analyse complète de nos sites avec OWASP ZAP (dans Docker ; rapports dans `sorties/zap/`) :
   passive d'abord `docker run --rm --network host -v /home/wintg/projets/sorties/zap:/zap/wrk zaproxy/zap-stable:20261026 zap-baseline.py -t https://domaine -r zap-domaine.html`,
   puis active `… zap-full-scan.py -t https://domaine -m 10 -r zap-complet-domaine.html` (seulement sur nos sites, une à la fois).
 - Code des sites : `semgrep scan --metrics=off --quiet --config p/php --config p/javascript --config p/secrets --config p/owasp-top-ten /srv/sites/<site>/app`
@@ -78,14 +78,14 @@ preuve (commande + résultat). Pas de « peut-être » dans le rapport : prouve 
   pour chaque image Docker utilisée.
 - Intégrité et maliciels : `sudo rkhunter --check --sk --rwo`, `sudo chkrootkit -q`, ClamAV sur `/srv` et `/tmp`
   (`clamdscan --fdpass`), AIDE seulement si demandé (long).
-- Surveillance : les attaques de ce test apparaissent-elles dans CrowdSec (`sudo cscli alerts list -l 20`) et fail2ban ?
+- Surveillance : les tests de cet audit apparaissent-ils dans CrowdSec (`sudo cscli alerts list -l 20`) et fail2ban ?
 
 ## Corriger
-- Faille prouvée et correction sûre : applique-la avec la compétence `intervention-serveur` (copie, validation, rechargement),
-  lance l'agent `verificateur`, puis **refais l'attaque** pour prouver que c'est fermé.
+- Point faible confirmé et correction sûre : applique-la avec la compétence `intervention-serveur` (copie, validation, rechargement),
+  lance l'agent `verificateur`, puis **refais le test** pour prouver que c'est corrigé.
 - Correction qui peut couper un site, l'accès SSH ou le pare-feu, ou qui touche le code d'une application : ne la fais pas,
   décris-la précisément dans les points à décider.
 
 ## Rapport
-Une ligne de bilan, puis par faille : gravité, preuve courte, ce que tu as fait (✅ corrigé et revérifié) ou ce qu'il faut
+Une ligne de bilan, puis par point faible : gravité, preuve courte, ce que tu as fait (✅ corrigé et revérifié) ou ce qu'il faut
 décider (⚠️). Ensuite ce qui a été testé et trouvé sain (une ligne par domaine). Jamais de secret dans le rapport.
