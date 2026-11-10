@@ -54,7 +54,7 @@
                         <button type="button" class="bouton bouton-petit bouton-danger" x-on:click="confirmer"
                                 data-action="{{ route('admins.supprimer', $a) }}" data-methode="DELETE" data-danger="1"
                                 data-titre="Supprimer « {{ $a->username }} » ?"
-                                data-texte="Le compte est effacé pour de bon. Ses connexions restent dans le journal."
+                                data-texte="Le compte est effacé pour de bon."
                                 data-bouton="Supprimer">
                             Supprimer
                         </button>
@@ -62,14 +62,6 @@
                 </span>
             </div>
         @endforeach
-    </section>
-
-    <section class="carte" id="journal">
-        <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-[0.95rem] font-semibold">Journal des connexions</h2>
-            <span class="font-mono text-[0.74rem] text-gris">30 derniers essais</span>
-        </div>
-        @include('partials.connexions', ['connexions' => $connexions])
     </section>
 </div>
 

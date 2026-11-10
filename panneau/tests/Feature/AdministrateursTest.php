@@ -24,7 +24,7 @@ class AdministrateursTest extends TestCase
 
     public function test_liste_des_administrateurs(): void
     {
-        $this->get('/administrateurs')->assertOk()->assertSee('Wintg')->assertSee('Journal des connexions');
+        $this->get('/administrateurs')->assertOk()->assertSee('Wintg')->assertDontSee('Journal des connexions');
     }
 
     public function test_ajouter_un_administrateur(): void

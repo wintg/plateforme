@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Connexion;
 use App\Models\User;
 use App\Services\Alerte;
 use Illuminate\Http\Request;
@@ -19,7 +18,6 @@ class AdministrateurController extends Controller
     {
         return view('administrateurs', [
             'admins' => User::with('createur')->orderBy('id')->get(),
-            'connexions' => Connexion::with('user')->latest('id')->limit(30)->get(),
         ]);
     }
 
