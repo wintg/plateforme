@@ -34,8 +34,24 @@ export function outilWeb(nom) {
     return nom === 'WebFetch' || nom === 'WebSearch' || /^mcp__(playwright|chrome-devtools|github)__/.test(String(nom));
 }
 
-// Hostinger : ce qui détruit le serveur ou engage de l'argent est interdit ; toute autre action demande un accord
-const HOSTINGER_INTERDIT = /recreate|reinstall|purchase|order|cancel|subscription|payment|root.?password|delete.?(virtual|vps|snapshot|backup)/i;
+// Hostinger (noms du type « vps_virtual-machines_restart ») : lire est libre ; réinstaller le serveur, changer ses mots de passe
+// ou sortir un domaine est interdit (hPanel) ; ce qui coûte de l'argent ou remet en arrière demande un accord avec avertissement.
+const HOSTINGER_INTERDIT = [
+    [/_virtual-machines_(recreate|setup|set-root-password|set-panel-password)$/, 'Réinstaller le serveur ou changer ses mots de passe : à faire soi-même dans hPanel.'],
+    [/_portfolio_authorization-code$|_move_(start-)?outgoing$|_transfer_.*outgoing/, 'Code de transfert ou départ d’un domaine : à faire soi-même dans hPanel (risque de perdre le domaine).'],
+];
+const HOSTINGER_ARGENT = /purchase|_renew$|auto-renewal|payment-methods|orders_plan|_transfer_start$|_claim-free$/;
+const HOSTINGER_LECTURE = /(^|-)(list|get|show|status|logs?|info|information|metrics|check|search|suggest|usage|performance|preview|count|detect|output|containers|result|validate)(-|$)/;
+
+export function jugerHostinger(outil) {
+    const nom = String(outil).split('__').pop();
+    const action = nom.split('_').pop();
+    for (const [motif, raison] of HOSTINGER_INTERDIT) if (motif.test(nom)) return { deny: true, raison };
+    if (HOSTINGER_ARGENT.test(nom)) return { ask: true, raison: '💸 Cette action peut COÛTER DE L’ARGENT (achat, renouvellement, paiement) : accord nécessaire.' };
+    if (/restore|reset/.test(action)) return { ask: true, raison: 'Retour en arrière (instantané, sauvegarde ou DNS) : tout ce qui a changé depuis sera perdu. Accord nécessaire.' };
+    if (HOSTINGER_LECTURE.test(action)) return null;
+    return { ask: true, raison: 'Action Hostinger (domaines, DNS, serveur, sites, e-mails) : accord nécessaire.' };
+}
 
 function cheminsDe(entree = {}) {
     return [entree.file_path, entree.path, entree.notebook_path, entree.pattern, entree.glob].filter(Boolean).map(String);
@@ -43,11 +59,7 @@ function cheminsDe(entree = {}) {
 
 /** Décision pour un appel d'outil : null (laisser faire le mode choisi), { deny, raison } ou { ask, raison }. */
 export function juger(outil, entree = {}, contexte = {}) {
-    if (/^mcp__hostinger-/.test(outil)) {
-        if (HOSTINGER_INTERDIT.test(outil)) return { deny: true, raison: 'Action Hostinger interdite (réinstaller ou effacer le serveur, payer, changer le mot de passe root) : à faire soi-même dans hPanel.' };
-        if (!/(^|_)(get|list)/i.test(outil.split('__').pop())) return { ask: true, raison: 'Action Hostinger (DNS, serveur, pare-feu, instantané) : accord nécessaire.' };
-        return null;
-    }
+    if (/^mcp__hostinger__/.test(outil)) return jugerHostinger(outil);
     if (outil === 'Bash') {
         const commande = String(entree.command || '');
         for (const [motif, raison] of INTERDIT) if (motif.test(commande)) return { deny: true, raison };

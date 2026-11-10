@@ -38,7 +38,7 @@ const CONNECTEURS = [
     ['playwright', 'Playwright', 'Un navigateur pour tester les sites comme un visiteur.', 'navigateur', null],
     ['chrome-devtools', 'Chrome DevTools', 'Vitesse réelle des pages : chargement, poids, erreurs.', 'navigateur2', null],
     ['github', 'GitHub', 'Le code de wintg/plateforme, en lecture seule.', 'github', 'github.com → Settings → Developer settings → Fine-grained tokens : accès en lecture au dépôt wintg/plateforme.'],
-    ['hostinger', 'Hostinger', 'DNS des domaines et serveur (instantanés, pare-feu). Chaque action demande un accord.', 'serveur', 'hPanel → Profil → API → nouveau jeton.'],
+    ['hostinger', 'Hostinger', 'Tout Hostinger : domaines, DNS, serveurs VPS, sites, e-mails, facturation. Lire est libre ; chaque action demande un accord, avec un avertissement quand elle coûte de l’argent.', 'serveur', 'hPanel → Profil → API → nouveau jeton.'],
 ];
 
 // ---------- Petits outils ----------

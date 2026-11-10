@@ -114,6 +114,8 @@ function environnement() {
         BASH_MAX_OUTPUT_LENGTH: '15000',
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
         DISABLE_AUTOUPDATER: '1',
+        // Les outils des connecteurs (plus de 500 avec Hostinger) ne sont chargés que quand Claude en a besoin
+        ENABLE_TOOL_SEARCH: 'true',
     };
     for (const k of ['WINTG_CLAUDE_SECRET', 'TELEGRAM_TOKEN', 'TELEGRAM_CHAT']) delete env[k];
     return env;
@@ -163,11 +165,10 @@ function connecteurs() {
     if (jetons.github && existsSync('/usr/local/bin/github-mcp-server')) {
         c.github = { type: 'stdio', command: '/usr/local/bin/github-mcp-server', args: ['stdio', '--read-only'], env: { ...base, GITHUB_PERSONAL_ACCESS_TOKEN: jetons.github } };
     }
-    for (const partie of ['dns', 'vps']) {
-        const serveur = join(BASE, `node_modules/hostinger-api-mcp/src/servers/${partie}.js`);
-        if (jetons.hostinger && existsSync(serveur)) {
-            c[`hostinger-${partie}`] = { type: 'stdio', command: process.execPath, args: [serveur], env: { ...base, HOSTINGER_API_TOKEN: jetons.hostinger } };
-        }
+    // Hostinger : tous les outils (domaines, DNS, VPS, sites, e-mails, facturation…), chargés à la demande (ENABLE_TOOL_SEARCH)
+    const hostinger = join(BASE, 'node_modules/hostinger-api-mcp/src/servers/all.js');
+    if (jetons.hostinger && existsSync(hostinger)) {
+        c.hostinger = { type: 'stdio', command: process.execPath, args: [hostinger], env: { ...base, HOSTINGER_API_TOKEN: jetons.hostinger } };
     }
     return c;
 }
@@ -328,7 +329,7 @@ function autoriseur(contexte) {
         const permis = { behavior: 'allow', updatedInput: entree };
         if (LIBRES.has(outil) || /^mcp__(context7|playwright|chrome-devtools|github)__/.test(outil)) return permis;
         // Hostinger : lire (DNS, état du VPS) est libre ; toute action demande un accord (garde.mjs bloque le pire)
-        if (/^mcp__hostinger-(dns|vps)__/.test(outil) && !juger(outil, entree, contexte)) return permis; // lecture (get/list) seulement : le reste est jugé « ask »
+        if (/^mcp__hostinger__/.test(outil) && !juger(outil, entree, contexte)) return permis; // lecture seulement : le reste est jugé (accord ou interdit)
         const avis = juger(outil, entree, contexte);
         if (avis?.deny) return { behavior: 'deny', message: avis.raison };
         if (!avis && ['Read', 'Glob', 'Grep', 'LS'].includes(outil)) return permis;

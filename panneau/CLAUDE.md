@@ -24,7 +24,9 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   partagée par tous les administrateurs avec Claude sur le serveur. Service `claude-agent/` (agent.mjs + garde.mjs + taches.mjs,
   Agent SDK 0.3.311, connecteurs Context7 et Playwright, paquets figés avec `npm install --before` = 2 semaines au moins) dans
   `/opt/wintg-claude`, unité `wintg-claude` sous `wintg` (dossier `/home/wintg/projets`, plan `CLAUDE.md` = `claude-agent/CLAUDE.projets.md`,
-  compétences `claude-agent/competences/` + officielles pdf/docx/xlsx/pptx/webapp-testing/frontend-design), 127.0.0.1:7801 + secret
+  compétences `claude-agent/competences/` + officielles pdf/docx/xlsx/pptx/webapp-testing/frontend-design/skill-creator/web-artifacts-builder/doc-coauthoring ;
+  connecteurs Context7, Playwright, Chrome DevTools, GitHub (lecture seule) et Hostinger (tout, 434 outils, chargés à la demande ;
+  règles dans garde.mjs `jugerHostinger`) avec jetons chiffrés posés dans la feuille Connecteurs), 127.0.0.1:7801 + secret
   partagé. Installation : `serveur/claude-agent.sh` puis `serveur/claude-outils.sh` (nmap, nikto, testssl, whatweb, ffuf, wapiti, sqlmap,
   Python, Chromium, Caddy). Sécurité = audit COMPLET offensif (compétence audit-securite-wintg, 7 domaines), pas seulement l'intrusion.
   - Clé API : chiffrée dans `reglages` ; se change par `php artisan panneau:claude-cle` (saisie cachée) ; redonnée au service chaque
