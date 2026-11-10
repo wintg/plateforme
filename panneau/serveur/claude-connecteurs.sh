@@ -2,7 +2,7 @@
 # Connecteurs, outils de sécurité et compétences choisis par Wintg le 10 nov. 2026 (une fois, en root ; relancer sans risque).
 # Versions publiées depuis au moins deux semaines, téléchargées chez leurs éditeurs officiels, sommes de contrôle vérifiées.
 # - Connecteur GitHub officiel (binaire github/github-mcp-server, lancé en lecture seule par le service)
-# - Trivy (Aqua Security), Nuclei (ProjectDiscovery), Semgrep (dans /opt/wintg-python), OWASP ZAP (image Docker officielle)
+# - Trivy (Aqua Security), Nuclei (ProjectDiscovery), Semgrep (dans /opt/semgrep), OWASP ZAP (image Docker officielle)
 # - Compétences officielles : skill-creator, web-artifacts-builder, doc-coauthoring
 # Chrome DevTools et Hostinger sont des paquets npm du service (package.json), installés par deploy.sh.
 set -euo pipefail
@@ -37,9 +37,11 @@ install -m 755 "$T/nuclei" /usr/local/bin/nuclei
 sudo -u wintg -H /usr/local/bin/nuclei -update-templates -silent >/dev/null 2>&1 || echo "Attention : modèles Nuclei non téléchargés"
 echo "OK Nuclei $V"
 
-# --- Semgrep (environnement Python du service) ---
-/opt/wintg-python/bin/pip install -q --disable-pip-version-check semgrep==1.181.1
-echo "OK $(/opt/wintg-python/bin/semgrep --version 2>/dev/null | head -1 | sed 's/^/Semgrep /')"
+# --- Semgrep : dans son propre environnement Python (sinon ses dépendances gênent wapiti et les autres) ---
+[ -x /opt/semgrep/bin/semgrep ] || python3 -m venv /opt/semgrep
+/opt/semgrep/bin/pip install -q --disable-pip-version-check semgrep==1.181.1
+ln -sf /opt/semgrep/bin/semgrep /usr/local/bin/semgrep
+echo "OK Semgrep $(semgrep --version 2>/dev/null | head -1)"
 
 # --- OWASP ZAP (image officielle, lancée par wintg via Docker ; dossier de travail partagé) ---
 docker pull -q zaproxy/zap-stable:20261026 >/dev/null
