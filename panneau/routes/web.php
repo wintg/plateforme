@@ -4,6 +4,7 @@ use App\Http\Controllers\AdministrateurController;
 use App\Http\Controllers\ClaudeController;
 use App\Http\Controllers\CompteController;
 use App\Http\Controllers\ConnexionController;
+use App\Http\Controllers\ReglagesController;
 use App\Http\Controllers\TableauController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,10 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         ->middleware('throttle:20,1,admins-ajout')->name('admins.ajouter');
     Route::post('/administrateurs/{user}/basculer', [AdministrateurController::class, 'basculer'])->name('admins.basculer');
     Route::delete('/administrateurs/{user}', [AdministrateurController::class, 'supprimer'])->name('admins.supprimer');
+
+    Route::get('/reglages', [ReglagesController::class, 'afficher'])->name('reglages');
+    Route::post('/reglages/{groupe}', [ReglagesController::class, 'enregistrer'])->where('groupe', '[a-z-]+')
+        ->middleware('throttle:20,1,reglages')->name('reglages.enregistrer');
 
     Route::get('/compte', [CompteController::class, 'afficher'])->name('compte');
     Route::post('/compte/mot-de-passe', [CompteController::class, 'motDePasse'])

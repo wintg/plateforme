@@ -95,7 +95,7 @@
     <div class="mb-4 flex items-center justify-between gap-4">
         <div>
             <h2 class="text-[0.95rem] font-semibold">Sessions ouvertes <span class="font-mono text-[0.78rem] font-normal text-gris-2">{{ $sessions->count() }}</span></h2>
-            <p class="mt-0.5 text-[0.78rem] text-gris">Les appareils connectés à votre compte. Une session se ferme seule après 2 h sans action, et au plus tard après 12 h.</p>
+            <p class="mt-0.5 text-[0.78rem] text-gris">Les appareils connectés à votre compte. Une session se ferme seule après {{ $inactivite }} sans action, et au plus tard après {{ $dureeMax }} h.</p>
         </div>
         @if ($sessions->where('actuelle', false)->count())
             <button type="button" class="bouton bouton-petit bouton-danger shrink-0" x-on:click="confirmer"

@@ -266,6 +266,32 @@
 
 }
 
+/* Réglages du serveur : choix en pastilles, interrupteurs, liste des fuseaux (même hauteur que les champs) */
+@layer components {
+  .reglage-choix { @apply flex h-11 gap-1 rounded-lg border border-bord bg-carte p-1; }
+  .reglage-choix label { @apply flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md text-[0.78rem] whitespace-nowrap text-gris transition hover:text-texte; }
+  .reglage-choix input { @apply sr-only; }
+  .reglage-choix label:has(input:checked) { @apply bg-white font-medium text-black; }
+  .reglage-choix label:has(input:focus-visible) { @apply ring-1 ring-white/50; }
+  .reglage-choix.faux { @apply border-rouge/50; }
+  .reglage-oui { @apply flex h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-bord bg-carte px-3 text-[0.86rem]; }
+  .reglage-oui.faux { @apply border-rouge/50; }
+  .interrupteur { appearance: none; @apply relative h-6 w-11 shrink-0 cursor-pointer rounded-full bg-[#333] outline-none transition-colors; }
+  .interrupteur::before { content: ""; @apply absolute top-0.5 left-0.5 size-5 rounded-full bg-gris transition-transform; }
+  .interrupteur:checked { @apply bg-white; }
+  .interrupteur:checked::before { @apply translate-x-5 bg-black; }
+  .interrupteur:focus-visible { @apply ring-2 ring-white/40; }
+  .liste-fuseaux { @apply absolute top-[calc(100%+0.4rem)] right-0 left-0 z-30 flex flex-col gap-2 rounded-xl border border-bord-fort bg-carte-2 p-2 shadow-2xl; }
+  .option-fuseau { @apply flex w-full shrink-0 items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left font-mono text-[0.8rem] text-texte transition hover:bg-[#252525]; }
+  .option-fuseau.actif { @apply bg-white text-black hover:bg-white; }
+  .option-fuseau.actif span { @apply text-black; }
+  .trait-fuseaux { @apply my-1 h-[0.0625rem] shrink-0 bg-bord; }
+  /* Un réglage qui dépend d'un autre est grisé quand il ne sert pas */
+  .formulaire-reglages:has(input[type="checkbox"][name="maj_redemarrage"]:not(:checked)) .si-redemarrage,
+  .formulaire-reglages:has(input[name="sauv_mode"][value="toujours"]:checked) .si-place,
+  .formulaire-reglages:has(input[name="sauv_mode"][value="jamais"]:checked) .si-place { opacity: 0.4; }
+}
+
 /* Ordinateur seulement : iPad déguisé en Mac (repéré par app.js) */
 html.tablette .seulement-ordinateur { display: flex !important; }
 html.tablette .contenu-ordinateur { display: none !important; }

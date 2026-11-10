@@ -46,6 +46,17 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
     nettoyage, vitesse, mémoire ; mode Auto, budget par passage, accord attendu 30 min (Telegram), rapport dans le fil + Telegram.
   - Consommation : `conso.jsonl` (coût et jetons par tour, par modèle, par administrateur), feuille « Utilisation ».
   - Les discussions de l'application Claude (environnement SSH) ne sont PAS dans ce volet.
+- **Réglages du serveur** (`/reglages`, `ReglagesController`, catalogue `App\Support\Reglages`) : l'équivalent des réglages
+  d'administration de DirectAdmin, sans revente. 7 cartes de même hauteur, chacune s'enregistre seule (seulement ce qui change) :
+  identité (nom d'hôte, fuseau), sessions du panneau, alertes Telegram (seuils disque/mémoire, intervalle), journaux,
+  sites PHP (envoi, durée, mémoire), mises à jour (sécurité auto, redémarrage + heure), sauvegarde de la nuit (toujours /
+  s'il reste de la place / jamais, heure, combien garder). Réglages du panneau en base (`panneau.*`, `Reglages::panneau()`,
+  utilisés par `SessionLimitee` et la purge des connexions à 3 h 15). Réglages du serveur : le panneau ne lance aucune
+  commande, il dépose `donnees/demandes/<uuid>.json` ; `wintg-reglages.path` lance `/usr/local/sbin/wintg-reglages` (root,
+  `serveur/wintg-reglages`, installé par `serveur/reglages-serveur.sh`) qui vérifie chaque valeur, applique, teste
+  (php-fpm -t, caddy validate, apt-config), remet l'ancien fichier en cas d'échec, recharge, et écrit `donnees/reglages.json`
+  (valeurs, infos, 20 derniers résultats) ; le panneau attend la réponse 25 s au plus. Fichiers : `/etc/wintg/sante.conf`,
+  `/etc/wintg/sauvegarde.conf` (lus par wintg-sante et wintg-sauvegarde), ajouts `*.timer.d/reglages.conf`.
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
   base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

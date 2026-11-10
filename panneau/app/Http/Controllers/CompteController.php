@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Connexion;
 use App\Models\User;
 use App\Services\Alerte;
+use App\Support\Reglages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class CompteController extends Controller
     {
         $moi = $request->user();
         $actuelle = $request->session()->getId();
-        $limite = now()->subMinutes((int) config('session.lifetime', 120))->timestamp;
+        $limite = now()->subMinutes(Reglages::panneau('session_inactivite'))->timestamp;
 
         $sessions = DB::table('sessions')->where('user_id', $moi->id)->where('last_activity', '>=', $limite)
             ->orderByDesc('last_activity')->get()
@@ -41,6 +42,7 @@ class CompteController extends Controller
 
         return view('compte', [
             'moi' => $moi, 'sessions' => $sessions, 'connexions' => $connexions,
+            'inactivite' => Reglages::duree(Reglages::panneau('session_inactivite')), 'dureeMax' => Reglages::panneau('session_max'),
             'reussies' => $mois->where('reussie', true)->count(), 'refusees' => $mois->where('reussie', false)->count(),
         ]);
     }

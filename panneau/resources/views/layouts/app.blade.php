@@ -6,6 +6,7 @@
     $liens = [
         ['route' => 'tableau', 'motif' => 'tableau', 'icone' => 'squares-2x2', 'nom' => "Vue d'ensemble"],
         ['route' => 'admins', 'motif' => 'admins*', 'icone' => 'users', 'nom' => 'Administrateurs'],
+        ['route' => 'reglages', 'motif' => 'reglages*', 'icone' => 'cog-6-tooth', 'nom' => 'Réglages du serveur'],
     ];
 @endphp
 <div x-data="coque" class="flex min-h-screen">

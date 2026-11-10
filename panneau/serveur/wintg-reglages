@@ -1,0 +1,570 @@
+#!/usr/bin/env python3
+# Réglages du serveur demandés par le panneau wintg.org (page « Réglages du serveur »).
+#
+# Le panneau (utilisateur panneau, qui ne peut lancer aucune commande) dépose une demande JSON dans
+# /srv/sites/wintg.org/donnees/demandes/ ; wintg-reglages.path lance alors ce script en root. Chaque valeur est
+# vérifiée contre une liste fermée, appliquée, la configuration est testée (php-fpm -t, caddy validate, apt-config),
+# l'ancien fichier est remis en cas d'échec, puis les services sont rechargés. L'état actuel et le résultat sont
+# écrits dans /srv/sites/wintg.org/donnees/reglages.json (lu par le panneau).
+#
+# « wintg-reglages --etat » écrit seulement l'état (lancé après l'inventaire, toutes les 15 min).
+import fcntl
+import html
+import json
+import os
+import re
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import time
+import traceback
+from datetime import datetime, timezone
+
+DONNEES = '/srv/sites/wintg.org/donnees'
+DEMANDES = DONNEES + '/demandes'
+ETAT = DONNEES + '/reglages.json'
+VERROU = '/run/wintg-reglages.lock'
+
+PHP = [v for v in ('8.4', '8.3') if os.path.isdir(f'/etc/php/{v}/fpm')]
+PHP_INI = '/etc/php/{}/mods-available/wintg.ini'          # PHP en ligne de commande et sites
+PHP_WEB = '/etc/php/{}/fpm/conf.d/99-wintg-web.ini'        # sites seulement (durée d'une page)
+CADDYFILE = '/etc/caddy/Caddyfile'
+JOURNALD = '/etc/systemd/journald.conf.d/wintg.conf'
+SANTE_CONF = '/etc/wintg/sante.conf'
+SAUV_CONF = '/etc/wintg/sauvegarde.conf'
+APT_AUTO = '/etc/apt/apt.conf.d/20auto-upgrades'
+APT_WINTG = '/etc/apt/apt.conf.d/52wintg-unattended'
+SANTE_TIMER = '/etc/systemd/system/wintg-sante.timer'
+SANTE_AJOUT = '/etc/systemd/system/wintg-sante.timer.d/reglages.conf'
+SAUV_TIMER = '/etc/systemd/system/wintg-sauvegarde.timer'
+SAUV_AJOUT = '/etc/systemd/system/wintg-sauvegarde.timer.d/reglages.conf'
+SAUV_TAMPON = '/var/lib/systemd/timers/stamp-wintg-sauvegarde.timer'
+SAUV_JOURNAL = '/var/log/wintg-sauvegarde.log'
+CLOUD_NOM = '/etc/cloud/cloud.cfg.d/99-wintg-nom.cfg'
+HOSTS = '/etc/hosts'
+
+NOM_HOTE = re.compile(r'(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*')
+HEURE = re.compile(r'([01]\d|2[0-3]):[0-5]\d')
+SYSTEME = ('7d', '14d', '1month', '3month')
+
+
+class Erreur(Exception):
+    pass
+
+
+def entier(mini, maxi):
+    return lambda v: isinstance(v, int) and not isinstance(v, bool) and mini <= v <= maxi
+
+
+def parmi(*choix):
+    return lambda v: not isinstance(v, bool) and v in choix
+
+
+def booleen(v):
+    return isinstance(v, bool)
+
+
+def heure(v):
+    return isinstance(v, str) and HEURE.fullmatch(v) is not None
+
+
+_fuseaux = None
+
+
+def fuseau(v):
+    global _fuseaux
+    if _fuseaux is None:
+        _fuseaux = set(sortie(['timedatectl', 'list-timezones']).split())
+    return isinstance(v, str) and v in _fuseaux
+
+
+REGLES = {
+    'nom_hote': lambda v: isinstance(v, str) and NOM_HOTE.fullmatch(v) is not None,
+    'fuseau': fuseau,
+    'php_envoi_mo': entier(2, 1024),
+    'php_delai_s': entier(10, 600),
+    'php_memoire_mo': entier(64, 4096),
+    'journaux_web': entier(1, 60),
+    'journal_systeme': parmi(*SYSTEME),
+    'sante_disque': entier(50, 98),
+    'sante_memoire': entier(2, 50),
+    'sante_intervalle': parmi(2, 5, 10, 15),
+    'maj_auto': booleen,
+    'maj_redemarrage': booleen,
+    'maj_heure': heure,
+    'sauv_mode': parmi('toujours', 'place', 'jamais'),
+    'sauv_disque': entier(50, 98),
+    'sauv_heure': heure,
+    'sauv_jours': entier(1, 60),
+    'sauv_semaines': entier(0, 52),
+    'sauv_mois': entier(0, 36),
+}
+
+
+# ---------------------------------------------------------------- petits outils
+
+def sortie(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout.strip()
+    except Exception:
+        return ''
+
+
+def lancer(cmd, quoi):
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        detail = (r.stderr or r.stdout).strip().splitlines()
+        raise Erreur(f'{quoi} : {detail[-1][:200] if detail else "échec"}')
+
+
+def lire(chemin):
+    try:
+        with open(chemin, encoding='utf-8') as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def ecrire(chemin, texte, mode=0o644):
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    tmp = f'{chemin}.wintg-tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        f.write(texte)
+    os.chmod(tmp, mode)
+    os.replace(tmp, chemin)
+
+
+class Copies:
+    """Garde le contenu d'origine des fichiers touchés pour tout remettre si la vérification échoue."""
+
+    def __init__(self):
+        self.avant = {}
+
+    def ecrire(self, chemin, texte, mode=0o644):
+        if chemin not in self.avant:
+            self.avant[chemin] = lire(chemin)
+        ecrire(chemin, texte, mode)
+
+    def remettre(self):
+        for chemin, texte in self.avant.items():
+            if texte is None:
+                try:
+                    os.unlink(chemin)
+                except FileNotFoundError:
+                    pass
+            else:
+                ecrire(chemin, texte)
+
+
+def poser_ligne(texte, motif, ligne):
+    """Remplace la ligne qui correspond au motif, sinon l'ajoute à la fin."""
+    texte = texte or ''
+    nouveau, n = re.subn(motif, lambda _: ligne, texte, count=1, flags=re.M)
+    if n:
+        return nouveau
+    return texte.rstrip('\n') + '\n' + ligne + '\n'
+
+
+def valeur_ini(texte, cle):
+    m = re.search(rf'^\s*{re.escape(cle)}\s*=\s*"?([^"\s;]+)', texte or '', re.M)
+    return m.group(1) if m else None
+
+
+def en_mo(valeur, defaut):
+    m = re.fullmatch(r'(\d+)\s*([KMG]?)', (valeur or '').upper())
+    if not m:
+        return defaut
+    n, u = int(m.group(1)), m.group(2)
+    return n // 1024 if u == 'K' else n * 1024 if u == 'G' else n if u == 'M' else n // 1048576
+
+
+def conf_cle(texte, cle, defaut):
+    m = re.search(rf'^{cle}=([a-z0-9]+)$', texte or '', re.M)
+    if not m:
+        return defaut
+    v = m.group(1)
+    return int(v) if v.isdigit() and isinstance(defaut, int) else v
+
+
+def conf_ecrire(copies, chemin, valeurs, entete):
+    texte = lire(chemin) or entete
+    for cle, v in valeurs.items():
+        texte = poser_ligne(texte, rf'^{cle}=.*$', f'{cle}={v}')
+    copies.ecrire(chemin, texte)
+
+
+def timer_valeur(ajout, timer, cle):
+    """Dernière valeur non vide d'un réglage de minuteur (l'ajout du panneau passe avant le fichier d'origine)."""
+    for chemin in (ajout, timer):
+        valeurs = [v.strip() for v in re.findall(rf'^{cle}=(.*)$', lire(chemin) or '', re.M) if v.strip()]
+        if valeurs:
+            return valeurs[-1]
+    return None
+
+
+# ---------------------------------------------------------------- état actuel
+
+def etat_actuel():
+    php_ini = lire(PHP_INI.format(PHP[0])) if PHP else ''
+    php_web = lire(PHP_WEB.format(PHP[0])) if PHP else ''
+    caddy = lire(CADDYFILE) or ''
+    m_caddy = re.search(r'output file /var/log/caddy/acces\.log \{\s*roll_size \S+\s*roll_keep (\d+)', caddy)
+    sante = lire(SANTE_CONF)
+    sauv = lire(SAUV_CONF)
+    apt_auto = lire(APT_AUTO) or ''
+    apt_wintg = lire(APT_WINTG) or ''
+    intervalle = re.fullmatch(r'(\d+)\s*min', timer_valeur(SANTE_AJOUT, SANTE_TIMER, 'OnUnitActiveSec') or '')
+    cal = re.search(r'(\d{2}:\d{2})(:\d{2})?$', timer_valeur(SAUV_AJOUT, SAUV_TIMER, 'OnCalendar') or '')
+    retention = valeur_ini(lire(JOURNALD), 'MaxRetentionSec')
+    reboot_t = re.search(r'Automatic-Reboot-Time\s+"(\d{2}:\d{2})"', apt_wintg)
+
+    valeurs = {
+        'nom_hote': socket.gethostname(),
+        'fuseau': sortie(['timedatectl', 'show', '-p', 'Timezone', '--value']) or 'UTC',
+        'php_envoi_mo': en_mo(valeur_ini(php_ini, 'upload_max_filesize'), 2),
+        'php_delai_s': int(valeur_ini(php_web, 'max_execution_time') or valeur_ini(php_ini, 'max_execution_time') or 30),
+        'php_memoire_mo': en_mo(valeur_ini(php_ini, 'memory_limit'), 128),
+        'journaux_web': int(m_caddy.group(1)) if m_caddy else None,
+        'journal_systeme': retention,
+        'sante_disque': conf_cle(sante, 'DISQUE_MAX', 85),
+        'sante_memoire': conf_cle(sante, 'MEMOIRE_MIN', 10),
+        'sante_intervalle': int(intervalle.group(1)) if intervalle else None,
+        'maj_auto': re.search(r'Unattended-Upgrade\s+"1"', apt_auto) is not None,
+        'maj_redemarrage': re.search(r'Automatic-Reboot\s+"true"', apt_wintg) is not None,
+        'maj_heure': reboot_t.group(1) if reboot_t else '04:00',
+        'sauv_mode': conf_cle(sauv, 'MODE', 'toujours'),
+        'sauv_disque': conf_cle(sauv, 'DISQUE_MAX', 90),
+        'sauv_heure': cal.group(1) if cal else None,
+        'sauv_jours': conf_cle(sauv, 'JOURS', 7),
+        'sauv_semaines': conf_cle(sauv, 'SEMAINES', 4),
+        'sauv_mois': conf_cle(sauv, 'MOIS', 6),
+    }
+
+    # Pour l'affichage : place prise, dernière sauvegarde, redémarrage attendu
+    try:
+        s = os.statvfs('/')
+        disque = round(100 - s.f_bavail * 100 / s.f_blocks)
+    except OSError:
+        disque = None
+    derniere = None
+    lignes = (lire(SAUV_JOURNAL) or '').strip().splitlines()
+    if lignes:
+        l = lignes[-1]
+        m = re.match(r'(\S+)\s+(.*)$', l)
+        if m:
+            derniere = {'date': m.group(1), 'erreurs': None, 'taille': None, 'sautee': None}
+            e = re.search(r'erreurs=(\d+)', l)
+            t = re.search(r'taille=(\S+)', l)
+            s2 = re.search(r'sautee=(\S+)', l)
+            derniere['erreurs'] = int(e.group(1)) if e else None
+            derniere['taille'] = t.group(1) if t else None
+            derniere['sautee'] = s2.group(1) if s2 else None
+    return valeurs, {
+        'disque_pct': disque,
+        'derniere_sauvegarde': derniere,
+        'redemarrage_requis': os.path.exists('/var/run/reboot-required'),
+        'php': PHP,
+    }
+
+
+# ---------------------------------------------------------------- appliquer
+
+def appliquer_nom(nom, messages):
+    ancien = socket.gethostname()
+    if nom == ancien:
+        return
+    copies = Copies()
+    court = nom.split('.')[0]
+    ligne = f'127.0.1.1 {nom}' + (f' {court}' if court != nom else '')
+    lignes = (lire(HOSTS) or '').splitlines()
+    for i, l in enumerate(lignes):
+        p = l.split()
+        if len(p) >= 2 and p[0] == '127.0.1.1' and ancien in p[1:]:
+            lignes[i] = ligne
+            break
+    else:
+        lignes.insert(0, ligne)
+    copies.ecrire(HOSTS, '\n'.join(lignes) + '\n')
+    # cloud-init remettrait l'ancien nom (et réécrirait /etc/hosts) au prochain démarrage
+    copies.ecrire(CLOUD_NOM, '# Panneau wintg.org : le nom du serveur se règle dans Réglages du serveur.\n'
+                             'preserve_hostname: true\nmanage_etc_hosts: false\n')
+    try:
+        lancer(['hostnamectl', 'set-hostname', nom], 'Nom du serveur')
+    except Erreur:
+        copies.remettre()
+        raise
+    messages.append(f'Nom du serveur : {nom}')
+
+
+def appliquer_fuseau(v, messages, recharger):
+    lancer(['timedatectl', 'set-timezone', v], 'Fuseau horaire')
+    recharger.append(('restart', 'cron'))
+    messages.append(f'Fuseau horaire : {v}')
+
+
+def appliquer_php(v, messages, recharger):
+    copies = Copies()
+    for ver in PHP:
+        if 'php_envoi_mo' in v or 'php_memoire_mo' in v:
+            t = lire(PHP_INI.format(ver)) or '; Wintg\n'
+            if 'php_envoi_mo' in v:
+                t = poser_ligne(t, r'^\s*upload_max_filesize\s*=.*$', f'upload_max_filesize = {v["php_envoi_mo"]}M')
+                t = poser_ligne(t, r'^\s*post_max_size\s*=.*$', f'post_max_size = {v["php_envoi_mo"]}M')
+            if 'php_memoire_mo' in v:
+                t = poser_ligne(t, r'^\s*memory_limit\s*=.*$', f'memory_limit = {v["php_memoire_mo"]}M')
+            copies.ecrire(PHP_INI.format(ver), t)
+        if 'php_delai_s' in v:
+            t = lire(PHP_WEB.format(ver)) or ''
+            copies.ecrire(PHP_WEB.format(ver), poser_ligne(t, r'^\s*max_execution_time\s*=.*$', f'max_execution_time = {v["php_delai_s"]}'))
+    try:
+        for ver in PHP:
+            lancer([f'php-fpm{ver}', '-t'], f'PHP {ver}')
+    except Erreur:
+        copies.remettre()
+        raise
+    for ver in PHP:
+        recharger.append(('reload', f'php{ver}-fpm'))
+    if 'php_envoi_mo' in v:
+        messages.append(f'Taille d\'un envoi : {v["php_envoi_mo"]} Mo')
+    if 'php_delai_s' in v:
+        messages.append(f'Durée d\'une page : {v["php_delai_s"]} s')
+    if 'php_memoire_mo' in v:
+        messages.append(f'Mémoire d\'une page : {v["php_memoire_mo"]} Mo')
+
+
+def appliquer_caddy(n, messages, recharger):
+    copies = Copies()
+    t = lire(CADDYFILE) or ''
+    nouveau, k = re.subn(r'(output file /var/log/caddy/acces\.log \{\s*roll_size \S+\s*roll_keep )\d+', rf'\g<1>{n}', t)
+    if k != 1:
+        raise Erreur('Journaux des sites : le fichier de Caddy n\'a pas la forme attendue')
+    copies.ecrire(CADDYFILE, nouveau)
+    try:
+        lancer(['caddy', 'validate', '--config', CADDYFILE, '--adapter', 'caddyfile'], 'Caddy')
+    except Erreur:
+        copies.remettre()
+        raise
+    recharger.append(('reload', 'caddy'))
+    messages.append(f'Journaux des sites gardés : {n}')
+
+
+def appliquer_journald(v, messages, recharger):
+    copies = Copies()
+    t = lire(JOURNALD) or '[Journal]\n'
+    copies.ecrire(JOURNALD, poser_ligne(t, r'^\s*MaxRetentionSec\s*=.*$', f'MaxRetentionSec={v}'))
+    recharger.append(('restart', 'systemd-journald'))
+    messages.append(f'Journal du système : {v}')
+
+
+def appliquer_sante(v, messages, recharger):
+    copies = Copies()
+    seuils = {}
+    if 'sante_disque' in v:
+        seuils['DISQUE_MAX'] = v['sante_disque']
+    if 'sante_memoire' in v:
+        seuils['MEMOIRE_MIN'] = v['sante_memoire']
+    if seuils:
+        conf_ecrire(copies, SANTE_CONF, seuils, '# Seuils des alertes (réglés dans le panneau wintg.org)\n')
+        messages.append('Seuils des alertes : ' + ', '.join(f'{k}={x}' for k, x in seuils.items()))
+    if 'sante_intervalle' in v:
+        copies.ecrire(SANTE_AJOUT, '# Réglé dans le panneau wintg.org\n[Timer]\nOnUnitActiveSec=\n'
+                                   f'OnUnitActiveSec={v["sante_intervalle"]}min\n')
+        recharger.append(('daemon-reload', None))
+        recharger.append(('restart', 'wintg-sante.timer'))
+        messages.append(f'Vérification toutes les {v["sante_intervalle"]} min')
+
+
+def appliquer_maj(v, messages):
+    copies = Copies()
+    if 'maj_auto' in v:
+        t = lire(APT_AUTO) or ''
+        copies.ecrire(APT_AUTO, poser_ligne(t, r'^\s*APT::Periodic::Unattended-Upgrade\s.*$',
+                                            f'APT::Periodic::Unattended-Upgrade "{1 if v["maj_auto"] else 0}";'))
+    if 'maj_redemarrage' in v or 'maj_heure' in v:
+        t = lire(APT_WINTG) or ''
+        if 'maj_redemarrage' in v:
+            t = poser_ligne(t, r'^\s*Unattended-Upgrade::Automatic-Reboot\s.*$',
+                            f'Unattended-Upgrade::Automatic-Reboot "{"true" if v["maj_redemarrage"] else "false"}";')
+        if 'maj_heure' in v:
+            t = poser_ligne(t, r'^\s*Unattended-Upgrade::Automatic-Reboot-Time\s.*$',
+                            f'Unattended-Upgrade::Automatic-Reboot-Time "{v["maj_heure"]}";')
+        copies.ecrire(APT_WINTG, t)
+    try:
+        lancer(['apt-config', 'dump'], 'Mises à jour')
+    except Erreur:
+        copies.remettre()
+        raise
+    if 'maj_auto' in v:
+        messages.append('Mises à jour de sécurité automatiques : ' + ('oui' if v['maj_auto'] else 'non'))
+    if 'maj_redemarrage' in v:
+        messages.append('Redémarrage automatique : ' + ('oui' if v['maj_redemarrage'] else 'non'))
+    if 'maj_heure' in v:
+        messages.append(f'Heure du redémarrage : {v["maj_heure"]}')
+
+
+def appliquer_sauvegarde(v, messages, recharger):
+    copies = Copies()
+    noms = {'sauv_mode': 'MODE', 'sauv_disque': 'DISQUE_MAX', 'sauv_jours': 'JOURS', 'sauv_semaines': 'SEMAINES', 'sauv_mois': 'MOIS'}
+    conf = {noms[k]: v[k] for k in noms if k in v}
+    if conf:
+        conf_ecrire(copies, SAUV_CONF, conf, '# Sauvegarde de la nuit (réglée dans le panneau wintg.org)\n')
+        messages.append('Sauvegarde : ' + ', '.join(f'{k}={x}' for k, x in conf.items()))
+    if 'sauv_heure' in v:
+        copies.ecrire(SAUV_AJOUT, '# Réglé dans le panneau wintg.org\n[Timer]\nOnCalendar=\n'
+                                  f'OnCalendar=*-*-* {v["sauv_heure"]}:00\n')
+        # Le minuteur compte à partir de sa dernière sortie : on la met à maintenant pour que la nouvelle heure
+        # ne lance pas une sauvegarde tout de suite (si elle tombe entre la dernière et maintenant).
+        os.makedirs(os.path.dirname(SAUV_TAMPON), exist_ok=True)
+        with open(SAUV_TAMPON, 'a'):
+            pass
+        os.utime(SAUV_TAMPON, None)
+        recharger.append(('daemon-reload', None))
+        recharger.append(('restart', 'wintg-sauvegarde.timer'))
+        messages.append(f'Heure de la sauvegarde : {v["sauv_heure"]}')
+
+
+def appliquer(valeurs):
+    """Vérifie tout, puis applique groupe par groupe. Renvoie (ok, messages, rechargements)."""
+    if not isinstance(valeurs, dict) or not valeurs or len(valeurs) > len(REGLES):
+        return False, ['Demande vide ou mal formée.'], []
+    refus = [k for k, v in valeurs.items() if k not in REGLES or not REGLES[k](v)]
+    if refus:
+        return False, ['Valeur refusée : ' + ', '.join(sorted(map(str, refus))[:10])], []
+
+    messages, erreurs, recharger = [], [], []
+    v = valeurs
+    etapes = [
+        ('nom_hote' in v, lambda: appliquer_nom(v['nom_hote'], messages)),
+        ('fuseau' in v, lambda: appliquer_fuseau(v['fuseau'], messages, recharger)),
+        (any(k.startswith('php_') for k in v), lambda: appliquer_php(v, messages, recharger)),
+        ('journaux_web' in v, lambda: appliquer_caddy(v['journaux_web'], messages, recharger)),
+        ('journal_systeme' in v, lambda: appliquer_journald(v['journal_systeme'], messages, recharger)),
+        (any(k.startswith('sante_') for k in v), lambda: appliquer_sante(v, messages, recharger)),
+        (any(k.startswith('maj_') for k in v), lambda: appliquer_maj(v, messages)),
+        (any(k.startswith('sauv_') for k in v), lambda: appliquer_sauvegarde(v, messages, recharger)),
+    ]
+    for besoin, etape in etapes:
+        if not besoin:
+            continue
+        try:
+            etape()
+        except Erreur as e:
+            erreurs.append(str(e))
+        except Exception as e:  # noqa: BLE001 - une erreur inattendue ne doit jamais bloquer les autres demandes
+            traceback.print_exc()
+            erreurs.append(f'Erreur inattendue ({type(e).__name__})')
+    return not erreurs, erreurs or messages, recharger
+
+
+def lire_demande(chemin):
+    fd = os.open(chemin, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > 65536:
+            raise ValueError
+        return json.loads(os.read(fd, 65537).decode('utf-8'))
+    finally:
+        os.close(fd)
+
+
+def traiter():
+    resultats, recharger = [], []
+    def arrivee(nom):
+        try:
+            return os.lstat(os.path.join(DEMANDES, nom)).st_mtime_ns
+        except OSError:
+            return 0
+    try:
+        noms = sorted(os.listdir(DEMANDES), key=arrivee)  # dans l'ordre d'arrivée
+    except FileNotFoundError:
+        return resultats, recharger
+    for nom in noms:
+        chemin = os.path.join(DEMANDES, nom)
+        m = re.fullmatch(r'([a-f0-9-]{36})\.json', nom)
+        try:
+            demande = lire_demande(chemin) if m else None
+        except Exception:
+            demande = None
+        finally:
+            # Toujours vider le dossier (sinon wintg-reglages.path relancerait sans fin)
+            if os.path.isdir(chemin) and not os.path.islink(chemin):
+                shutil.rmtree(chemin, ignore_errors=True)
+            else:
+                try:
+                    os.unlink(chemin)
+                except OSError:
+                    pass
+        if not m:
+            continue
+        if not isinstance(demande, dict):
+            resultats.append({'id': m.group(1), 'ok': False, 'messages': ['Demande illisible.'], 'date': maintenant()})
+            continue
+        ok, messages, r = appliquer(demande.get('valeurs'))
+        recharger += r
+        resultats.append({'id': m.group(1), 'ok': ok, 'messages': messages, 'date': maintenant()})
+    return resultats, recharger
+
+
+def maintenant():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
+def ecrire_etat(nouveaux, anomalies=None):
+    ancien = {}
+    try:
+        ancien = json.loads(lire(ETAT) or '{}')
+    except ValueError:
+        pass
+    valeurs, infos = etat_actuel()
+    resultats = (ancien.get('resultats') or []) + nouveaux
+    etat = {'date': maintenant(), 'valeurs': valeurs, 'infos': infos, 'resultats': resultats[-20:],
+            'anomalies': anomalies if anomalies is not None else ancien.get('anomalies', [])}
+    ecrire(ETAT, json.dumps(etat, ensure_ascii=False, indent=1), 0o640)
+    try:
+        os.chown(ETAT, 0, __import__('grp').getgrnam('panneau').gr_gid)
+    except (KeyError, OSError):
+        pass
+
+
+def recharger_services(liste):
+    """Après l'écriture du résultat (le panneau l'a déjà lu) : PHP en dernier, il recharge aussi le panneau."""
+    vus, ordre = set(), []
+    for action, service in liste:
+        if (action, service) not in vus:
+            vus.add((action, service))
+            ordre.append((action, service))
+    ordre.sort(key=lambda a: 0 if a[0] == 'daemon-reload' else 2 if (a[1] or '').startswith('php') else 1)
+    rates = []
+    for action, service in ordre:
+        if (service or '').startswith('php'):
+            time.sleep(2)
+        cmd = ['systemctl', 'daemon-reload'] if action == 'daemon-reload' else ['systemctl', action, service]
+        try:
+            lancer(cmd, service or 'systemd')
+        except Erreur as e:
+            rates.append(str(e))
+    return rates
+
+
+def main():
+    os.umask(0o022)
+    with open(VERROU, 'w') as v:
+        fcntl.flock(v, fcntl.LOCK_EX)
+        if '--etat' in sys.argv:
+            ecrire_etat([])
+            return
+        resultats, recharger = traiter()
+        ecrire_etat(resultats)
+        if recharger:
+            rates = recharger_services(recharger)
+            ecrire_etat([], rates)
+            if rates:
+                subprocess.run(['/usr/local/bin/wintg-telegram', f'🔴 <b>{socket.gethostname()}</b>\n'
+                                '⚙️ Réglages du serveur : rechargement raté (' + html.escape('; '.join(rates)[:300]) + ')'],
+                               timeout=30, check=False)
+
+
+if __name__ == '__main__':
+    main()

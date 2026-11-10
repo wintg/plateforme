@@ -229,7 +229,90 @@ Alpine.data('jauge', () => ({
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente
 Alpine.data('envoi', () => ({
     envoi: false,
+    get pasEnvoi() { return !this.envoi; },
     envoyer() { this.envoi = true; },
+}));
+
+// Choix du fuseau horaire (Réglages du serveur) : liste faite main avec recherche, sans accents (« lomé » trouve Lome)
+const sansAccent = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+Alpine.data('listeFuseaux', () => ({
+    ouvert: false,
+    rempli: false,
+    basculer() { if (this.ouvert) this.fermer(); else this.ouvrir(); },
+    ouvrir() {
+        if (!this.rempli) this.remplir();
+        // Chaque ouverture repart de la liste entière
+        this.$refs.recherche.value = '';
+        this.filtrer();
+        this.ouvert = true;
+        this.$nextTick(() => {
+            this.$refs.recherche.focus();
+            // Le fuseau choisi au milieu de la liste (sans faire défiler la page)
+            const liste = this.$refs.liste;
+            const actif = liste.querySelector('.actif');
+            if (actif) liste.scrollTop = actif.offsetTop - liste.offsetTop - (liste.clientHeight - actif.offsetHeight) / 2;
+        });
+    },
+    fermer() { this.ouvert = false; },
+    // [identifiant, décalage] -> un bouton par fuseau ; UTC, Lomé et Paris d'abord, puis un trait
+    remplir() {
+        let liste = [];
+        try { liste = JSON.parse(this.$refs.liste.dataset.fuseaux || '[]'); } catch (e) { /* liste vide */ }
+        const actuel = this.$refs.valeur.value;
+        const morceaux = document.createDocumentFragment();
+        liste.forEach(([id, decalage], i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'option-fuseau' + (id === actuel ? ' actif' : '');
+            b.dataset.valeur = id;
+            b.dataset.nom = id.replace(/_/g, ' ');
+            b.dataset.decalage = decalage;
+            b.dataset.cherche = sansAccent(id.replace(/[_/]/g, ' '));
+            const nom = document.createElement('span');
+            nom.className = 'truncate';
+            nom.textContent = b.dataset.nom;
+            const dec = document.createElement('span');
+            dec.className = 'shrink-0 font-mono text-[0.7rem] text-gris-2';
+            dec.textContent = decalage;
+            b.append(nom, dec);
+            morceaux.append(b);
+            if (i === 2) {
+                const trait = document.createElement('span');
+                trait.className = 'trait-fuseaux';
+                morceaux.append(trait);
+            }
+        });
+        this.$refs.liste.append(morceaux);
+        this.rempli = true;
+    },
+    options() { return [...this.$refs.liste.querySelectorAll('[data-valeur]')]; },
+    filtrer() {
+        const q = sansAccent(this.$refs.recherche.value);
+        let n = 0;
+        this.options().forEach((b) => {
+            const ok = !q || b.dataset.cherche.includes(q);
+            b.style.display = ok ? '' : 'none';
+            if (ok) n++;
+        });
+        this.$refs.liste.querySelectorAll('.trait-fuseaux').forEach((s) => { s.style.display = q ? 'none' : ''; });
+        this.$refs.vide.style.display = n ? 'none' : 'block';
+    },
+    premier() {
+        const b = this.options().find((o) => o.style.display !== 'none');
+        if (b) this.prendre(b);
+    },
+    choisir(e) {
+        const b = e.target.closest('[data-valeur]');
+        if (b) this.prendre(b);
+    },
+    prendre(b) {
+        this.$refs.valeur.value = b.dataset.valeur;
+        this.$refs.nom.textContent = b.dataset.nom;
+        this.$refs.decalage.textContent = b.dataset.decalage;
+        this.options().forEach((o) => o.classList.remove('actif'));
+        b.classList.add('actif');
+        this.fermer();
+    },
 }));
 
 window.Alpine = Alpine;

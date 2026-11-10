@@ -1,0 +1,111 @@
+#!/bin/bash
+# Page « Réglages du serveur » du panneau (une fois, en root). Le panneau dépose ses demandes dans
+# /srv/sites/wintg.org/donnees/demandes/ ; wintg-reglages.path lance /usr/local/sbin/wintg-reglages qui les vérifie,
+# les applique et écrit l'état dans /srv/sites/wintg.org/donnees/reglages.json.
+# Adapte aussi wintg-sante (seuils réglables) et wintg-sauvegarde (quand sauvegarder, combien garder).
+set -euo pipefail
+ICI=$(dirname "$0")
+
+install -m 755 -o root -g root "$ICI/wintg-reglages" /usr/local/sbin/wintg-reglages
+install -d -m 700 -o panneau -g panneau /srv/sites/wintg.org/donnees/demandes
+install -d -m 755 /etc/wintg
+
+cat > /etc/systemd/system/wintg-reglages.service <<'UNIT'
+[Unit]
+Description=Appliquer les réglages du serveur demandés par le panneau wintg.org
+# Plusieurs cartes enregistrées coup sur coup ne doivent jamais bloquer le service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wintg-reglages
+TimeoutStartSec=5min
+UNIT
+cat > /etc/systemd/system/wintg-reglages.path <<'UNIT'
+[Unit]
+Description=Demandes de réglages du panneau wintg.org
+
+[Path]
+DirectoryNotEmpty=/srv/sites/wintg.org/donnees/demandes
+
+[Install]
+WantedBy=paths.target
+UNIT
+# L'état est relu après chaque inventaire (toutes les 15 min) : un changement fait à la main se voit dans la page
+install -d /etc/systemd/system/wintg-inventaire.service.d
+cat > /etc/systemd/system/wintg-inventaire.service.d/reglages.conf <<'UNIT'
+[Service]
+ExecStartPost=-/usr/local/sbin/wintg-reglages --etat
+UNIT
+
+# PHP-FPM : un rechargement laisse 10 s aux pages en cours pour finir (sinon elles sont coupées net)
+for v in 8.4 8.3; do
+  f=/etc/php/$v/fpm/php-fpm.conf
+  [ -f "$f" ] || continue
+  if grep -q '^;process_control_timeout = 0$' "$f"; then
+    cp -a "$f" "$f.avant-$(date +%Y%m%d-%H%M)"
+    sed -i 's/^;process_control_timeout = 0$/process_control_timeout = 10s/' "$f"
+    php-fpm$v -t
+    systemctl reload php$v-fpm
+  fi
+done
+
+# wintg-sante et wintg-sauvegarde lisent leurs réglages dans /etc/wintg (valeurs d'avant par défaut)
+python3 - <<'PY'
+import re, shutil, time
+
+def adapter(chemin, remplacements):
+    t = open(chemin, encoding='utf-8').read()
+    if 'Réglages du serveur' in t:
+        print(f'{chemin} : déjà adapté')
+        return
+    for avant, apres in remplacements:
+        if t.count(avant) != 1:
+            raise SystemExit(f'{chemin} : texte attendu introuvable : {avant[:60]}')
+        t = t.replace(avant, apres)
+    shutil.copy2(chemin, chemin + time.strftime('.avant-%Y%m%d-%H%M'))
+    open(chemin, 'w', encoding='utf-8').write(t)
+    print(f'{chemin} : adapté')
+
+adapter('/usr/local/bin/wintg-sante', [
+    ('touch "$ETAT"\n',
+     'touch "$ETAT"\n'
+     '# Seuils réglés dans le panneau (Réglages du serveur), sinon 85 % de disque et 10 % de mémoire libre\n'
+     'reglage() { v=$(grep -E "^$1=[0-9]+$" /etc/wintg/sante.conf 2>/dev/null | tail -1 | cut -d= -f2); echo "${v:-$2}"; }\n'
+     'DISQUE_MAX=$(reglage DISQUE_MAX 85); MEMOIRE_MIN=$(reglage MEMOIRE_MIN 10)\n'),
+    ('[ "$disque" -ge 85 ] && problemes+=("disque|💾 Disque plein à <b>${disque} %</b>|💾 Disque revenu sous 85 %")',
+     '[ "$disque" -ge "$DISQUE_MAX" ] && problemes+=("disque|💾 Disque plein à <b>${disque} %</b>|💾 Disque revenu sous ${DISQUE_MAX} %")'),
+    ('[ "$dispo" -le 10 ]', '[ "$dispo" -le "$MEMOIRE_MIN" ]'),
+    ("| sed 's/erreurs=0 /OK, /; s/taille=//')\n",
+     "| sed 's/erreurs=0 /OK, /; s/taille=//')\n"
+     '  [ -z "$sauv" ] && tail -1 /var/log/wintg-sauvegarde.log 2>/dev/null | grep -q sautee && sauv="sautée"\n'),
+])
+
+adapter('/usr/local/bin/wintg-sauvegarde', [
+    ('export RESTIC_REPOSITORY=/srv/sauvegardes/restic RESTIC_PASSWORD_FILE=/etc/wintg/restic.pass\n',
+     'export RESTIC_REPOSITORY=/srv/sauvegardes/restic RESTIC_PASSWORD_FILE=/etc/wintg/restic.pass\n'
+     '# Réglages du serveur (panneau) : toujours, jamais, ou seulement si le disque a de la place ; combien en garder\n'
+     'reglage() { v=$(grep -E "^$1=[a-z0-9]+$" /etc/wintg/sauvegarde.conf 2>/dev/null | tail -1 | cut -d= -f2); echo "${v:-$2}"; }\n'
+     'MODE=$(reglage MODE toujours); DISQUE_MAX=$(reglage DISQUE_MAX 90)\n'
+     'JOURS=$(reglage JOURS 7); SEMAINES=$(reglage SEMAINES 4); MOIS=$(reglage MOIS 6)\n'
+     'if [ "$MODE" = jamais ]; then\n'
+     '  echo "$(date -Is) sautee=reglage" >> /var/log/wintg-sauvegarde.log; exit 0\n'
+     'fi\n'
+     'occupe=$(df --output=pcent /srv/sauvegardes | tail -1 | tr -dc 0-9)\n'
+     'if [ "$MODE" = place ] && [ "${occupe:-0}" -ge "$DISQUE_MAX" ]; then\n'
+     '  /usr/local/bin/wintg-telegram "🟠 <b>$(hostname)</b>\n'
+     '🗄️ Sauvegarde de la nuit sautée : disque à <b>${occupe} %</b> (limite ${DISQUE_MAX} %)."\n'
+     '  echo "$(date -Is) sautee=disque occupe=${occupe}" >> /var/log/wintg-sauvegarde.log; exit 0\n'
+     'fi\n'),
+    ('restic forget --quiet --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6',
+     'restic forget --quiet --prune --group-by paths,tags --keep-daily "$JOURS" --keep-weekly "$SEMAINES" --keep-monthly "$MOIS"'),
+])
+PY
+bash -n /usr/local/bin/wintg-sante
+bash -n /usr/local/bin/wintg-sauvegarde
+
+systemctl daemon-reload
+systemctl enable --now wintg-reglages.path
+/usr/local/sbin/wintg-reglages --etat
+ls -l /srv/sites/wintg.org/donnees/
+echo "OK réglages du serveur"
