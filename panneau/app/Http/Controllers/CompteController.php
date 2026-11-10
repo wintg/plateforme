@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 
 /**
- * Mon compte, en onglets : Profil (nom, identifiant), Mot de passe, Connexions (historique de ce compte),
- * Sessions ouvertes (les appareils connectés, qu'on peut fermer).
+ * Mon compte, tout sur une page : profil (nom, identifiant), mot de passe, sessions ouvertes (les appareils connectés,
+ * qu'on peut fermer) et historique de connexion de ce compte.
  */
 class CompteController extends Controller
 {
@@ -39,16 +39,8 @@ class CompteController extends Controller
         $depuis30 = now()->subDays(30);
         $mois = $connexions->filter(fn ($c) => $c->created_at >= $depuis30);
 
-        // L'onglet ouvert : celui du formulaire qui a une erreur, sinon celui demandé après une action
-        $erreurs = session('errors')?->getBag('default')->keys() ?? [];
-        $onglet = match (true) {
-            (bool) array_intersect($erreurs, ['actuel', 'nouveau', 'nouveau_confirmation']) => 'mot-de-passe',
-            (bool) array_intersect($erreurs, ['name', 'username', 'confirmation']) => 'profil',
-            default => (string) session('onglet', ''),
-        };
-
         return view('compte', [
-            'moi' => $moi, 'sessions' => $sessions, 'connexions' => $connexions, 'onglet' => $onglet,
+            'moi' => $moi, 'sessions' => $sessions, 'connexions' => $connexions,
             'reussies' => $mois->where('reussie', true)->count(), 'refusees' => $mois->where('reussie', false)->count(),
         ]);
     }
@@ -76,7 +68,7 @@ class CompteController extends Controller
             ]);
             $autre = User::parIdentifiant($nouvel);
             if ($autre && $autre->id !== $moi->id) {
-                return back()->withErrors(['username' => 'Cet identifiant est déjà pris.'])->withInput()->with('onglet', 'profil');
+                return back()->withErrors(['username' => 'Cet identifiant est déjà pris.'])->withInput();
             }
         }
 
@@ -89,7 +81,7 @@ class CompteController extends Controller
             Alerte::envoyer('🪪 Identifiant changé : <b>'.Alerte::e($ancien).'</b> → <b>'.Alerte::e($nouvel).'</b>');
         }
 
-        return back()->with('toast', 'Profil enregistré.')->with('onglet', 'profil');
+        return back()->with('toast', 'Profil enregistré.');
     }
 
     public function motDePasse(Request $request)
@@ -117,7 +109,7 @@ class CompteController extends Controller
 
         Alerte::envoyer('🔑 <b>'.Alerte::e($user->affiche()).'</b> a changé son mot de passe.');
 
-        return back()->with('toast', 'Mot de passe changé. Vos autres sessions sont fermées.')->with('onglet', 'mot-de-passe');
+        return back()->with('toast', 'Mot de passe changé. Vos autres sessions sont fermées.');
     }
 
     /** Fermer une session ouverte sur un autre appareil (repérée par une empreinte, jamais par son identifiant). */
@@ -128,14 +120,14 @@ class CompteController extends Controller
         $id = DB::table('sessions')->where('user_id', $moi->id)->pluck('id')
             ->first(fn ($id) => hash_equals(self::cle($id), $cle));
         if (! $id) {
-            return back()->with('toast_erreur', 'Cette session est déjà fermée.')->with('onglet', 'sessions');
+            return back()->with('toast_erreur', 'Cette session est déjà fermée.');
         }
         if (hash_equals((string) $id, (string) $actuelle)) {
-            return back()->with('toast_erreur', 'Pour fermer cette session, utilisez « Se déconnecter ».')->with('onglet', 'sessions');
+            return back()->with('toast_erreur', 'Pour fermer cette session, utilisez « Se déconnecter ».');
         }
         DB::table('sessions')->where('id', $id)->delete();
 
-        return back()->with('toast', 'Session fermée.')->with('onglet', 'sessions');
+        return back()->with('toast', 'Session fermée.');
     }
 
     /** Fermer toutes les autres sessions de ce compte. */
@@ -147,7 +139,7 @@ class CompteController extends Controller
             Alerte::envoyer('🚪 <b>'.Alerte::e($moi->affiche()).'</b> a fermé '.$n.' autre(s) session(s).');
         }
 
-        return back()->with('toast', $n ? $n.' session(s) fermée(s).' : 'Aucune autre session ouverte.')->with('onglet', 'sessions');
+        return back()->with('toast', $n ? $n.' session(s) fermée(s).' : 'Aucune autre session ouverte.');
     }
 
     /** Empreinte d'une session pour la page (l'identifiant réel ne quitte jamais le serveur, ni les journaux). */

@@ -24,11 +24,11 @@ class CompteTest extends TestCase
         $this->actingAs($this->moi)->withSession(['connecte_le' => now()->timestamp]);
     }
 
-    public function test_page_en_onglets(): void
+    public function test_tout_sur_une_page(): void
     {
         $this->get('/compte')->assertOk()
-            ->assertSee('Profil')->assertSee('Mot de passe')->assertSee('Connexions')->assertSee('Sessions ouvertes')
-            ->assertSee('data-panneau="sessions"', false);
+            ->assertSee('Mes informations')->assertSee('Changer mon mot de passe')->assertSee('Sessions ouvertes')->assertSee('Historique de connexion')
+            ->assertDontSee('data-panneau', false);
     }
 
     public function test_changer_le_nom_sans_mot_de_passe(): void
