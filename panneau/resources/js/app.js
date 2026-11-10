@@ -23,35 +23,80 @@ Alpine.data('connexion', () => ({
     envoyer() { this.envoi = true; },
 }));
 
-// La carte d'état des sites Wintg : rafraîchie chaque minute (mêmes données que la page)
-Alpine.data('etatServices', () => ({
+// La grille de cases (page de connexion) : des cases qui s'allument doucement, comme une carte d'activité.
+// Quand il y a un message, elle dessine un symbole au milieu : croix (erreur), cadenas (blocage), coche (déconnexion).
+const MOTIFS = {
+    erreur: ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'],
+    bloque: ['...###...', '..#...#..', '.#.....#.', '.#.....#.', '#########', '#########', '####.####', '####.####', '####.####', '#########', '#########'],
+    ok: ['........#', '.......##', '......##.', '#....##..', '##..##...', '.####....', '..##.....'],
+};
+
+Alpine.data('grille', () => ({
+    colonnes: 17,
+    cases: [],
+    motif: '',
+    dessin: new Set(),
     minuterie: null,
     init() {
-        this.minuterie = setInterval(() => this.rafraichir(), 60000);
+        this.motif = this.$el.dataset.motif || '';
+        this.remplir();
+        let attente;
+        window.addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(() => this.remplir(), 150); });
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.minuterie = setInterval(() => {
+                for (let k = 0; k < 6 && this.cases.length; k++) {
+                    const i = Math.floor(Math.random() * this.cases.length);
+                    if (!this.dessin.has(i)) this.cases[i].className = 'case ' + this.tirer();
+                }
+            }, 900);
+        }
     },
     destroy() { clearInterval(this.minuterie); },
-    async rafraichir() {
-        try {
-            const r = await fetch(this.$el.dataset.url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-            if (!r.ok) return;
-            const d = await r.json();
-            const points = { ok: 'bg-vert', lent: 'bg-amber-300', panne: 'bg-rouge' };
-            d.services.forEach((s) => {
-                const ligne = this.$el.querySelector('[data-service="' + s.cle + '"]');
-                if (!ligne) return;
-                ligne.querySelectorAll('[data-cases] > span').forEach((c, i) => { c.className = 'etat ' + (s.cases[i] || 'vide'); });
-                const p = ligne.querySelector('[data-point]');
-                p.className = 'size-[0.4rem] shrink-0 rounded-full ' + (points[s.etat] || 'bg-gris-2');
-                const ms = ligne.querySelector('[data-ms]');
-                ms.textContent = s.etat === 'panne' ? 'panne' : (s.ms !== null ? s.ms + ' ms' : '-');
-                ms.className = 'text-right font-mono text-[0.7rem] ' + (s.etat === 'panne' ? 'text-rouge' : 'text-gris');
-            });
-            const g = this.$el.querySelector('[data-global]');
-            const n = d.en_panne;
-            g.className = 'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-[0.74rem] ' + (n ? 'border-rouge/30 bg-rouge/[0.07] text-red-200' : 'border-bord text-gris');
-            this.$el.querySelector('[data-global-point]').className = 'size-[0.45rem] rounded-full ' + (n ? 'bg-rouge' : 'bg-vert');
-            this.$el.querySelector('[data-global-texte]').textContent = n ? (n === 1 ? '1 site en panne' : n + ' sites en panne') : 'Tout fonctionne';
-        } catch (e) { /* réseau coupé : on garde l'affichage */ }
+    tirer() {
+        // Avec un symbole au milieu, le reste de la grille reste sombre pour qu'il ressorte.
+        const niveaux = this.motif ? ['', 'n1'] : ['', 'n1', 'n2', 'n3', 'n4', 'raye'];
+        const poids = this.motif ? [0.7, 0.3] : [0.42, 0.2, 0.16, 0.1, 0.08, 0.04];
+        let r = Math.random(), cumul = 0;
+        for (let i = 0; i < poids.length; i++) { cumul += poids[i]; if (r < cumul) return niveaux[i]; }
+        return '';
+    },
+    remplir() {
+        const g = this.$el;
+        const ecart = parseFloat(getComputedStyle(g).rowGap) || 0;
+        const cote = (g.clientWidth - ecart * (this.colonnes - 1)) / this.colonnes;
+        const lignes = cote > 0 ? Math.max(12, Math.floor((g.clientHeight + ecart) / (cote + ecart))) : 12;
+        while (this.cases.length < this.colonnes * lignes) {
+            const c = document.createElement('div');
+            c.className = 'case ' + this.tirer();
+            g.appendChild(c);
+            this.cases.push(c);
+        }
+        while (this.cases.length > this.colonnes * lignes) g.removeChild(this.cases.pop());
+        this.dessiner(lignes);
+    },
+    dessiner(lignes) {
+        const m = MOTIFS[this.motif];
+        if (!m) return;
+        const h = m.length, l = m[0].length;
+        // Au milieu de la partie visible (le bas de la carte est sous le logo)
+        const haut = Math.max(1, Math.floor((lignes * 0.6 - h) / 2));
+        const gauche = Math.floor((this.colonnes - l) / 2);
+        const classe = this.motif === 'ok' ? 'case motif' : 'case motif rouge';
+        const tour = (this.tour = (this.tour || 0) + 1);
+        this.dessin.forEach((i) => { if (this.cases[i]) this.cases[i].className = 'case'; });
+        this.dessin = new Set();
+        const aAllumer = [];
+        m.forEach((ligne, y) => [...ligne].forEach((p, x) => {
+            const i = (haut + y) * this.colonnes + gauche + x;
+            if (!this.cases[i]) return;
+            this.dessin.add(i);
+            this.cases[i].className = 'case';
+            if (p === '#') aAllumer.push([i, Math.hypot(x - l / 2, y - h / 2)]);
+        }));
+        // Les cases du symbole s'allument du centre vers les bords
+        aAllumer.sort((a, b) => a[1] - b[1]).forEach(([i], n) => {
+            setTimeout(() => { if (tour === this.tour && this.cases[i]) this.cases[i].className = classe; }, 120 + n * 18);
+        });
     },
 }));
 

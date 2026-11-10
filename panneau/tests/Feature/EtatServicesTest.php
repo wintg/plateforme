@@ -53,14 +53,4 @@ class EtatServicesTest extends TestCase
         $this->assertSame('panne', $letou['etat']);
         $this->assertSame(1, $carte['en_panne']);
     }
-
-    public function test_la_page_de_connexion_montre_la_carte(): void
-    {
-        $this->get('/')->assertOk()->assertSee('État des services')->assertSee('Tchin')->assertSee('Letou');
-    }
-
-    public function test_etat_en_json(): void
-    {
-        $this->getJson('/etat')->assertOk()->assertJsonStructure(['services' => [['cle', 'nom', 'etat', 'ms', 'cases']], 'en_panne']);
-    }
 }

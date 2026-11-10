@@ -143,4 +143,29 @@ class ConnexionTest extends TestCase
         $this->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36')
             ->get('/')->assertSee('Ordinateur seulement')->assertDontSee('name="mot_de_passe"', false);
     }
+
+    public function test_la_page_ne_montre_ni_donnees_ni_mention_d_enregistrement(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertDontSee('enregistré')
+            ->assertDontSee('État des services')
+            ->assertSee('data-motif=""', false);
+        $this->get('/etat')->assertNotFound();
+    }
+
+    public function test_la_grille_dessine_l_erreur(): void
+    {
+        User::factory()->create(['username' => 'Wintg']);
+        $this->from('/')->post('/connexion', ['identifiant' => 'Wintg', 'mot_de_passe' => 'faux']);
+
+        $this->get('/')->assertSee('data-motif="erreur"', false)->assertSee('Identifiant ou mot de passe incorrect.');
+    }
+
+    public function test_la_grille_dessine_une_coche_apres_la_deconnexion(): void
+    {
+        $u = User::factory()->create();
+        $this->actingAs($u)->withSession(['connecte_le' => now()->timestamp])->post('/deconnexion');
+
+        $this->get('/')->assertSee('data-motif="ok"', false)->assertSee('Vous êtes déconnecté.');
+    }
 }

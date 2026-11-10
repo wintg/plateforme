@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Route;
 
 // wintg.org = la page de connexion, rien d'autre sans compte.
 Route::get('/', [ConnexionController::class, 'afficher'])->name('connexion');
-Route::get('/etat', [ConnexionController::class, 'etat'])->middleware('throttle:20,1,etat')->name('etat');
 Route::post('/connexion', [ConnexionController::class, 'connecter'])
     ->middleware('throttle:30,1,connexion-envoi')->name('connexion.envoyer');
 

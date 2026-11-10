@@ -46,19 +46,22 @@
 }
 
 @layer components {
-  /* Une case de la carte d'état (une heure d'un site) */
-  .etat { display: block; border-radius: 0.16rem; background: #1a1a1a; transition: background-color 0.6s ease; }
-  .etat.bon { background: #f2f2f2; }
-  .etat.lent { background: #6a6a6a; }
-  .etat.incident { background: repeating-linear-gradient(135deg, #d9d9d9 0 0.09rem, #1d1d1d 0.09rem 0.26rem); }
-  .etat.vide { background: #1a1a1a; }
+  /* Une case de la grille (page de connexion) */
+  .case { aspect-ratio: 1; border-radius: 0.18rem; background: #1a1a1a; transition: background-color 1.2s ease; }
+  .case.n1 { background: #262626; }
+  .case.n2 { background: #555; }
+  .case.n3 { background: #b9b9b9; }
+  .case.n4 { background: #f4f4f4; }
+  .case.raye { background: repeating-linear-gradient(135deg, #4a4a4a 0 0.1rem, #1a1a1a 0.1rem 0.28rem); }
+  .case.motif { background: #f4f4f4; transition: none; }
+  .case.motif.rouge { background: var(--color-rouge); }
 
   /* Champ souligné : une seule ligne en bas, l'étiquette monte quand on écrit, la ligne s'allume de gauche à droite */
   .champ-ligne { @apply relative; }
   .champ-ligne input { @apply h-14 w-full rounded-none border-0 border-b border-bord-fort bg-transparent pt-4 pr-10 pl-8 text-[0.98rem] text-texte outline-none transition-colors; }
   .champ-ligne::after { content: ""; position: absolute; left: 0; bottom: 0; height: 0.0625rem; width: 0; background: #fff; transition: width 0.35s ease; }
   .champ-ligne:focus-within::after { width: 100%; }
-  .champ-ligne.faux input { @apply border-rouge/60; }
+  .champ-ligne.faux input { @apply border-rouge/80; }
   .champ-ligne.faux::after { background: var(--color-rouge); }
   .champ-ligne label { @apply pointer-events-none absolute top-[1.85rem] left-8 -translate-y-1/2 text-[0.92rem] text-gris transition-all; }
   .champ-ligne input:focus + label,
