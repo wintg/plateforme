@@ -7,7 +7,7 @@
 import http from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import {
-    appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync,
+    appendFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync,
 } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +37,7 @@ const TYPES = {
 };
 const MODES = { default: 'Manuel', acceptEdits: 'Accepter les modifications', plan: 'Plan', auto: 'Auto' };
 const EFFORTS = { low: 'Faible', medium: 'Moyen', high: 'Élevé', xhigh: 'Très élevé', max: 'Max' };
-const LIBRES = new Set(['WebSearch', 'WebFetch', 'TodoWrite', 'Skill', 'Task', 'Agent', 'ListMcpResourcesTool', 'ReadMcpResourceTool']);
+const LIBRES = new Set(['WebSearch', 'WebFetch', 'TodoWrite', 'Skill', 'Task', 'Agent', 'SubagentHandback', 'ListMcpResourcesTool', 'ReadMcpResourceTool']);
 const MAX_FICHIERS = 10;
 
 if (SECRET.length < 32) {
@@ -192,6 +192,8 @@ function optionsCommunes(contexte, autoriserFn) {
         hooks: crochets(contexte),
         mcpServers: connecteurs(),
         agents: AGENTS,
+        // Le rapport qu'un agent remet à Claude : jamais bloqué (sinon la tâche finit sans le rapport de l'agent)
+        allowedTools: ['SubagentHandback'],
         canUseTool: autoriserFn,
     };
 }
@@ -204,8 +206,11 @@ function nettoyerNom(nom) {
 }
 function cheminSur(id) {
     if (!/^(envois|sorties)\/[^\0]+$/.test(String(id)) || String(id).includes('..')) return null;
-    const p = resolve(PROJET, id);
-    return (p.startsWith(ENVOIS + sep) || p.startsWith(SORTIES + sep)) && existsSync(p) && statSync(p).isFile() ? p : null;
+    // Chemin réel : un lien symbolique posé dans envois/ ou sorties/ ne fait pas sortir de ces dossiers
+    let p;
+    try { p = realpathSync(resolve(PROJET, id)); } catch { return null; }
+    const dans = (d) => { try { return p.startsWith(realpathSync(d) + sep); } catch { return false; } };
+    return (dans(ENVOIS) || dans(SORTIES)) && statSync(p).isFile() ? p : null;
 }
 function nouveauxFichiers(depuis) {
     const trouves = [];

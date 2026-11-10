@@ -57,6 +57,9 @@ $A composer install --no-interaction --prefer-dist --no-dev --optimize-autoloade
 $A php artisan migrate --force
 $A php artisan optimize -q
 $A php artisan icons:cache -q
+# Les caches (config.php contient des secrets) et les journaux : lisibles par le compte du panneau seulement
+chmod 640 "$D"/bootstrap/cache/*.php
+find "$D/storage/logs" -type f -exec chmod 640 {} +
 setfacl -R -m u:caddy:rX "$D/public"
 echo "OK en ligne : $(date -u '+%d/%m %H:%M UTC')"
 DISTANT
