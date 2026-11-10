@@ -1,4 +1,4 @@
-@extends('layouts.panneau')
+@extends('layouts.app')
 
 @section('titre', 'Vue d\'ensemble - Wintg')
 @section('titre-court', 'Vue d\'ensemble')
@@ -6,42 +6,50 @@
 @use('App\Support\Machine')
 
 @section('contenu')
-<div class="titre-page">
+@php $demarre = $allume !== null ? now()->subSeconds($allume) : null; @endphp
+<div class="mb-1 flex items-end justify-between">
     <div>
-        <h1>Bonjour, {{ auth()->user()->affiche() }}</h1>
-        <p class="gris mono">{{ $nom }} · Paris</p>
+        <h1 class="text-[1.5rem] font-semibold tracking-tight">Bonjour, {{ auth()->user()->affiche() }}</h1>
+        <p class="mt-0.5 font-mono text-[0.78rem] text-gris">{{ $nom }} · Paris</p>
     </div>
 </div>
 
-<div class="grille-tuiles">
-    <section class="carte tuile">
-        <div class="tuile-haut"><span>Disque</span><span class="puce-icone">@include('partials.icone', ['n' => 'disque'])</span></div>
-        <p class="valeur">{{ $disque ? $disque['utilise_pct'].' %' : '-' }}</p>
-        <p class="sous">@if ($disque)<span class="long">{{ Machine::nombre($disque['libre'], 0) }} Go libres sur {{ Machine::nombre($disque['total'], 0) }} Go</span><span class="court">{{ Machine::nombre($disque['libre'], 0) }} Go libres</span>@else Indisponible @endif</p>
-        <div class="jauge {{ ($disque['utilise_pct'] ?? 0) >= 85 ? 'alerte' : '' }}"><div class="jauge-plein" data-pourcent="{{ $disque['utilise_pct'] ?? 0 }}"></div></div>
-    </section>
+@php
+    $tuiles = [
+        ['nom' => 'Disque', 'icone' => 'circle-stack', 'valeur' => $disque ? $disque['utilise_pct'].' %' : '-',
+         'sous' => $disque ? Machine::nombre($disque['libre'], 0).' Go libres sur '.Machine::nombre($disque['total'], 0).' Go' : 'Indisponible',
+         'pct' => $disque['utilise_pct'] ?? 0, 'alerte' => ($disque['utilise_pct'] ?? 0) >= 85],
+        ['nom' => 'Mémoire', 'icone' => 'cpu-chip', 'valeur' => $memoire ? $memoire['utilise_pct'].' %' : '-',
+         'sous' => $memoire ? Machine::nombre($memoire['dispo']).' Go libres sur '.Machine::nombre($memoire['total']).' Go' : 'Indisponible',
+         'pct' => $memoire['utilise_pct'] ?? 0, 'alerte' => ($memoire['utilise_pct'] ?? 0) >= 90],
+        ['nom' => 'Processeur', 'icone' => 'bolt', 'valeur' => $charge ? $charge['pct'].' %' : '-',
+         'sous' => $charge ? 'Charge '.Machine::nombre($charge['cinq'], 2).' sur '.$charge['coeurs'].' cœurs' : 'Indisponible',
+         'pct' => $charge['pct'] ?? 0, 'alerte' => ($charge['pct'] ?? 0) >= 90],
+    ];
+@endphp
 
-    <section class="carte tuile">
-        <div class="tuile-haut"><span>Mémoire</span><span class="puce-icone">@include('partials.icone', ['n' => 'memoire'])</span></div>
-        <p class="valeur">{{ $memoire ? $memoire['utilise_pct'].' %' : '-' }}</p>
-        <p class="sous">@if ($memoire)<span class="long">{{ Machine::nombre($memoire['dispo']) }} Go libres sur {{ Machine::nombre($memoire['total']) }} Go</span><span class="court">{{ Machine::nombre($memoire['dispo']) }} Go libres</span>@else Indisponible @endif</p>
-        <div class="jauge {{ ($memoire['utilise_pct'] ?? 0) >= 90 ? 'alerte' : '' }}"><div class="jauge-plein" data-pourcent="{{ $memoire['utilise_pct'] ?? 0 }}"></div></div>
-    </section>
+<div class="grid grid-cols-4 gap-4">
+    @foreach ($tuiles as $t)
+        <section class="carte flex min-h-[10rem] flex-col gap-1">
+            <div class="mb-1 flex items-center justify-between text-[0.8rem] text-gris">
+                <span>{{ $t['nom'] }}</span>
+                <span class="grid size-7 place-items-center rounded-md border border-bord"><x-dynamic-component :component="'heroicon-o-'.$t['icone']" class="size-4" /></span>
+            </div>
+            <p class="text-[1.95rem] leading-tight font-semibold tracking-tight">{{ $t['valeur'] }}</p>
+            <p class="truncate text-[0.78rem] text-gris">{{ $t['sous'] }}</p>
+            <div class="jauge mt-auto {{ $t['alerte'] ? 'alerte' : '' }}"><div x-data="jauge" data-pourcent="{{ $t['pct'] }}" class="jauge-plein"></div></div>
+        </section>
+    @endforeach
 
-    <section class="carte tuile">
-        <div class="tuile-haut"><span>Processeur</span><span class="puce-icone">@include('partials.icone', ['n' => 'charge'])</span></div>
-        <p class="valeur">{{ $charge ? $charge['pct'].' %' : '-' }}</p>
-        <p class="sous">@if ($charge)<span class="long">Charge {{ Machine::nombre($charge['cinq'], 2) }} sur {{ $charge['coeurs'] }} cœurs</span><span class="court">{{ $charge['coeurs'] }} cœurs</span>@else Indisponible @endif</p>
-        <div class="jauge {{ ($charge['pct'] ?? 0) >= 90 ? 'alerte' : '' }}"><div class="jauge-plein" data-pourcent="{{ $charge['pct'] ?? 0 }}"></div></div>
-    </section>
-
-    <section class="carte tuile">
-        <div class="tuile-haut"><span>Allumé depuis</span><span class="puce-icone">@include('partials.icone', ['n' => 'horloge'])</span></div>
-        <p class="valeur">{{ Machine::duree($allume) }}</p>
-        @php($demarre = $allume !== null ? now()->subSeconds($allume) : null)
-        <p class="sous"><span class="long">Démarré le @include('partials.date', ['d' => $demarre])</span><span class="court">Depuis le {{ $demarre?->locale('fr')->translatedFormat('j M') ?? '-' }}</span></p>
-        @php($jours = $allume !== null ? min(30, intdiv($allume, 86400) + 1) : 0)
-        <div class="jours" title="{{ $jours }} jour(s) sur les 30 derniers">
+    <section class="carte flex min-h-[10rem] flex-col gap-1">
+        <div class="mb-1 flex items-center justify-between text-[0.8rem] text-gris">
+            <span>Allumé depuis</span>
+            <span class="grid size-7 place-items-center rounded-md border border-bord"><x-heroicon-o-clock class="size-4" /></span>
+        </div>
+        <p class="text-[1.95rem] leading-tight font-semibold tracking-tight">{{ Machine::duree($allume) }}</p>
+        <p class="truncate text-[0.78rem] text-gris">Démarré le @include('partials.date', ['d' => $demarre])</p>
+        @php $jours = $allume !== null ? min(30, intdiv($allume, 86400) + 1) : 0; @endphp
+        <div class="mt-auto grid grid-cols-15 gap-[0.22rem]" title="{{ $jours }} jour(s) sur les 30 derniers">
             @for ($i = 1; $i <= 30; $i++)
                 <span class="case {{ $i <= $jours ? 'n4' : 'n1' }}"></span>
             @endfor
@@ -50,9 +58,11 @@
 </div>
 
 <section class="carte">
-    <div class="carte-tete">
-        <h2>Dernières connexions</h2>
-        <a href="{{ route('admins') }}#journal" class="lien-discret">Tout voir @include('partials.icone', ['n' => 'fleche'])</a>
+    <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-[0.95rem] font-semibold">Dernières connexions</h2>
+        <a href="{{ route('admins') }}#journal" class="inline-flex items-center gap-1 text-[0.8rem] text-gris transition hover:text-texte">
+            Tout voir <x-heroicon-o-arrow-right class="size-3.5" />
+        </a>
     </div>
     @include('partials.connexions', ['connexions' => $connexions])
 </section>

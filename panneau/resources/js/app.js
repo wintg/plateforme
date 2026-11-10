@@ -100,5 +100,75 @@ Alpine.data('grille', () => ({
     },
 }));
 
+// La coque du panneau : tiroir Claude (reste ouvert d'une page à l'autre) et Ctrl+K pour la recherche.
+Alpine.data('coque', () => ({
+    claude: false,
+    init() {
+        try { this.claude = localStorage.getItem('wintg_claude') === '1'; } catch (e) { /* stockage bloqué */ }
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.$refs.recherche.focus(); }
+        });
+    },
+    get classeBoutonClaude() {
+        return this.claude ? 'border-white bg-white text-black' : 'border-bord text-texte hover:bg-carte';
+    },
+    basculerClaude() { this.claude = !this.claude; this.retenir(); },
+    fermerClaude() { this.claude = false; this.retenir(); },
+    retenir() { try { localStorage.setItem('wintg_claude', this.claude ? '1' : '0'); } catch (e) { /* rien */ } },
+}));
+
+// Un message qui part tout seul
+Alpine.data('toast', () => ({
+    visible: true,
+    init() { setTimeout(() => { this.visible = false; }, 4200); },
+}));
+
+// Une fenêtre : clic sur le fond pour fermer, ouverture automatique s'il y a des erreurs à corriger
+Alpine.data('fenetre', () => ({
+    init() {
+        this.$el.addEventListener('click', (e) => { if (e.target === this.$el) this.$el.close(); });
+        if (this.$el.dataset.ouvrirAuto) this.$nextTick(() => this.$el.showModal());
+    },
+    fermer(e) { e.currentTarget.closest('dialog').close(); },
+}));
+
+// Les boutons d'une page : ouvrir une fenêtre, demander une confirmation
+Alpine.data('actions', () => ({
+    ouvrir(e) {
+        const d = document.getElementById(e.currentTarget.dataset.cible);
+        if (!d) return;
+        d.showModal();
+        const champ = d.querySelector('input:not([type=hidden])');
+        if (champ) champ.focus();
+    },
+    confirmer(e) {
+        const b = e.currentTarget.dataset;
+        const d = document.getElementById('confirmation');
+        const f = d.querySelector('form');
+        f.action = b.action;
+        f.querySelector('input[name=_method]').value = b.methode || 'POST';
+        d.querySelector('[data-c-titre]').textContent = b.titre;
+        d.querySelector('[data-c-texte]').textContent = b.texte;
+        const ok = d.querySelector('[data-c-bouton]');
+        ok.textContent = b.bouton;
+        ok.className = 'bouton ' + (b.danger ? 'bouton-danger' : 'bouton-blanc');
+        d.showModal();
+    },
+}));
+
+// Une jauge : sa largeur vient d'un attribut (pas de style écrit dans la page)
+Alpine.data('jauge', () => ({
+    init() {
+        const p = Math.max(0, Math.min(100, parseFloat(this.$el.dataset.pourcent) || 0));
+        requestAnimationFrame(() => { this.$el.style.width = p + '%'; });
+    },
+}));
+
+// Formulaire en cours d'envoi : bouton grisé, texte d'attente
+Alpine.data('envoi', () => ({
+    envoi: false,
+    envoyer() { this.envoi = true; },
+}));
+
 window.Alpine = Alpine;
 Alpine.start();

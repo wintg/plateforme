@@ -68,6 +68,30 @@
   .champ-ligne input:not(:placeholder-shown) + label { @apply top-[0.75rem] text-[0.7rem] tracking-wide text-gris; }
   .champ-ligne .icone-champ { @apply pointer-events-none absolute bottom-[0.9rem] left-0 size-5 text-gris-2 transition-colors; }
   .champ-ligne:focus-within .icone-champ { @apply text-texte; }
+
+  /* Boutons */
+  .bouton { @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-bord-fort bg-carte-2 px-4 text-[0.85rem] font-medium whitespace-nowrap text-texte transition hover:border-[#444] hover:bg-[#222] disabled:cursor-wait disabled:opacity-60; }
+  .bouton-blanc { @apply border-white bg-white text-black hover:border-neutral-200 hover:bg-neutral-200; }
+  .bouton-danger { @apply border-[#4a1d1d] bg-[#2a1111] text-red-200 hover:border-[#5c2323] hover:bg-[#3a1515]; }
+  .bouton-petit { @apply h-8 rounded-md px-3 text-[0.78rem]; }
+
+  /* Fenêtres (modales) */
+  .fenetre { @apply m-auto w-[28rem] rounded-2xl border border-bord-fort bg-surface p-6 text-texte; }
+  .fenetre::backdrop { background: rgb(0 0 0 / 0.62); backdrop-filter: blur(0.15rem); }
+
+  /* Carte */
+  .carte { @apply rounded-[0.9rem] border border-bord bg-surface p-5; }
+
+  /* Jauges hachurées (disque, mémoire, processeur) */
+  .jauge { position: relative; height: 2.3rem; border-radius: 0.3rem; overflow: hidden; background: repeating-linear-gradient(90deg, #222 0 0.14rem, transparent 0.14rem 0.42rem); }
+  .jauge-plein { position: absolute; inset: 0 auto 0 0; width: 0; transition: width 0.9s ease; background: repeating-linear-gradient(90deg, #ededed 0 0.14rem, transparent 0.14rem 0.42rem); }
+  .jauge.alerte .jauge-plein { background: repeating-linear-gradient(90deg, var(--color-rouge) 0 0.14rem, transparent 0.14rem 0.42rem); }
+
+  /* Champ encadré (formulaires du panneau) */
+  .champ-boite { @apply flex h-11 items-center gap-2.5 rounded-lg border border-bord bg-carte px-3 transition focus-within:border-white/30; }
+  .champ-boite input { @apply h-full w-full min-w-0 bg-transparent text-[0.9rem] text-texte outline-none; }
+  .champ-boite.faux { @apply border-rouge/50; }
+
 }
 
 /* Ordinateur seulement : iPad déguisé en Mac (repéré par app.js) */
