@@ -164,6 +164,8 @@ class ClaudeTest extends TestCase
         $this->postJson('/claude/decision', ['demande' => '0b8f7b3e-6c1a-4a49-9a4c-1f0a8e2b9c11', 'decision' => 'autoriser'])->assertOk();
         Http::assertSent(fn (RequeteHttp $r) => $r['par'] === 'Wintg' && $r['decision'] === 'autoriser');
         $this->postJson('/claude/decision', ['demande' => 'pas-un-uuid', 'decision' => 'autoriser'])->assertStatus(422);
+        $this->postJson('/claude/decision', ['demande' => '0b8f7b3e-6c1a-4a49-9a4c-1f0a8e2b9c11', 'decision' => 'refuser', 'message' => 'Regarde plutôt les journaux'])->assertOk();
+        Http::assertSent(fn (RequeteHttp $r) => $r['decision'] === 'refuser' && $r['message'] === 'Regarde plutôt les journaux');
     }
 
     public function test_les_lectures_du_volet_ne_prolongent_pas_la_session(): void

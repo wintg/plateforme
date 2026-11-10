@@ -53,10 +53,6 @@
                            class="w-full bg-transparent text-[0.84rem] text-texte outline-none placeholder:text-gris-2">
                     <kbd class="shrink-0 rounded border border-bord px-1.5 font-mono text-[0.62rem] text-gris-2">Ctrl K</kbd>
                 </label>
-                <button type="button" x-show="claude" x-cloak x-on:click="ouvrirUtilisation"
-                        class="flex h-9 items-center gap-2 rounded-lg border border-bord px-3 text-[0.84rem] text-texte transition hover:bg-carte">
-                    <x-heroicon-o-chart-bar class="size-4" /> Utilisation
-                </button>
                 <button type="button" x-on:click="basculerClaude" x-bind:class="classeBoutonClaude" x-bind:aria-expanded="claude"
                         class="relative flex h-9 items-center gap-2 rounded-lg border px-3 text-[0.84rem] font-medium transition">
                     <img src="/img/claude-etincelle.svg" alt="" class="size-4"> Claude

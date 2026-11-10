@@ -225,6 +225,34 @@
   .cl-interrupteur.actif span { @apply translate-x-5; }
   .cl-memoire { @apply mb-2 rounded-xl border border-bord bg-surface p-3 text-[0.8rem]; }
   .cl-camera { @apply aspect-[4/3] w-full rounded-xl border border-bord bg-black object-cover; }
+  /* Cartes de choix dans les feuilles (Joindre, Autorisations, Modèle, Effort) : même style que les tâches */
+  .cl-choix { @apply mb-2 flex w-full items-center gap-3 rounded-xl border border-bord bg-surface p-3 text-left transition hover:border-bord-fort; }
+  .cl-choix.actif { @apply border-[#d97757]/60 bg-[#17110e]; }
+  .cl-choix-icone { @apply grid size-9 shrink-0 place-items-center rounded-lg border border-bord bg-carte text-gris; }
+  .cl-choix.actif .cl-choix-icone { @apply border-[#d97757]/40 text-[#e9a58c]; }
+  .cl-rond { @apply relative size-5 shrink-0 rounded-full border-2 border-bord-fort; }
+  .cl-rond.actif { @apply border-[#d97757]; }
+  .cl-rond.actif::after { content: ""; @apply absolute inset-[0.2rem] rounded-full bg-[#d97757]; }
+
+  /* Demande d'accord : prend la place de la saisie */
+  .cl-accord { @apply flex max-h-[62vh] flex-col gap-2.5 overflow-y-auto rounded-2xl border border-[#d97757]/50 bg-[#17110e] p-3.5; }
+  .cl-accord-tete { @apply flex items-center gap-2 text-[0.88rem] font-medium; }
+  .cl-accord-tete > svg { @apply size-[1.1rem] text-[#e9a58c]; }
+  .cl-accord-info { @apply shrink-0 rounded-full border border-[#d97757]/30 px-2 py-0.5 text-[0.66rem] font-normal text-[#e9a58c]; }
+  .cl-accord-plan { @apply max-h-[38vh] overflow-y-auto rounded-xl border border-bord bg-carte p-3 text-[0.82rem]; }
+  .cl-accord-boutons { @apply flex gap-2; }
+  .cl-accord-autre { @apply flex items-center gap-2 rounded-xl border border-bord bg-carte py-1 pr-1 pl-3 focus-within:border-white/25; }
+  .cl-accord-autre input { @apply h-8 min-w-0 flex-1 bg-transparent text-[0.8rem] text-texte outline-none placeholder:text-gris-2; }
+  .cl-accord-envoyer { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-carte-2 text-gris transition hover:text-texte disabled:opacity-40; }
+
+  /* Demande dans le fil : une ligne, son état change quand quelqu'un répond */
+  .cl-demande { @apply flex flex-wrap items-center gap-2.5 rounded-xl border border-bord bg-carte px-3 py-2 text-[0.78rem]; }
+  .cl-demande > svg { @apply text-[#e9a58c]; }
+  .cl-demande-detail { @apply truncate font-mono text-[0.7rem] text-gris; }
+  .cl-statut { @apply shrink-0 rounded-full border border-bord px-2 py-0.5 text-[0.66rem] text-gris; }
+  .cl-statut.attente { @apply border-[#d97757]/40 text-[#e9a58c]; }
+  .cl-statut.autorise, .cl-statut.repondu { @apply border-vert/30 text-vert; }
+  .cl-statut.refuse { @apply border-rouge/30 text-red-200; }
 
 }
 

@@ -119,7 +119,6 @@ Alpine.data('coque', () => ({
     },
     basculerClaude() { this.claude = !this.claude; this.retenir(); },
     fermerClaude() { this.claude = false; this.retenir(); },
-    ouvrirUtilisation() { window.dispatchEvent(new CustomEvent('claude-feuille', { detail: 'utilisation' })); },
     retenir() { try { localStorage.setItem('wintg_claude', this.claude ? '1' : '0'); } catch (e) { /* rien */ } },
 }));
 

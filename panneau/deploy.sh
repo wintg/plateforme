@@ -21,7 +21,7 @@ chown -R panneau:panneau "$N"
 # Le service Claude (Agent SDK) vit à part : /opt/wintg-claude (root), lancé sous wintg. Redémarré seulement s'il change.
 C=/opt/wintg-claude
 CHANGE=0
-for f in agent.mjs garde.mjs taches.mjs package.json package-lock.json; do
+for f in agent.mjs agents.mjs garde.mjs taches.mjs package.json package-lock.json; do
   [ -f "$N/claude-agent/$f" ] || continue
   cmp -s "$N/claude-agent/$f" "$C/$f" || { install -o root -g root -m 644 "$N/claude-agent/$f" "$C/$f"; CHANGE=1; }
 done

@@ -1,20 +1,37 @@
 // Le volet Claude du panneau : une seule discussion partagée par tous les administrateurs, avec Claude sur le serveur.
-// Le fil, les menus et les feuilles sont construits ici, élément par élément (textContent seulement : rien de ce qui
-// arrive n'est lu comme du HTML). Compatible avec la version CSP d'Alpine : les pages ne citent que des noms.
+// Le fil, les feuilles et les demandes d'accord sont construits ici, élément par élément (textContent seulement : rien
+// de ce qui arrive n'est lu comme du HTML). Compatible avec la version CSP d'Alpine : les pages ne citent que des noms.
 
 const MAX_FICHIERS = 10;
 const POIDS_MAX = 20 * 1024 * 1024;
 const COTE_MAX = 1568; // au-delà, Claude réduit l'image de toute façon
 
 const MODES = {
-    default: ['Manuel', 'Claude demande avant chaque commande ou modification.'],
-    acceptEdits: ['Accepter les modifications', 'Les fichiers se modifient sans demander, les commandes demandent.'],
-    plan: ['Plan', 'Claude lit et propose un plan, sans rien toucher.'],
-    auto: ['Auto', 'Claude décide seul et demande en cas de doute.'],
+    default: ['Manuel', 'Claude demande avant chaque commande ou modification.', 'main'],
+    acceptEdits: ['Accepter les modifications', 'Les fichiers se modifient sans demander. Les commandes demandent toujours.', 'modifier'],
+    plan: ['Plan', 'Claude lit, cherche et propose un plan. Il ne touche à rien avant votre accord.', 'plan'],
+    auto: ['Auto', 'Claude décide seul et vous demande seulement en cas de doute.', 'eclair'],
 };
-const EFFORTS = { low: 'Faible', medium: 'Moyen', high: 'Élevé', xhigh: 'Très élevé', max: 'Max' };
+const MODES_COURTS = { default: 'Manuel', acceptEdits: 'Modifications', plan: 'Plan', auto: 'Auto' };
+const EFFORTS = {
+    low: ['Faible', 'Réponses rapides, peu de réflexion. Pour les questions simples.'],
+    medium: ['Moyen', 'Le bon équilibre entre vitesse, qualité et coût. Conseillé.'],
+    high: ['Élevé', 'Réfléchit davantage. Pour les problèmes difficiles.'],
+    xhigh: ['Très élevé', 'Pour les gros chantiers et les audits.'],
+    max: ['Max', 'Réflexion maximale : le plus lent et le plus cher.'],
+};
+const FAMILLES = [
+    [/fable/, 'Le plus capable, pour les tâches longues et difficiles.', 'etoile'],
+    [/opus/, 'Projets complexes, agents, sécurité. Très bon partout.', 'fusee'],
+    [/sonnet/, 'Rapide et solide pour le travail de tous les jours.', 'eclair'],
+    [/haiku/, 'Le plus rapide et le moins cher, pour les choses simples.', 'feuille'],
+];
 const FREQUENCES = { semaine: 'Semaine', '2semaines': '2 semaines', mois: 'Mois' };
 const ETATS_TACHE = { lancee: 'En cours', finie: 'Terminée', budget: 'Budget atteint', echec: 'Échec', arretee: 'Arrêtée' };
+const TITRES = {
+    ajout: 'Joindre', mode: 'Autorisations', modele: 'Modèle', effort: 'Effort', utilisation: 'Utilisation',
+    taches: 'Tâches planifiées', memoire: 'Mémoire', photo: 'Prendre une photo',
+};
 
 // ---------- Petits outils ----------
 function el(balise, classe, texte) {
@@ -203,7 +220,8 @@ const OUTILS = {
     TodoWrite: ['liste', 'Plan de travail', 'noter son plan'],
     Skill: ['competence', 'Compétence', 'utiliser une compétence'],
     ExitPlanMode: ['plan', 'Plan', 'proposer un plan'],
-    Task: ['tache', 'Sous-tâche', 'lancer une sous-tâche'],
+    Task: ['agent', 'Agent', 'lancer un agent'],
+    Agent: ['agent', 'Agent', 'lancer un agent'],
 };
 function outil(nom) {
     if (OUTILS[nom]) return OUTILS[nom];
@@ -230,6 +248,7 @@ export default () => ({
     noeuds: {},
     decisions: {},
     outils: {},
+    demandes: [],
     blocBrouillon: null,
     premier: true,
     lecture: false,
@@ -237,13 +256,12 @@ export default () => ({
     reglages: { modele: 'claude-opus-5-5', effort: 'medium', mode: 'default', memoire: true, sensibles: false },
     tache: null,
     modeles: null,
-    menuOuvert: false,
-    typeMenu: '',
     feuilleOuverte: false,
     typeFeuille: '',
     titreFeuille: '',
     flux: null,
     rafraichirFeuille: null,
+    accordAffiche: '',
 
     init() {
         this.charger();
@@ -261,6 +279,8 @@ export default () => ({
     get bloque() { return this.envoi || !this.cle; },
     get boutonBas() { return !this.enBas && this.nombre > 0; },
     get tacheEnCours() { return !!this.tache; },
+    get accordOuvert() { return this.demandes.length > 0; },
+    get pasAccord() { return this.demandes.length === 0; },
     get libelleEtat() {
         if (!this.service) return 'Hors service';
         if (this.attente) return 'Attend votre accord';
@@ -274,8 +294,9 @@ export default () => ({
     },
     get classeEtat() { return this.attente ? 'border-[#d97757]/40 text-[#e9a58c]' : ''; },
     get classeSaisie() { return this.glisse ? 'border-[#d97757]' : 'border-bord focus-within:border-white/25'; },
-    get libelleMode() { return (MODES[this.reglages.mode] || MODES.default)[0]; },
-    get libelleModele() { return `${nomModele(this.reglages.modele, this.modeles)} · ${EFFORTS[this.reglages.effort] || 'Moyen'}`; },
+    get libelleMode() { return MODES_COURTS[this.reglages.mode] || 'Manuel'; },
+    get libelleModele() { return nomModele(this.reglages.modele, this.modeles); },
+    get libelleEffort() { return (EFFORTS[this.reglages.effort] || EFFORTS.medium)[0]; },
 
     // --- lecture du fil ---
     async charger() {
@@ -311,6 +332,9 @@ export default () => ({
             this.dernier = e.id;
             try { this.ajouter(e); } catch (err) { console.error('Volet Claude, événement', e.id, err); }
         }
+        // Une demande que le service n'attend plus (redémarrage) quitte la zone d'accord
+        if (!this.attente && this.demandes.length && !this.premier) this.demandes = [];
+        this.dessinerAccord();
         this.montrerBrouillon(this.occupe ? d.brouillon || '' : '');
         if (enBas) this.$nextTick(() => this.allerEnBas());
         this.premier = false;
@@ -324,8 +348,10 @@ export default () => ({
             case 'texte': l.appendChild(this.messageClaude(e.texte)); this.nombre++; break;
             case 'outil': l.appendChild(this.ligneOutil(e)); break;
             case 'resultat': if (e.erreur) this.outils[e.outil_id]?.classList.add('rate'); break;
-            case 'permission': l.appendChild(this.cartePermission(e)); this.nombre++; break;
-            case 'question': l.appendChild(this.carteQuestion(e)); this.nombre++; break;
+            case 'permission': case 'question':
+                l.appendChild(this.ligneDemande(e));
+                if (!this.decisions[e.demande]) this.demandes = [...this.demandes, e];
+                break;
             case 'decision': this.decider(e); break;
             case 'fichiers': l.appendChild(this.blocFichiers(e.fichiers || [])); this.nombre++; break;
             case 'tache': l.appendChild(this.carteTache(e)); this.nombre++; break;
@@ -486,45 +512,113 @@ export default () => ({
         return carte;
     },
 
-    cartePermission(e) {
-        const [, , action] = outil(e.outil);
-        const plan = e.outil === 'ExitPlanMode';
-        const carte = el('div', 'cl-carte');
-        const tete = el('div', 'cl-carte-tete');
-        tete.appendChild(icone(plan ? 'plan' : 'bouclier'));
-        tete.appendChild(el('span', '', plan ? 'Claude propose un plan' : `Claude veut ${action}`));
-        tete.appendChild(el('span', 'cl-carte-heure', e.nomTache ? `Tâche · ${e.nomTache}` : heure(e.date)));
-        carte.appendChild(tete);
-        if (e.raison) carte.appendChild(el('p', 'cl-raison', e.raison));
-        if (e.resume) carte.appendChild(el('pre', 'cl-carte-code', e.resume));
-        if (plan && e.detail) carte.appendChild(markdown(e.detail));
-        else if (e.detail) {
-            const plus = el('details', 'cl-details');
-            plus.appendChild(el('summary', '', e.outil === 'Bash' ? 'Pourquoi' : 'Voir le contenu'));
-            plus.appendChild(el('pre', 'cl-carte-code', e.detail));
-            carte.appendChild(plus);
-        }
-        const pied = el('div', 'cl-carte-pied');
-        pied.appendChild(bouton('bouton bouton-blanc bouton-petit', plan ? 'Approuver le plan' : 'Autoriser', () => this.repondre(e.demande, { decision: 'autoriser' }, pied)));
-        pied.appendChild(bouton('bouton bouton-petit', 'Refuser', () => this.repondre(e.demande, { decision: 'refuser' }, pied)));
-        carte.appendChild(pied);
-        this.noeuds[e.demande] = pied;
-        if (this.decisions[e.demande]) this.decider(this.decisions[e.demande]);
-        return carte;
+    // --- demandes d'accord : une ligne dans le fil, la réponse se donne dans la zone de saisie ---
+    titreDemande(e) {
+        if (e.type === 'question') return 'Claude vous pose une question';
+        if (e.outil === 'ExitPlanMode') return 'Claude propose un plan';
+        return `Claude veut ${outil(e.outil)[2]}`;
     },
 
-    carteQuestion(e) {
-        const carte = el('div', 'cl-carte');
-        const tete = el('div', 'cl-carte-tete');
-        tete.appendChild(icone('question'));
-        tete.appendChild(el('span', '', 'Claude vous pose une question'));
-        tete.appendChild(el('span', 'cl-carte-heure', heure(e.date)));
-        carte.appendChild(tete);
+    ligneDemande(e) {
+        const n = el('div', 'cl-demande');
+        n.appendChild(icone(e.type === 'question' ? 'question' : e.outil === 'ExitPlanMode' ? 'plan' : 'bouclier'));
+        const textes = el('div', 'flex min-w-0 flex-1 flex-col gap-0.5');
+        textes.appendChild(el('span', 'truncate', `${this.titreDemande(e)}${e.nomTache ? ` (tâche « ${e.nomTache} »)` : ''}`));
+        const detail = e.type === 'question' ? (e.questions || []).map((q) => q.question).join(' · ') : e.resume;
+        if (detail) textes.appendChild(el('span', 'cl-demande-detail', detail));
+        n.appendChild(textes);
+        const statut = el('span', 'cl-statut attente', 'En attente');
+        n.appendChild(statut);
+        if (e.outil === 'ExitPlanMode' && e.detail) {
+            const plus = el('details', 'cl-details mt-1 w-full');
+            plus.appendChild(el('summary', '', 'Voir le plan'));
+            plus.appendChild(markdown(e.detail));
+            n.appendChild(plus);
+        }
+        this.noeuds[e.demande] = statut;
+        if (this.decisions[e.demande]) this.decider(this.decisions[e.demande]);
+        return n;
+    },
+
+    decider(e) {
+        this.decisions[e.demande] = e;
+        this.demandes = this.demandes.filter((d) => d.demande !== e.demande);
+        const statut = this.noeuds[e.demande];
+        if (!statut) return;
+        const textes = { autorise: `Autorisé · ${e.par}`, refuse: `Refusé · ${e.par}`, repondu: `Répondu · ${e.par}`, annule: 'Annulé' };
+        statut.textContent = textes[e.etat] || e.etat;
+        statut.className = `cl-statut ${e.etat}`;
+        if (e.etat === 'repondu' && e.reponses) {
+            const reponse = Object.values(e.reponses).filter(Boolean).join(' · ');
+            if (reponse) statut.closest('.cl-demande')?.querySelector('.cl-demande-detail')?.replaceWith(el('span', 'cl-demande-detail', `Réponse : ${reponse}`));
+        }
+    },
+
+    // La zone de saisie devient la demande d'accord (la plus ancienne en premier)
+    dessinerAccord() {
+        const zone = this.$refs.accord;
+        const e = this.demandes[0];
+        if (!e) { if (this.accordAffiche) { zone.replaceChildren(); this.accordAffiche = ''; } return; }
+        const cle = `${e.demande}:${this.demandes.length}`;
+        if (this.accordAffiche === cle) return;
+        this.accordAffiche = cle;
+        zone.replaceChildren();
+
+        const tete = el('div', 'cl-accord-tete');
+        tete.appendChild(icone(e.type === 'question' ? 'question' : e.outil === 'ExitPlanMode' ? 'plan' : 'bouclier'));
+        tete.appendChild(el('span', 'min-w-0 flex-1 truncate', this.titreDemande(e)));
+        const infos = [];
+        if (e.nomTache) infos.push(`Tâche · ${e.nomTache}`);
+        if (this.demandes.length > 1) infos.push(`1 sur ${this.demandes.length}`);
+        if (infos.length) tete.appendChild(el('span', 'cl-accord-info', infos.join(' · ')));
+        zone.appendChild(tete);
+
+        if (e.type === 'question') { this.accordQuestion(zone, e); return; }
+        if (e.raison) zone.appendChild(el('p', 'cl-raison', e.raison));
+        if (e.outil === 'ExitPlanMode') {
+            const plan = el('div', 'cl-accord-plan');
+            plan.appendChild(markdown(e.detail || ''));
+            zone.appendChild(plan);
+        } else {
+            if (e.resume) zone.appendChild(el('pre', 'cl-carte-code', e.resume));
+            if (e.detail) {
+                const plus = el('details', 'cl-details');
+                plus.appendChild(el('summary', '', e.outil === 'Bash' ? 'Pourquoi' : 'Voir le contenu'));
+                plus.appendChild(el('pre', 'cl-carte-code', e.detail));
+                zone.appendChild(plus);
+            }
+        }
+        const choix = el('div', 'cl-accord-boutons');
+        const oui = bouton('bouton bouton-blanc flex-1', [icone('ok'), e.outil === 'ExitPlanMode' ? 'Approuver le plan' : 'Autoriser'], () => this.repondre(e.demande, { decision: 'autoriser' }));
+        const non = bouton('bouton flex-1', [icone('non'), 'Refuser'], () => this.repondre(e.demande, { decision: 'refuser' }));
+        choix.appendChild(oui);
+        choix.appendChild(non);
+        zone.appendChild(choix);
+
+        // Refuser en disant à Claude quoi faire à la place
+        const autre = el('div', 'cl-accord-autre');
+        const champ = el('input');
+        champ.type = 'text';
+        champ.maxLength = 2000;
+        champ.placeholder = 'Ou dites à Claude quoi faire à la place…';
+        const envoyer = bouton('cl-accord-envoyer', icone('envoyer'), () => {
+            if (champ.value.trim()) this.repondre(e.demande, { decision: 'refuser', message: champ.value.trim() });
+        });
+        envoyer.setAttribute('aria-label', 'Refuser et envoyer la consigne');
+        champ.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); envoyer.click(); } });
+        autre.appendChild(champ);
+        autre.appendChild(envoyer);
+        zone.appendChild(autre);
+        this.$nextTick(() => oui.focus());
+    },
+
+    accordQuestion(zone, e) {
         const choix = {};
-        const valider = bouton('bouton bouton-blanc bouton-petit', 'Répondre');
-        valider.disabled = true;
         const questions = Array.isArray(e.questions) ? e.questions : [];
+        const valider = bouton('bouton bouton-blanc w-full', [icone('ok'), 'Répondre']);
+        valider.disabled = true;
         const verifier = () => { valider.disabled = !questions.every((q) => (choix[q.question] || []).length || (choix[`autre:${q.question}`] || '').trim()); };
+        const corps = el('div', 'cl-accord-plan');
         questions.forEach((q) => {
             const bloc = el('div', 'cl-question');
             if (q.header) bloc.appendChild(el('span', 'cl-puce', q.header));
@@ -553,44 +647,15 @@ export default () => ({
             autre.maxLength = 2000;
             autre.addEventListener('input', () => { choix[`autre:${q.question}`] = autre.value; verifier(); });
             bloc.appendChild(autre);
-            carte.appendChild(bloc);
+            corps.appendChild(bloc);
         });
-        const pied = el('div', 'cl-carte-pied');
+        zone.appendChild(corps);
         valider.addEventListener('click', () => {
             const reponses = {};
             questions.forEach((q) => { reponses[q.question] = (choix[`autre:${q.question}`] || '').trim() || (choix[q.question] || []).join(', '); });
-            this.repondre(e.demande, { reponses }, pied);
+            this.repondre(e.demande, { reponses });
         });
-        pied.appendChild(valider);
-        carte.appendChild(pied);
-        this.noeuds[e.demande] = pied;
-        if (this.decisions[e.demande]) this.decider(this.decisions[e.demande]);
-        return carte;
-    },
-
-    decider(e) {
-        this.decisions[e.demande] = e;
-        const pied = this.noeuds[e.demande];
-        if (!pied) return;
-        const textes = { autorise: `Autorisé par ${e.par}`, refuse: `Refusé par ${e.par}`, repondu: `Répondu par ${e.par}`, annule: `Annulé (${e.par})` };
-        const icones = { autorise: 'ok', repondu: 'ok', refuse: 'non', annule: 'arret' };
-        pied.replaceChildren(this.ligne(icones[e.etat] || 'ok', textes[e.etat] || e.etat, `cl-decision ${e.etat}`));
-        const carte = pied.closest('.cl-carte');
-        carte?.querySelectorAll('button, input').forEach((b) => { b.disabled = true; });
-        if (carte && e.reponses) {
-            carte.querySelectorAll('.cl-question').forEach((bloc) => {
-                const reponse = String(e.reponses[bloc.querySelector('.cl-question-texte')?.textContent || ''] || '');
-                const choisis = reponse.split(', ');
-                let trouve = false;
-                bloc.querySelectorAll('.cl-option').forEach((o) => {
-                    const oui = choisis.includes(o.querySelector('.cl-option-nom')?.textContent);
-                    o.classList.toggle('choisi', oui);
-                    trouve = trouve || oui;
-                });
-                const autre = bloc.querySelector('.cl-autre');
-                if (autre) { if (!trouve && reponse) autre.value = reponse; else autre.remove(); }
-            });
-        }
+        zone.appendChild(valider);
     },
 
     montrerBrouillon(texte) {
@@ -618,12 +683,19 @@ export default () => ({
     },
 
     // --- échanges avec le panneau ---
-    async repondre(demande, corps, pied) {
-        pied.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    async repondre(demande, corps) {
+        const zone = this.$refs.accord;
+        zone.querySelectorAll('button, input').forEach((b) => { b.disabled = true; });
         const r = await this.poster('/claude/decision', { demande, ...corps });
         if (!r.ok) {
-            pied.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+            zone.querySelectorAll('button, input').forEach((b) => { b.disabled = false; });
             this.erreur = r.erreur;
+            // La demande n'existe plus côté service : on la retire
+            if (/n'attend plus/.test(r.erreur || '')) { this.demandes = this.demandes.filter((d) => d.demande !== demande); this.dessinerAccord(); }
+        } else {
+            this.erreur = '';
+            this.demandes = this.demandes.filter((d) => d.demande !== demande);
+            this.dessinerAccord();
         }
         this.charger();
     },
@@ -669,84 +741,19 @@ export default () => ({
         return r.ok;
     },
 
-    // --- menus au-dessus de la saisie : Joindre, Autorisations, Modèle ---
-    ouvrirAjout() { this.ouvrirMenu('ajout'); },
-    ouvrirMode() { this.ouvrirMenu('mode'); },
-    ouvrirModele() { this.ouvrirMenu('modele'); },
-    fermerMenu() { this.menuOuvert = false; },
-    ouvrirMenu(type) {
-        if (this.menuOuvert && this.typeMenu === type) { this.menuOuvert = false; return; }
-        this.typeMenu = type;
-        this.dessinerMenu();
-        this.menuOuvert = true;
-    },
-    optionMenu(nomIcone, titre, texte, actif, action) {
-        const contenu = [];
-        if (nomIcone) { const i = el('span', 'cl-menu-icone'); i.appendChild(icone(nomIcone)); contenu.push(i); }
-        const t = el('span', 'flex min-w-0 flex-1 flex-col');
-        t.appendChild(el('span', 'cl-menu-titre', titre));
-        if (texte) t.appendChild(el('span', 'cl-menu-texte', texte));
-        contenu.push(t);
-        if (actif) contenu.push(icone('coche'));
-        return bouton(`cl-menu-option${actif ? ' actif' : ''}`, contenu, action);
-    },
-    dessinerMenu() {
-        const m = this.$refs.menu;
-        m.replaceChildren();
-        if (this.typeMenu === 'ajout') {
-            m.appendChild(this.optionMenu('camera', 'Prendre une photo', 'Avec la caméra de l\'ordinateur', false, () => { this.fermerMenu(); this.ouvrirFeuille('photo'); }));
-            m.appendChild(this.optionMenu('image', 'Ajouter des images', 'PNG, JPEG, GIF, WebP…', false, () => { this.fermerMenu(); this.$refs.images.click(); }));
-            m.appendChild(this.optionMenu('trombone', 'Ajouter des fichiers', 'Tout type : PDF, tableurs, journaux, code…', false, () => { this.fermerMenu(); this.$refs.fichiers.click(); }));
-            m.appendChild(el('p', 'cl-menu-note', `${MAX_FICHIERS} fichiers au plus, 20 Mo chacun.`));
-        } else if (this.typeMenu === 'mode') {
-            m.appendChild(el('p', 'cl-menu-section', 'Autorisations'));
-            Object.entries(MODES).forEach(([cle, [titre, texte]]) => {
-                m.appendChild(this.optionMenu(null, titre, texte, this.reglages.mode === cle, () => { this.fermerMenu(); this.regler({ mode: cle }); }));
-            });
-            m.appendChild(el('p', 'cl-menu-note', 'Redémarrage, SSH, pare-feu, comptes et secrets demandent toujours un accord.'));
-        } else if (this.typeMenu === 'modele') {
-            m.appendChild(el('p', 'cl-menu-section', 'Modèle'));
-            const liste = el('div', 'cl-menu-liste');
-            m.appendChild(liste);
-            if (!this.modeles) {
-                liste.appendChild(el('p', 'cl-menu-note', 'Lecture des modèles disponibles…'));
-                this.chargerModeles().then(() => { if (this.menuOuvert && this.typeMenu === 'modele') this.dessinerMenu(); });
-            } else {
-                this.modeles.forEach((mod) => {
-                    liste.appendChild(this.optionMenu(null, nomModele(mod.id, this.modeles), mod.id, this.reglages.modele === mod.id, async () => {
-                        await this.regler({ modele: mod.id, libelle: nomModele(mod.id, this.modeles) });
-                        this.dessinerMenu();
-                    }));
-                });
-            }
-            m.appendChild(el('p', 'cl-menu-section', 'Effort'));
-            const efforts = el('div', 'cl-segments');
-            Object.entries(EFFORTS).forEach(([cle, nom]) => {
-                efforts.appendChild(bouton(`cl-segment${this.reglages.effort === cle ? ' actif' : ''}`, nom, async () => { await this.regler({ effort: cle }); this.dessinerMenu(); }));
-            });
-            m.appendChild(efforts);
-            m.appendChild(el('p', 'cl-menu-note', 'Plus d\'effort = réponses plus réfléchies, mais plus lentes et plus chères.'));
-        }
-    },
-    async chargerModeles() {
-        const d = await this.lireJson('/claude/modeles');
-        if (d?.modeles?.length) this.modeles = d.modeles.filter((m) => /^claude-/.test(m.id));
-        else this.modeles = [{ id: this.reglages.modele, nom: nomModele(this.reglages.modele) }];
-    },
-    echap() {
-        if (this.menuOuvert) this.fermerMenu();
-        else if (this.feuilleOuverte) this.fermerFeuille();
-    },
-
-    // --- feuilles : Utilisation, Tâches, Mémoire, Photo ---
-    feuilleDemandee(e) { this.ouvrirFeuille(e.detail); },
+    // --- feuilles : Joindre, Autorisations, Modèle, Effort, Utilisation, Tâches, Mémoire, Photo ---
+    ouvrirAjout() { this.ouvrirFeuille('ajout'); },
+    ouvrirMode() { this.ouvrirFeuille('mode'); },
+    ouvrirModele() { this.ouvrirFeuille('modele'); },
+    ouvrirEffort() { this.ouvrirFeuille('effort'); },
+    ouvrirUtilisation() { this.ouvrirFeuille('utilisation'); },
     ouvrirTaches() { this.ouvrirFeuille('taches'); },
     ouvrirMemoire() { this.ouvrirFeuille('memoire'); },
+    echap() { if (this.feuilleOuverte) this.fermerFeuille(); },
     ouvrirFeuille(type) {
-        this.fermerMenu();
         this.couperCamera();
         this.typeFeuille = type;
-        this.titreFeuille = { utilisation: 'Utilisation', taches: 'Tâches planifiées', memoire: 'Mémoire', photo: 'Prendre une photo' }[type] || '';
+        this.titreFeuille = TITRES[type] || '';
         this.$refs.feuille.replaceChildren();
         this.feuilleOuverte = true;
         this.dessinerFeuille();
@@ -756,11 +763,28 @@ export default () => ({
         clearTimeout(this.rafraichirFeuille);
         this.feuilleOuverte = false;
     },
+
+    // Une carte de choix, comme celles des tâches planifiées
+    choix(nomIcone, titre, texte, actif, action) {
+        const contenu = [];
+        if (nomIcone) { const i = el('span', 'cl-choix-icone'); i.appendChild(icone(nomIcone)); contenu.push(i); }
+        const t = el('span', 'flex min-w-0 flex-1 flex-col gap-0.5');
+        t.appendChild(el('span', 'text-[0.86rem] font-medium', titre));
+        if (texte) t.appendChild(el('span', 'cl-menu-texte', texte));
+        contenu.push(t);
+        contenu.push(actif === null ? icone('fleche') : el('span', `cl-rond${actif ? ' actif' : ''}`)); // null : une action (Joindre), pas un choix
+        return bouton(`cl-choix${actif ? ' actif' : ''}`, contenu, action);
+    },
+
     async dessinerFeuille() {
         const f = this.$refs.feuille;
         clearTimeout(this.rafraichirFeuille);
         const type = this.typeFeuille;
         if (type === 'photo') { this.feuillePhoto(f); return; }
+        if (type === 'ajout') { this.feuilleAjout(f); return; }
+        if (type === 'mode') { this.feuilleMode(f); return; }
+        if (type === 'effort') { this.feuilleEffort(f); return; }
+        if (type === 'modele') { await this.feuilleModele(f); return; }
         if (!f.childElementCount) f.appendChild(el('p', 'cl-menu-note', 'Chargement…'));
         const url = { utilisation: '/claude/utilisation', taches: '/claude/taches', memoire: '/claude/memoire' }[type];
         const d = await this.lireJson(url);
@@ -773,6 +797,55 @@ export default () => ({
             if (d.enCours) this.rafraichirFeuille = setTimeout(() => this.dessinerFeuille(), 5000);
         }
         if (type === 'memoire') this.feuilleMemoire(f, d);
+    },
+
+    feuilleAjout(f) {
+        f.replaceChildren();
+        f.appendChild(this.choix('camera', 'Prendre une photo', 'Avec la caméra de l\'ordinateur.', null, () => this.ouvrirFeuille('photo')));
+        f.appendChild(this.choix('image', 'Ajouter des images', 'PNG, JPEG, GIF, WebP… Les grandes images sont réduites.', null, () => { this.fermerFeuille(); this.$refs.images.click(); }));
+        f.appendChild(this.choix('trombone', 'Ajouter des fichiers', 'Tout type : PDF, tableurs, journaux, code, archives…', null, () => { this.fermerFeuille(); this.$refs.fichiers.click(); }));
+        f.appendChild(el('p', 'cl-menu-note', `${MAX_FICHIERS} fichiers au plus par message, 20 Mo chacun. Vous pouvez aussi les glisser ou les coller dans la zone de saisie.`));
+    },
+
+    feuilleMode(f) {
+        f.replaceChildren();
+        Object.entries(MODES).forEach(([cle, [titre, texte, ic]]) => {
+            f.appendChild(this.choix(ic, titre, texte, this.reglages.mode === cle, async () => { this.fermerFeuille(); await this.regler({ mode: cle }); }));
+        });
+        f.appendChild(el('p', 'cl-menu-note', 'Quel que soit le mode : redémarrage, SSH, pare-feu, comptes, secrets et envoi de données hors du serveur demandent toujours votre accord. Le choix vaut pour tous les administrateurs.'));
+    },
+
+    feuilleEffort(f) {
+        f.replaceChildren();
+        Object.entries(EFFORTS).forEach(([cle, [titre, texte]]) => {
+            f.appendChild(this.choix(null, titre, texte, this.reglages.effort === cle, async () => { this.fermerFeuille(); await this.regler({ effort: cle }); }));
+        });
+        f.appendChild(el('p', 'cl-menu-note', 'Plus d\'effort = réponses plus réfléchies, mais plus lentes et plus chères.'));
+    },
+
+    async feuilleModele(f) {
+        f.replaceChildren();
+        if (!this.modeles) {
+            f.appendChild(el('p', 'cl-menu-note', 'Lecture des modèles disponibles…'));
+            await this.chargerModeles();
+            if (!this.feuilleOuverte || this.typeFeuille !== 'modele') return;
+            f.replaceChildren();
+        }
+        this.modeles.forEach((m) => {
+            const famille = FAMILLES.find(([motif]) => motif.test(m.id));
+            const nom = nomModele(m.id, this.modeles);
+            f.appendChild(this.choix(famille?.[2] || 'puce', nom, famille ? famille[1] : m.id, this.reglages.modele === m.id, async () => {
+                this.fermerFeuille();
+                await this.regler({ modele: m.id, libelle: nom });
+            }));
+        });
+        f.appendChild(el('p', 'cl-menu-note', 'Liste lue en direct auprès d\'Anthropic. Les agents et les tâches planifiées gardent leur propre modèle.'));
+    },
+
+    async chargerModeles() {
+        const d = await this.lireJson('/claude/modeles');
+        if (d?.modeles?.length) this.modeles = d.modeles.filter((m) => /^claude-/.test(m.id));
+        else this.modeles = [{ id: this.reglages.modele, nom: nomModele(this.reglages.modele) }];
     },
 
     feuilleUtilisation(f, d) {
@@ -820,7 +893,7 @@ export default () => ({
         liste('Par modèle (30 jours)', (d.modeles || []).map((m) => [nomModele(m.id, this.modeles), `${jetons(m.entree)} entrée · ${jetons(m.sortie)} sortie · ${jetons(m.cache)} cache`, m.cout]));
         liste('Par origine (30 jours)', (d.origines || []).map((o) => [o.nom, '', o.cout]));
         liste('Par administrateur (30 jours)', (d.auteurs || []).map((a) => [a.nom, '', a.cout]));
-        f.appendChild(el('p', 'cl-menu-note', 'Estimation faite par Claude à chaque échange. La facture exacte est dans la Console d\'Anthropic.'));
+        f.appendChild(el('p', 'cl-menu-note', 'Estimation faite par Claude à chaque échange, agents compris. La facture exacte est dans la Console d\'Anthropic.'));
     },
 
     feuilleTaches(f, d) {

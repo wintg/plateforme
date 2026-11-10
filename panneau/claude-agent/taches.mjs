@@ -15,10 +15,10 @@ const COMMUN = [
 export const TACHES_DEFAUT = [
     {
         id: 'securite',
-        nom: 'Sécurité et test d\'intrusion',
+        nom: 'Audit de sécurité complet',
         frequence: 'semaine', jour: 2, heure: '02:00',
         modele: 'claude-opus-5-5', effort: 'high', budget: 4,
-        consigne: 'Fais un audit de sécurité complet de ce serveur et un test d\'intrusion (de l\'extérieur vers 2.24.63.55 et ses domaines, et de l\'intérieur), avec la compétence test-intrusion-wintg. Chaque faille trouvée : corrige-la tout de suite si la correction est sûre (compétence intervention-serveur), sinon explique ce qu\'il faut décider.',
+        consigne: 'Comporte-toi comme un attaquant décidé : fais TOUS les tests de sécurité de ce serveur (de l\'extérieur vers 2.24.63.55 et ses domaines, et de l\'intérieur), avec la compétence audit-securite-wintg. Lance en parallèle un agent auditeur-securite par domaine (réseau et services ; web et applications ; TLS, DNS et courriel ; système et élévation de droits ; secrets et fichiers ; conteneurs et bases ; dépendances et mises à jour). Chaque faille prouvée : corrige-la tout de suite si la correction est sûre (compétence intervention-serveur, puis agent verificateur) et refais l\'attaque pour prouver qu\'elle est fermée ; sinon explique ce qu\'il faut décider.',
     },
     {
         id: 'mises-a-jour',

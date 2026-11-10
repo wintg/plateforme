@@ -20,15 +20,21 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   (`resources/css/app.css`) + Alpine en version CSP (`resources/js/app.js`, composants `Alpine.data`, attributs = noms de
   propriétés/méthodes seulement), compilés par Vite sur le serveur. Icônes Heroicons (`<x-heroicon-o-… />`).
   Pas de `<select>` ni d'`alert/confirm` : fenêtres `<dialog>`.
-- **Volet Claude** (bouton en haut à droite, sur toutes les pages ; « Utilisation » à côté quand il est ouvert) : UNE discussion
+- **Volet Claude** (bouton en haut à droite, sur toutes les pages ; en-tête du volet : Utilisation, Tâches, Mémoire) : UNE discussion
   partagée par tous les administrateurs avec Claude sur le serveur. Service `claude-agent/` (agent.mjs + garde.mjs + taches.mjs,
   Agent SDK 0.3.311, connecteurs Context7 et Playwright, paquets figés avec `npm install --before` = 2 semaines au moins) dans
   `/opt/wintg-claude`, unité `wintg-claude` sous `wintg` (dossier `/home/wintg/projets`, plan `CLAUDE.md` = `claude-agent/CLAUDE.projets.md`,
   compétences `claude-agent/competences/` + officielles pdf/docx/xlsx/pptx/webapp-testing/frontend-design), 127.0.0.1:7801 + secret
-  partagé. Installation : `serveur/claude-agent.sh` puis `serveur/claude-outils.sh` (nmap, nikto, testssl, Python, Chromium, Caddy).
+  partagé. Installation : `serveur/claude-agent.sh` puis `serveur/claude-outils.sh` (nmap, nikto, testssl, whatweb, ffuf, wapiti, sqlmap,
+  Python, Chromium, Caddy). Sécurité = audit COMPLET offensif (compétence audit-securite-wintg, 7 domaines), pas seulement l'intrusion.
   - Clé API : chiffrée dans `reglages` ; se change par `php artisan panneau:claude-cle` (saisie cachée) ; redonnée au service chaque
     minute (`panneau:claude-battement`) pour les tâches de nuit. Plus de carte dans la vue d'ensemble.
-  - « + » : photo (caméra), images, fichiers de tout type (10 × 20 Mo) dans `envois/` ; Claude crée ses fichiers dans `sorties/`
+  - Tous les choix se font dans des feuilles (bas du volet, style des Tâches) : « + » Joindre (photo, images, fichiers de tout
+    type, 10 × 20 Mo, dans `envois/`), Autorisations, Modèle, Effort (séparés). Une demande d'accord PREND LA PLACE de la saisie
+    (Autoriser / Refuser / « dites à Claude quoi faire à la place »), le fil n'en garde qu'une ligne avec son état.
+  - Agents (`claude-agent/agents.mjs`) : explorateur, journaux, verificateur (Haiku), auditeur-securite, redacteur (Sonnet), lancés
+    en parallèle ; leur travail interne ne va pas dans le fil.
+  - Fichiers : Claude crée ses fichiers dans `sorties/`
     (images/SVG affichés, HTML dans un bac à sable : en-têtes Caddy sur `/claude/fichier/*`).
   - Réglages communs : modèle (lus par l'API), effort, autorisations (Manuel, Accepter les modifications, Plan, Auto), mémoire
     (+ sujets sensibles, générer). Message signalé (refus) = bascule Opus ↔ Sonnet et nouvel essai.

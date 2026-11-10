@@ -7,7 +7,7 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-apt-get install -y -qq nmap nikto testssl.sh sslscan jq python3-venv \
+apt-get install -y -qq nmap nikto testssl.sh sslscan whatweb ffuf dirb wapiti sqlmap jq python3-venv \
   python3-matplotlib python3-pandas python3-openpyxl python3-docx python3-reportlab python3-pypdf python3-pil >/dev/null
 # python-pptx n'est pas dans Ubuntu : environnement Python à part (qui voit aussi les paquets du système), en tête du PATH du service
 [ -x /opt/wintg-python/bin/python3 ] || python3 -m venv --system-site-packages /opt/wintg-python

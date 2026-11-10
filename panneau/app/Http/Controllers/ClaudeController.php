@@ -122,6 +122,7 @@ class ClaudeController extends Controller
         $d = $request->validate([
             'demande' => ['required', 'uuid'],
             'decision' => ['nullable', 'in:autoriser,refuser'],
+            'message' => ['nullable', 'string', 'max:2000'],
             'reponses' => ['nullable', 'array', 'max:10'],
             'reponses.*' => ['string', 'max:2000'],
         ]);
