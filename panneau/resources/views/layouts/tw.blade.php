@@ -7,6 +7,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
     <meta name="googlebot" content="noindex, nofollow">
     <meta name="referrer" content="same-origin">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#0a0a0a">
     <title>@yield('titre', 'Wintg')</title>

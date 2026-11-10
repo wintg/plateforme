@@ -41,4 +41,10 @@ return [
         'chat' => env('TELEGRAM_CHAT'),
     ],
 
+    // Le service local Claude (Agent SDK) : adresse et secret partagé, posés par serveur/claude-agent.sh.
+    'claude' => [
+        'url' => env('CLAUDE_AGENT_URL', 'http://127.0.0.1:7801'),
+        'secret' => env('CLAUDE_AGENT_SECRET'),
+    ],
+
 ];

@@ -1,6 +1,7 @@
 // Panneau Wintg - Alpine.js (version CSP : aucune évaluation de code, compatible avec notre politique de sécurité).
 import Alpine from '@alpinejs/csp';
 import focus from '@alpinejs/focus';
+import claudeVolet from './claude';
 
 // Un iPad récent se présente comme un Mac : on le repère au tactile, et on affiche « ordinateur seulement ».
 if (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) {
@@ -103,12 +104,16 @@ Alpine.data('grille', () => ({
 // La coque du panneau : tiroir Claude (reste ouvert d'une page à l'autre) et Ctrl+K pour la recherche.
 Alpine.data('coque', () => ({
     claude: false,
+    attenteClaude: 0,
     init() {
         try { this.claude = localStorage.getItem('wintg_claude') === '1'; } catch (e) { /* stockage bloqué */ }
+        // Claude attend l'accord d'un administrateur : un point sur le bouton quand le volet est fermé
+        window.addEventListener('claude-attente', (e) => { this.attenteClaude = e.detail || 0; });
         window.addEventListener('keydown', (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.$refs.recherche.focus(); }
         });
     },
+    get pointClaude() { return this.attenteClaude > 0 && !this.claude; },
     get classeBoutonClaude() {
         return this.claude ? 'border-white bg-white text-black' : 'border-bord text-texte hover:bg-carte';
     },
@@ -116,6 +121,9 @@ Alpine.data('coque', () => ({
     fermerClaude() { this.claude = false; this.retenir(); },
     retenir() { try { localStorage.setItem('wintg_claude', this.claude ? '1' : '0'); } catch (e) { /* rien */ } },
 }));
+
+// Le volet Claude (resources/js/claude.js)
+Alpine.data('claudeVolet', claudeVolet);
 
 // Un message qui part tout seul
 Alpine.data('toast', () => ({

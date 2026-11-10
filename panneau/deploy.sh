@@ -7,7 +7,7 @@ HOTE=root@2.24.63.55
 CLE=~/.ssh/wintg_ops
 ARCHIVE=$(mktemp)
 tar czf "$ARCHIVE" --exclude=./vendor --exclude=./node_modules --exclude=./public/build --exclude=./.env --exclude='./database/*.sqlite' \
-  --exclude='./storage/logs/*' --exclude='./storage/framework/*/*' --exclude=./deploy.sh --exclude=./serveur .
+  --exclude='./storage/logs/*' --exclude='./storage/framework/*/*' --exclude=./deploy.sh --exclude=./serveur --exclude=./claude-agent/node_modules --exclude=./public/_apercu .
 scp -q -i $CLE -o IdentitiesOnly=yes "$ARCHIVE" $HOTE:/root/panneau-envoi.tgz
 rm -f "$ARCHIVE"
 TESTS=${1:-}
@@ -18,6 +18,19 @@ N=$(mktemp -d /tmp/panneau-XXXX)
 tar xzf /root/panneau-envoi.tgz -C "$N"
 rm -f /root/panneau-envoi.tgz
 chown -R panneau:panneau "$N"
+# Le service Claude (Agent SDK) vit à part : /opt/wintg-claude (root), lancé sous wintg. Redémarré seulement s'il change.
+C=/opt/wintg-claude
+CHANGE=0
+for f in agent.mjs package.json package-lock.json; do
+  [ -f "$N/claude-agent/$f" ] || continue
+  cmp -s "$N/claude-agent/$f" "$C/$f" || { install -o root -g root -m 644 "$N/claude-agent/$f" "$C/$f"; CHANGE=1; }
+done
+if [ ! -d "$C/node_modules" ] || ! cmp -s "$C/package.json" "$C/.installe"; then
+  (cd "$C" && npm ci --omit=dev --no-audit --no-fund --loglevel=error && cp package.json .installe)
+  CHANGE=1
+fi
+if [ "$CHANGE" = 1 ] || ! systemctl is-active -q wintg-claude; then systemctl restart wintg-claude; echo "Service Claude relancé"; fi
+rm -rf "$N/claude-agent"
 rsync -a --delete --exclude=/vendor --exclude=/node_modules --exclude=/public/build --exclude=/.env --exclude=/storage --exclude='/database/*.sqlite' "$N/" "$D/"
 rm -rf "$N"
 cd "$D"

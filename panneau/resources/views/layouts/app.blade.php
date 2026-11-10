@@ -54,8 +54,9 @@
                     <kbd class="shrink-0 rounded border border-bord px-1.5 font-mono text-[0.62rem] text-gris-2">Ctrl K</kbd>
                 </label>
                 <button type="button" x-on:click="basculerClaude" x-bind:class="classeBoutonClaude" x-bind:aria-expanded="claude"
-                        class="flex h-9 items-center gap-2 rounded-lg border px-3 text-[0.84rem] font-medium transition">
-                    <x-heroicon-o-sparkles class="size-4" /> Claude
+                        class="relative flex h-9 items-center gap-2 rounded-lg border px-3 text-[0.84rem] font-medium transition">
+                    <img src="/img/claude-etincelle.svg" alt="" class="size-4"> Claude
+                    <span x-show="pointClaude" x-cloak class="absolute -top-1 -right-1 size-2.5 rounded-full bg-[#d97757] ring-2 ring-fond" title="Claude attend une réponse"></span>
                 </button>
             </div>
         </header>
@@ -65,21 +66,8 @@
         </main>
     </div>
 
-    {{-- Le tiroir Claude : reste ouvert d'une page à l'autre --}}
-    <aside x-show="claude" x-cloak x-transition.opacity.duration.150ms
-           class="sticky top-0 z-20 flex h-screen w-[27rem] shrink-0 flex-col border-l border-bord bg-surface">
-        <div class="flex h-14 items-center justify-between border-b border-bord px-5">
-            <span class="flex items-center gap-2 text-[0.92rem] font-semibold"><x-heroicon-o-sparkles class="size-4" /> Claude</span>
-            <button type="button" x-on:click="fermerClaude" aria-label="Fermer" class="grid size-8 place-items-center rounded-lg text-gris transition hover:bg-carte hover:text-texte">
-                <x-heroicon-o-x-mark class="size-5" />
-            </button>
-        </div>
-        <div class="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-            <span class="grid size-12 place-items-center rounded-xl border border-bord"><x-heroicon-o-sparkles class="size-6" /></span>
-            <p class="text-[0.95rem] font-semibold">Claude arrive ici</p>
-            <p class="text-[0.82rem] text-gris">La discussion avec Claude sur le serveur sera branchée dans ce volet.</p>
-        </div>
-    </aside>
+    {{-- Le volet Claude : reste ouvert d'une page à l'autre --}}
+    @include('partials.claude')
 </div>
 
 {{-- Messages (toasts) --}}

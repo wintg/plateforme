@@ -23,8 +23,9 @@ request_slowlog_timeout = 5s
 slowlog = /var/log/php8.4-fpm-panneau-lent.log
 php_admin_value[open_basedir] = /srv/sites/wintg.org/:/tmp/:/proc/meminfo:/proc/loadavg:/proc/uptime:/proc/cpuinfo
 php_admin_value[disable_functions] = exec,shell_exec,system,passthru,popen,proc_open,pcntl_exec
-php_admin_value[upload_max_filesize] = 8M
-php_admin_value[post_max_size] = 8M
+php_admin_value[upload_max_filesize] = 6M
+php_admin_value[post_max_size] = 32M
+php_admin_value[max_file_uploads] = 6
 php_admin_flag[expose_php] = off
 php_admin_value[error_log] = /srv/sites/wintg.org/app/storage/logs/php.log
 EOF

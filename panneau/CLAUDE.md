@@ -16,6 +16,20 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   `sudo -u panneau php artisan panneau:admin <identifiant> [--nom=…] [--reinitialiser]` (mot de passe tapé caché).
 - Design : sombre, monochrome (noir, gris, blanc), inspiré d'un tableau de bord de facturation (cases façon carte
   d'activité, jauges hachurées). Police Geist hébergée ici. Tout en rem (1rem = 4.4vw téléphone, 1.92vw tablette,
-  1.111vw ordinateur), jamais de px. Aucun script ni style écrit dans les pages (politique CSP stricte) : tout dans
-  `public/js/panneau.js` et `public/css/panneau.css`. Pas de `<select>` ni d'`alert/confirm` : fenêtres `<dialog>`.
+  1.111vw ordinateur), jamais de px. Aucun script ni style écrit dans les pages (politique CSP stricte) : Tailwind CSS 4
+  (`resources/css/app.css`) + Alpine en version CSP (`resources/js/app.js`, composants `Alpine.data`, attributs = noms de
+  propriétés/méthodes seulement), compilés par Vite sur le serveur. Icônes Heroicons (`<x-heroicon-o-… />`).
+  Pas de `<select>` ni d'`alert/confirm` : fenêtres `<dialog>`.
+- **Volet Claude** (bouton en haut à droite, sur toutes les pages) : UNE discussion partagée par tous les administrateurs
+  avec Claude sur le serveur. Service local `claude-agent/agent.mjs` (Agent SDK, figé) installé dans `/opt/wintg-claude`,
+  unité systemd `wintg-claude` sous l'utilisateur `wintg` (dossier `/home/wintg/projets`), écoute 127.0.0.1:7801 avec un
+  secret partagé (`/etc/wintg/claude-agent.env` + `CLAUDE_AGENT_SECRET` du .env ; installation : `serveur/claude-agent.sh`).
+  Fil gardé dans `/home/wintg/.wintg-claude/fil.jsonl` (+ images), session reprise après redémarrage. Lire est libre (sauf
+  secrets : .env, /etc/wintg, /proc, .ssh…), toute commande ou modification attend « Autoriser » dans le volet.
+  `ClaudeController` relaie (fil, message + 5 images, décision, arrêt, image) ; le fil est dessiné par
+  `resources/js/claude.js` (textContent seulement, petit Markdown maison). La clé API Claude est collée dans la vue
+  d'ensemble (carte PROVISOIRE, table `reglages`, chiffrée avec APP_KEY, jamais réaffichée) et part avec chaque message.
+  Les discussions de l'application Claude (environnement SSH) ne sont PAS dans ce volet.
+- Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
+  base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

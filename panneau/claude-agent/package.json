@@ -1,0 +1,12 @@
+{
+    "name": "wintg-claude",
+    "private": true,
+    "type": "module",
+    "description": "Service local du panneau Wintg : Claude (Agent SDK) sur le serveur, une seule discussion partagée par les administrateurs.",
+    "scripts": {
+        "start": "node agent.mjs"
+    },
+    "dependencies": {
+        "@anthropic-ai/claude-agent-sdk": "0.3.311"
+    }
+}

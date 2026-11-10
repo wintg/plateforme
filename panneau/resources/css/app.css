@@ -92,6 +92,80 @@
   .champ-boite input { @apply h-full w-full min-w-0 bg-transparent text-[0.9rem] text-texte outline-none; }
   .champ-boite.faux { @apply border-rouge/50; }
 
+  /* ---------- Volet Claude (le fil est construit par resources/js/claude.js) ---------- */
+  .cl-defile { scrollbar-width: thin; scrollbar-color: #2a2a2a transparent; }
+  .cl-pulse { animation: cl-pulse 1.4s ease-in-out infinite; }
+  @keyframes cl-pulse { 50% { opacity: 0.35; } }
+
+  .cl-admin { @apply flex flex-col items-end gap-1 pl-10; }
+  .cl-tete { @apply flex items-center gap-2 text-[0.7rem] text-gris-2; }
+  .cl-auteur { @apply font-medium text-gris; }
+  .cl-bulle { @apply flex max-w-full flex-col gap-2 rounded-2xl rounded-tr-md bg-carte-2 px-3.5 py-2.5 text-[0.86rem] leading-relaxed; }
+  .cl-bulle-texte { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cl-images { @apply flex flex-wrap gap-1.5; }
+  .cl-images img { @apply h-[6rem] w-auto max-w-[12rem] rounded-lg border border-bord object-cover; }
+
+  .cl-claude { @apply text-[0.87rem] leading-relaxed text-texte; }
+  .cl-brouillon { opacity: 0.92; }
+  .cl-md { @apply flex flex-col gap-2.5; overflow-wrap: anywhere; }
+  .cl-md p { white-space: pre-wrap; }
+  .cl-md h3 { @apply mt-1 text-[0.95rem] font-semibold tracking-tight; }
+  .cl-md h4 { @apply mt-1 text-[0.88rem] font-semibold; }
+  .cl-md ul { @apply flex list-disc flex-col gap-1 pl-5 marker:text-gris-2; }
+  .cl-md ol { @apply flex list-decimal flex-col gap-1 pl-5 marker:text-gris; }
+  .cl-md strong { @apply font-semibold text-white; }
+  .cl-md a { @apply text-[#e9a58c] underline decoration-[#e9a58c]/40 underline-offset-2 hover:decoration-[#e9a58c]; }
+  .cl-md blockquote { @apply border-l-2 border-bord-fort pl-3 text-gris; white-space: pre-wrap; }
+  .cl-md hr { @apply border-bord; }
+  .cl-md :not(pre) > code { @apply rounded bg-carte-2 px-1 py-0.5 font-mono text-[0.78rem] text-[#e9a58c]; }
+  .cl-code { @apply overflow-hidden rounded-xl border border-bord bg-[#0c0c0c]; }
+  .cl-code-tete { @apply flex items-center justify-between border-b border-bord px-3 py-1.5 font-mono text-[0.68rem] text-gris-2; }
+  .cl-copier { @apply flex items-center gap-1 rounded px-1.5 py-0.5 font-sans text-[0.7rem] text-gris transition hover:bg-carte-2 hover:text-texte; }
+  .cl-code pre { @apply overflow-x-auto px-3 py-2.5 font-mono text-[0.76rem] leading-relaxed text-[#e6e6e6]; }
+  .cl-table { @apply overflow-x-auto rounded-lg border border-bord; }
+  .cl-table table { @apply w-full border-collapse text-[0.78rem]; }
+  .cl-table th { @apply border-b border-bord bg-carte px-2.5 py-1.5 text-left font-medium text-gris; }
+  .cl-table td { @apply border-b border-bord px-2.5 py-1.5 align-top; }
+  .cl-table tr:last-child td { border-bottom: 0; }
+
+  .cl-outil { @apply flex min-w-0 items-center gap-2 rounded-lg border border-bord bg-carte px-2.5 py-1.5 text-[0.76rem] text-gris; }
+  .cl-outil-nom { @apply shrink-0 font-medium text-texte; }
+  .cl-outil-detail { @apply truncate font-mono text-[0.72rem] text-gris; }
+  .cl-outil.rate { @apply border-rouge/30; }
+  .cl-outil.rate svg { @apply text-rouge; }
+
+  .cl-carte { @apply flex flex-col gap-3 rounded-xl border border-[#d97757]/35 bg-[#17110e] p-3.5; }
+  .cl-carte-tete { @apply flex items-center gap-2 text-[0.84rem] font-medium; }
+  .cl-carte-tete svg { @apply text-[#e9a58c]; }
+  .cl-carte-heure { @apply ml-auto text-[0.7rem] font-normal text-gris-2; }
+  .cl-carte-code { @apply max-h-[12rem] overflow-auto rounded-lg border border-bord bg-[#0c0c0c] px-3 py-2 font-mono text-[0.74rem] leading-relaxed whitespace-pre-wrap text-[#e6e6e6]; overflow-wrap: anywhere; }
+  .cl-details summary { @apply cursor-pointer text-[0.74rem] text-gris select-none hover:text-texte; }
+  .cl-details[open] summary { @apply mb-2; }
+  .cl-carte-pied { @apply flex items-center gap-2; }
+  .cl-decision { @apply flex items-center gap-1.5 text-[0.76rem] text-gris; }
+  .cl-decision.autorise svg, .cl-decision.repondu svg { @apply text-vert; }
+  .cl-decision.refuse svg { @apply text-rouge; }
+
+  .cl-question { @apply flex flex-col gap-2; }
+  .cl-puce { @apply self-start rounded-full border border-bord px-2 py-0.5 text-[0.66rem] text-gris; }
+  .cl-question-texte { @apply text-[0.84rem]; }
+  .cl-options { @apply flex flex-col gap-1.5; }
+  .cl-option { @apply flex flex-col items-start gap-0.5 rounded-lg border border-bord bg-carte px-3 py-2 text-left transition hover:border-bord-fort disabled:opacity-60; }
+  .cl-option.choisi { @apply border-white bg-carte-2; }
+  .cl-option-nom { @apply text-[0.8rem] font-medium; }
+  .cl-option-texte { @apply text-[0.72rem] text-gris; }
+  .cl-autre { @apply h-9 rounded-lg border border-bord bg-carte px-3 text-[0.8rem] text-texte outline-none placeholder:text-gris-2 focus:border-white/25; }
+
+  .cl-ligne { @apply flex items-center gap-2 text-[0.76rem] text-gris; }
+  .cl-erreur { @apply rounded-lg border border-rouge/30 bg-[#1d0f0f] px-3 py-2 text-red-200; }
+  .cl-erreur svg { @apply text-rouge; }
+  .cl-fin { @apply flex items-center gap-3 text-[0.68rem] text-gris-2; }
+  .cl-fin::before, .cl-fin::after { content: ""; @apply h-[0.0625rem] flex-1 bg-bord; }
+
+  .cl-apercu { @apply relative; }
+  .cl-apercu img { @apply size-[3.6rem] rounded-lg border border-bord object-cover; }
+  .cl-apercu-x { @apply absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-bord-fort bg-carte-2 text-gris transition hover:text-texte; }
+
 }
 
 /* Ordinateur seulement : iPad déguisé en Mac (repéré par app.js) */
