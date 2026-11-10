@@ -11,6 +11,7 @@ tchin/      Tchin, plateforme de paiement Mobile Money + crypto (Laravel). tchin
 wintg/      wintg.group, le site vitrine (PHP sans framework : wintg/site, outils dans wintg/tools)
 kits/       kits de marque : 1_Wintg_kit_v1.5, 2_tchin_kit_v1.0, 3_letou_kit_v2.0 (lire LISEZ-MOI.txt de chaque kit)
 deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
+panneau/    le panneau d'administration interne des serveurs (Laravel 13, SQLite), wintg.org. Lire panneau/CLAUDE.md.
 ```
 
 ## Mise en ligne
@@ -20,6 +21,8 @@ deploy/     wintg-deploy.sh, le script de mise en ligne installé sur le serveur
   passent toutes seules. Vérifier le résultat dans l'onglet Actions.
 - **Tchin et wintg.group** : PAS de mise en ligne automatique. Les fichiers de `tchin/` sont une copie du serveur au
   20 oct. 2026 : on y travaille, on pousse, et la mise en ligne se fait depuis le PC de l'utilisateur.
+- **Panneau (wintg.org)** : sur le nouveau serveur wintg-fr1 (2.24.63.55). Mise en ligne depuis le PC :
+  `bash panneau/deploy.sh --tests` (envoie, teste, migre, met en cache).
 - Il n'y a pas d'accès SSH au serveur depuis le cloud. Ne jamais mettre de clé, mot de passe ou `.env` dans le dépôt.
 
 ## letou
