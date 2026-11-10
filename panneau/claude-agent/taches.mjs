@@ -33,7 +33,15 @@ export const TACHES_DEFAUT = [
         nom: 'Contrôle des sauvegardes',
         frequence: '2semaines', jour: 3, heure: '03:00',
         modele: 'claude-sonnet-5-5', effort: 'low', budget: 1,
-        consigne: 'Vérifie les sauvegardes restic faites par wintg-sauvegarde : la dernière a moins de 26 h, `restic check` passe (sans relire toutes les données), et une restauration marche (restaure un petit fichier témoin dans /tmp, compare-le, puis efface-le). N\'affiche jamais le mot de passe du dépôt.',
+        consigne: 'Vérifie les sauvegardes restic faites chaque nuit par wintg-sauvegarde (en root, avec RESTIC_CACHE_DIR=/var/cache/restic) : '
+            + 'la dernière a moins de 26 h et la dernière ligne de /var/log/wintg-sauvegarde.log dit erreurs=0 ; `restic check` passe (sans relire toutes les données). '
+            + 'Puis une VRAIE restauration de la dernière sauvegarde dans un dossier temporaire (mktemp -d) : '
+            + '1) chaque base SQLite copiée dans /srv/sauvegardes/bases (sqlite_*) : `PRAGMA integrity_check` doit répondre ok ; '
+            + '2) chaque export MariaDB (*.sql.zst) : `zstd -t` doit passer et le fichier ne doit pas être vide ; '
+            + '3) deux fichiers NON VIDES qui n\'ont pas changé depuis la sauvegarde (par exemple /etc/caddy/Caddyfile et le composer.lock d\'un site) : même empreinte sha256 que l\'original. '
+            + 'Efface ensuite le dossier temporaire. À la fin, aucun verrou ne doit rester (`restic list locks` vide, sinon `restic unlock`). '
+            + 'Le nombre de sauvegardes gardées suit les Réglages du serveur (par défaut 7 jours, 4 semaines, 6 mois) : une seule par jour est gardée. '
+            + 'N\'affiche jamais le mot de passe du dépôt.',
     },
     {
         id: 'nettoyage',

@@ -100,6 +100,43 @@ adapter('/usr/local/bin/wintg-sauvegarde', [
     ('restic forget --quiet --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6',
      'restic forget --quiet --prune --group-by paths,tags --keep-daily "$JOURS" --keep-weekly "$SEMAINES" --keep-monthly "$MOIS"'),
 ])
+
+# Bases SQLite des sites (la base du panneau…) : copie cohérente avec « .backup » (10 nov. 2026). Copiée telle quelle
+# pendant une écriture, une base SQLite peut être restaurée abîmée.
+s = '/usr/local/bin/wintg-sauvegarde'
+t = open(s, encoding='utf-8').read()
+if 'Bases SQLite' in t:
+    print(f'{s} : SQLite déjà sauvegardé')
+else:
+    ancre = 'CHEMINS="/etc /srv/sites $DUMP'
+    if t.count(ancre) != 1:
+        raise SystemExit(f'{s} : texte attendu introuvable : {ancre}')
+    bloc = ('# Bases SQLite des sites (le panneau...) : copie cohérente, même si elles sont écrites pendant la sauvegarde\n'
+            "while IFS= read -r -d '' f; do\n"
+            '  sqlite3 "$f" ".backup \'$DUMP/sqlite_$(echo "${f#/srv/sites/}" | tr / _)\'" || erreurs=$((erreurs+1))\n'
+            "done < <(find /srv/sites -name '*.sqlite' -type f -not -path '*/vendor/*' -not -path '*/node_modules/*' -print0 2>/dev/null)\n")
+    shutil.copy2(s, s + time.strftime('.avant-%Y%m%d-%H%M'))
+    open(s, 'w', encoding='utf-8').write(t.replace(ancre, bloc + ancre, 1))
+    print(f'{s} : SQLite ajouté')
+
+# Caches des outils (Trivy 3 Go, navigateur de test, modèles nuclei…) : jamais sauvegardés ; cache de restic à part (10 nov. 2026)
+t = open(s, encoding='utf-8').read()
+if 'RESTIC_CACHE_DIR' in t:
+    print(f'{s} : caches déjà exclus')
+else:
+    for avant, apres in [
+        ('export RESTIC_REPOSITORY=/srv/sauvegardes/restic RESTIC_PASSWORD_FILE=/etc/wintg/restic.pass\n',
+         'export RESTIC_REPOSITORY=/srv/sauvegardes/restic RESTIC_PASSWORD_FILE=/etc/wintg/restic.pass RESTIC_CACHE_DIR=/var/cache/restic\n'),
+        ("--exclude '*/node_modules/*' --tag nuit",
+         "--exclude '*/node_modules/*' --exclude '/home/*/.cache' --exclude '/home/*/.npm' --exclude '/home/*/.composer/cache' "
+         "--exclude '/home/*/.claude/remote' --exclude '/home/wintg/nuclei-templates' --tag nuit"),
+    ]:
+        if t.count(avant) != 1:
+            raise SystemExit(f'{s} : texte attendu introuvable : {avant[:60]}')
+        t = t.replace(avant, apres)
+    shutil.copy2(s, s + time.strftime('.avant-%Y%m%d-%H%M%S'))
+    open(s, 'w', encoding='utf-8').write(t)
+    print(f'{s} : caches exclus')
 PY
 bash -n /usr/local/bin/wintg-sante
 bash -n /usr/local/bin/wintg-sauvegarde
