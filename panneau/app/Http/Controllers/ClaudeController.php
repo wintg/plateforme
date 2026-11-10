@@ -3,21 +3,29 @@
 namespace App\Http\Controllers;
 
 use App\Models\Reglage;
-use App\Services\Alerte;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /**
  * Le volet Claude : le panneau relaie vers le service local wintg-claude (127.0.0.1:7801, Agent SDK sous l'utilisateur wintg).
- * Une seule discussion, partagée par tous les administrateurs. La clé API Claude part du panneau à chaque message
- * (chiffrée dans la base, jamais affichée).
+ * Une seule discussion, partagée par tous les administrateurs. La clé API Claude (chiffrée dans la base, jamais affichée)
+ * part avec les messages et chaque minute (battement), pour les tâches planifiées.
  */
 class ClaudeController extends Controller
 {
     public const CLE = 'claude_cle';
+
+    public const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+    public const MODES = ['default', 'acceptEdits', 'plan', 'auto'];
+
+    public const FREQUENCES = ['semaine', '2semaines', 'mois'];
 
     private function service(int $delai = 15): PendingRequest
     {
@@ -28,78 +36,87 @@ class ClaudeController extends Controller
             ->timeout($delai);
     }
 
-    private function horsService(string $quoi, \Throwable|string $raison)
+    private function horsService(string $quoi, \Throwable $raison)
     {
-        Log::warning("Service Claude ($quoi) : ".(is_string($raison) ? $raison : $raison->getMessage()));
+        Log::warning("Service Claude ($quoi) : ".$raison->getMessage());
 
         return response()->json(['erreur' => 'Le service Claude ne répond pas. Réessayez dans un instant.'], 503);
     }
 
-    /** Le fil : les nouveaux événements depuis le numéro donné, ce que Claude est en train d'écrire, s'il travaille. */
+    /** Relais simple vers le service (réponse JSON telle quelle, codes d'erreur traduits). */
+    private function relais(string $methode, string $chemin, array $donnees = [], int $delai = 15)
+    {
+        try {
+            $r = $methode === 'GET' ? $this->service($delai)->get($chemin, $donnees) : $this->service($delai)->post($chemin, $donnees);
+        } catch (ConnectionException $e) {
+            return $this->horsService($chemin, $e);
+        }
+        $statut = $r->successful() ? 200 : match ($r->status()) { 400 => 422, 404 => 404, 409 => 409, default => 502 };
+
+        return response()->json($r->json() ?? ['erreur' => 'Réponse illisible du service.'], $statut);
+    }
+
+    private function cle(): ?string
+    {
+        return Reglage::secret(self::CLE);
+    }
+
+    private function sansCle()
+    {
+        return response()->json(['erreur' => 'La clé API Claude manque (php artisan panneau:claude-cle sur le serveur).'], 409);
+    }
+
+    /** Le fil : nouveaux événements, ce que Claude écrit, s'il travaille, les réglages communs, la tâche en cours. */
     public function fil(Request $request)
     {
-        $depuis = max(0, (int) $request->query('depuis', 0));
-        $base = ['cle' => Reglage::existe(self::CLE), 'service' => false, 'evenements' => [], 'brouillon' => '', 'occupe' => false, 'attente' => 0];
+        $base = ['cle' => Reglage::existe(self::CLE), 'service' => false, 'evenements' => [], 'brouillon' => '', 'occupe' => false, 'attente' => 0, 'reglages' => null, 'tache' => null];
         try {
-            $r = $this->service(8)->get('/evenements', ['depuis' => $depuis]);
+            $r = $this->service(8)->get('/evenements', ['depuis' => max(0, (int) $request->query('depuis', 0))]);
         } catch (ConnectionException) {
             return response()->json($base);
         }
         if (! $r->ok()) {
             return response()->json($base);
         }
-        $d = $r->json();
 
-        return response()->json([
-            ...$base,
-            'service' => true,
-            'evenements' => $d['evenements'] ?? [],
-            'brouillon' => (string) ($d['brouillon'] ?? ''),
-            'occupe' => (bool) ($d['occupe'] ?? false),
-            'attente' => (int) ($d['attente'] ?? 0),
-        ]);
+        return response()->json([...$base, ...array_intersect_key($r->json() ?? [], $base), 'service' => true, 'cle' => $base['cle']]);
     }
 
-    /** Un message pour Claude (texte et jusqu'à 5 images), signé du nom de l'administrateur. */
+    /** Un message pour Claude : texte et jusqu'à 10 fichiers de tout type, signé du nom de l'administrateur. */
     public function envoyer(Request $request)
     {
         $request->validate([
             'texte' => ['nullable', 'string', 'max:20000'],
-            'images' => ['nullable', 'array', 'max:5'],
-            'images.*' => ['file', 'mimetypes:image/png,image/jpeg,image/gif,image/webp', 'max:5120'],
+            'fichiers' => ['nullable', 'array', 'max:10'],
+            'fichiers.*' => ['file', 'max:20480'],
         ], [
-            'images.max' => '5 images au plus.',
-            'images.*.mimetypes' => 'Images PNG, JPEG, GIF ou WebP seulement.',
-            'images.*.max' => 'Une image fait 5 Mo au plus.',
+            'fichiers.max' => '10 fichiers au plus.',
+            'fichiers.*.max' => 'Un fichier fait 20 Mo au plus.',
+            'fichiers.*.file' => 'Un fichier n\'a pas pu être envoyé.',
         ]);
 
         $texte = trim((string) $request->input('texte', ''));
-        $fichiers = $request->file('images', []);
+        $fichiers = $request->file('fichiers', []);
         if ($texte === '' && ! $fichiers) {
             return response()->json(['erreur' => 'Écrivez un message.'], 422);
         }
-        $cle = Reglage::secret(self::CLE);
+        $cle = $this->cle();
         if (! $cle) {
-            return response()->json(['erreur' => "Ajoutez d'abord la clé API Claude dans la vue d'ensemble."], 409);
+            return $this->sansCle();
         }
 
-        $images = array_map(fn ($f) => ['media_type' => $f->getMimeType(), 'data' => base64_encode($f->get())], $fichiers);
-        try {
-            $r = $this->service(40)->post('/message', [
-                'texte' => $texte,
-                'auteur' => $request->user()->affiche(),
-                'cle' => $cle,
-                'images' => $images,
-            ]);
-        } catch (ConnectionException $e) {
-            return $this->horsService('message', $e);
-        }
+        $joints = array_map(fn ($f) => [
+            'nom' => $f->getClientOriginalName(),
+            'type' => $f->getMimeType(),
+            'data' => base64_encode($f->get()),
+        ], $fichiers);
 
-        return $r->ok() ? response()->json(['ok' => true])
-            : response()->json(['erreur' => $r->json('erreur') ?: "Le message n'est pas parti."], $r->status() === 400 ? 422 : 502);
+        return $this->relais('POST', '/message', [
+            'texte' => $texte, 'auteur' => $request->user()->affiche(), 'cle' => $cle, 'fichiers' => $joints,
+        ], 120);
     }
 
-    /** Réponse d'un administrateur à une demande de Claude : autoriser / refuser une action, ou répondre à ses questions. */
+    /** Réponse d'un administrateur à une demande de Claude : autoriser / refuser, ou répondre à ses questions. */
     public function decision(Request $request)
     {
         $d = $request->validate([
@@ -108,29 +125,131 @@ class ClaudeController extends Controller
             'reponses' => ['nullable', 'array', 'max:10'],
             'reponses.*' => ['string', 'max:2000'],
         ]);
-        try {
-            $r = $this->service()->post('/decision', [...$d, 'par' => $request->user()->affiche()]);
-        } catch (ConnectionException $e) {
-            return $this->horsService('décision', $e);
-        }
 
-        return $r->ok() ? response()->json(['ok' => true])
-            : response()->json(['erreur' => $r->json('erreur') ?: 'Réponse non prise en compte.'], $r->status() === 404 ? 409 : 502);
+        return $this->relais('POST', '/decision', [...$d, 'par' => $request->user()->affiche()]);
     }
 
-    /** Arrêter Claude au milieu de son travail. */
     public function arreter(Request $request)
     {
-        try {
-            $this->service()->post('/arreter', ['par' => $request->user()->affiche()]);
-        } catch (ConnectionException $e) {
-            return $this->horsService('arrêt', $e);
-        }
-
-        return response()->json(['ok' => true]);
+        return $this->relais('POST', '/arreter', ['par' => $request->user()->affiche()]);
     }
 
-    /** Une image envoyée dans la discussion. */
+    /** Modèle, effort, mode d'autorisation, mémoire : communs à tous les administrateurs. */
+    public function reglages(Request $request)
+    {
+        $d = $request->validate([
+            'modele' => ['nullable', 'string', 'max:80', 'regex:/^claude-[a-z0-9.\-]+$/'],
+            'libelle' => ['nullable', 'string', 'max:80'],
+            'effort' => ['nullable', 'in:'.implode(',', self::EFFORTS)],
+            'mode' => ['nullable', 'in:'.implode(',', self::MODES)],
+            'memoire' => ['nullable', 'boolean'],
+            'sensibles' => ['nullable', 'boolean'],
+        ]);
+        foreach (['memoire', 'sensibles'] as $b) {
+            if (array_key_exists($b, $d) && $d[$b] !== null) {
+                $d[$b] = (bool) $d[$b];
+            }
+        }
+
+        return $this->relais('POST', '/reglages', [...array_filter($d, fn ($v) => $v !== null), 'par' => $request->user()->affiche()]);
+    }
+
+    /** Les modèles disponibles, lus par l'API d'Anthropic (gardés une heure). */
+    public function modeles()
+    {
+        $cle = $this->cle();
+        if (! $cle) {
+            return $this->sansCle();
+        }
+        $liste = Cache::get('claude-modeles');
+        if (! $liste) {
+            try {
+                $r = $this->service(20)->post('/modeles', ['cle' => $cle]);
+            } catch (ConnectionException $e) {
+                return $this->horsService('modèles', $e);
+            }
+            $liste = $r->ok() ? ($r->json('modeles') ?? []) : [];
+            if (! $liste) {
+                return response()->json(['erreur' => $r->json('erreur') ?: 'Liste des modèles indisponible.'], 502);
+            }
+            Cache::put('claude-modeles', $liste, 3600);
+        }
+
+        return response()->json(['modeles' => $liste]);
+    }
+
+    public function utilisation()
+    {
+        return $this->relais('GET', '/utilisation');
+    }
+
+    public function taches()
+    {
+        return $this->relais('GET', '/taches');
+    }
+
+    public function modifierTache(Request $request, string $id)
+    {
+        $d = $request->validate([
+            'actif' => ['nullable', 'boolean'],
+            'frequence' => ['nullable', 'in:'.implode(',', self::FREQUENCES)],
+        ]);
+        $d = array_filter($d, fn ($v) => $v !== null);
+        if (isset($d['actif'])) {
+            $d['actif'] = (bool) $d['actif'];
+        }
+
+        return $this->relais('POST', '/taches/modifier', [...$d, 'id' => $id, 'par' => $request->user()->affiche()]);
+    }
+
+    public function lancerTache(Request $request, string $id)
+    {
+        $cle = $this->cle();
+
+        return $cle ? $this->relais('POST', '/taches/lancer', ['id' => $id, 'cle' => $cle, 'par' => $request->user()->affiche()]) : $this->sansCle();
+    }
+
+    public function arreterTache(Request $request)
+    {
+        return $this->relais('POST', '/taches/arreter', ['par' => $request->user()->affiche()]);
+    }
+
+    public function memoire()
+    {
+        return $this->relais('GET', '/memoire');
+    }
+
+    public function genererMemoire(Request $request)
+    {
+        $cle = $this->cle();
+
+        return $cle ? $this->relais('POST', '/memoire/generer', ['cle' => $cle, 'par' => $request->user()->affiche()]) : $this->sansCle();
+    }
+
+    /** Un fichier joint (envois/) ou créé par Claude (sorties/). Les en-têtes de Caddy l'isolent (bac à sable). */
+    public function fichier(Request $request, string $id)
+    {
+        abort_unless(preg_match('#^(envois|sorties)/[^\x00-\x1f\x5c]+$#u', $id) && ! str_contains($id, '..'), 404);
+        try {
+            $r = $this->service(60)->get('/fichier', ['id' => $id]);
+        } catch (ConnectionException) {
+            abort(503);
+        }
+        abort_unless($r->ok(), 404);
+        $type = $r->header('Content-Type') ?: 'application/octet-stream';
+        $affichable = preg_match('#^(image/(png|jpeg|gif|webp|svg\+xml)|text/(html|plain|csv|markdown)|application/(json|pdf))#', $type);
+        $nom = preg_replace('/^[a-f0-9]{8}-/', '', basename($id));
+        $disposition = ($affichable && ! $request->boolean('telecharger')) ? 'inline' : 'attachment';
+
+        return response($r->body(), 200, [
+            'Content-Type' => $type,
+            'Content-Disposition' => HeaderUtils::makeDisposition($disposition, $nom, preg_replace('/[^A-Za-z0-9._\-]+/', '_', Str::ascii($nom)) ?: 'fichier'),
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Une image envoyée avec la première version du volet. */
     public function image(string $nom)
     {
         abort_unless(preg_match('/^[a-f0-9-]{36}\.(png|jpg|gif|webp)$/', $nom), 404);
@@ -146,21 +265,5 @@ class ClaudeController extends Controller
             'Cache-Control' => 'private, max-age=86400',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-    }
-
-    /** Section provisoire de la vue d'ensemble : coller la clé API Claude (gardée chiffrée, jamais réaffichée). */
-    public function poserCle(Request $request)
-    {
-        $request->validate([
-            'cle' => ['required', 'string', 'min:30', 'max:300', 'regex:/^sk-ant-[A-Za-z0-9_\-]+$/'],
-        ], [
-            'cle.required' => 'Collez la clé API.',
-            'cle.min' => 'Cette clé est trop courte.',
-            'cle.regex' => 'Une clé API Claude commence par « sk-ant- ».',
-        ]);
-        Reglage::poserSecret(self::CLE, $request->input('cle'), $request->user());
-        Alerte::envoyer('🔑 Clé API Claude enregistrée par <b>'.Alerte::e($request->user()->affiche()).'</b>');
-
-        return redirect()->route('tableau')->with('toast', 'Clé API Claude enregistrée.');
     }
 }

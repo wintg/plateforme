@@ -38,12 +38,13 @@ User=wintg
 Group=wintg
 WorkingDirectory=/home/wintg/projets
 EnvironmentFile=/etc/wintg/claude-agent.env
+EnvironmentFile=-/etc/wintg/telegram.env
 Environment=HOME=/home/wintg NODE_ENV=production WINTG_CLAUDE_PORT=7801 WINTG_CLAUDE_CWD=/home/wintg/projets
 ExecStart=/usr/bin/node /opt/wintg-claude/agent.mjs
 Restart=always
 RestartSec=3
 TimeoutStopSec=15
-MemoryMax=3G
+MemoryMax=6G
 
 [Install]
 WantedBy=multi-user.target
@@ -51,10 +52,10 @@ EOF
 systemctl daemon-reload
 systemctl enable wintg-claude -q
 
-# --- PHP du panneau : des images peuvent être envoyées à Claude (5 au plus) ---
+# --- PHP du panneau : jusqu'à 10 fichiers de 20 Mo par message ---
 P=/etc/php/8.4/fpm/pool.d/panneau.conf
-sed -i 's|^php_admin_value\[upload_max_filesize\].*|php_admin_value[upload_max_filesize] = 6M|; s|^php_admin_value\[post_max_size\].*|php_admin_value[post_max_size] = 32M|' "$P"
-grep -q 'max_file_uploads' "$P" || echo 'php_admin_value[max_file_uploads] = 6' >> "$P"
+sed -i 's|^php_admin_value\[upload_max_filesize\].*|php_admin_value[upload_max_filesize] = 20M|; s|^php_admin_value\[post_max_size\].*|php_admin_value[post_max_size] = 64M|' "$P"
+grep -q 'max_file_uploads' "$P" || echo 'php_admin_value[max_file_uploads] = 12' >> "$P"
 systemctl reload php8.4-fpm
 
 echo "OK service Claude installé (démarrage par deploy.sh)"

@@ -23,9 +23,9 @@ request_slowlog_timeout = 5s
 slowlog = /var/log/php8.4-fpm-panneau-lent.log
 php_admin_value[open_basedir] = /srv/sites/wintg.org/:/tmp/:/proc/meminfo:/proc/loadavg:/proc/uptime:/proc/cpuinfo
 php_admin_value[disable_functions] = exec,shell_exec,system,passthru,popen,proc_open,pcntl_exec
-php_admin_value[upload_max_filesize] = 6M
-php_admin_value[post_max_size] = 32M
-php_admin_value[max_file_uploads] = 6
+php_admin_value[upload_max_filesize] = 20M
+php_admin_value[post_max_size] = 64M
+php_admin_value[max_file_uploads] = 12
 php_admin_flag[expose_php] = off
 php_admin_value[error_log] = /srv/sites/wintg.org/app/storage/logs/php.log
 EOF
@@ -61,11 +61,20 @@ wintg.org {
 	import commun
 	header {
 		X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex"
-		X-Frame-Options "DENY"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
+	}
+	@page not path /claude/fichier/*
+	header @page {
+		X-Frame-Options "DENY"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+	}
+	# Fichiers créés par Claude : affichés dans le volet, isolés (voir serveur/claude-outils.sh)
+	@fichier path /claude/fichier/*
+	header @fichier {
+		X-Frame-Options "SAMEORIGIN"
+		Content-Security-Policy "sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
 	}
 	@statique path /css/* /js/* /fonts/* /img/* /favicon.svg
 	header @statique Cache-Control "public, max-age=604800"

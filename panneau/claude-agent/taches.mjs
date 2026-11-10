@@ -1,0 +1,81 @@
+// Les tâches planifiées de Claude sur wintg-fr1 : une fois par semaine, toutes les deux semaines ou une fois par mois
+// (jamais chaque jour, pour ne pas consommer). Heures en UTC (= heure de Lomé), la nuit, quand personne ne travaille.
+
+export const FREQUENCES = { semaine: 7, '2semaines': 14, mois: 30 };
+
+const COMMUN = [
+    'Tâche planifiée, lancée seule la nuit : aucun administrateur ne regarde en direct.',
+    'Ne touche qu\'à CE serveur (wintg-fr1, 2.24.63.55, et les sites qu\'il héberge). Jamais une autre machine.',
+    'Avant de modifier un fichier de configuration, garde une copie (fichier.avant-AAAAMMJJ). Après, valide (caddy validate, php-fpm -t, nginx -t, sshd -t…), recharge le service et vérifie qu\'il répond.',
+    'Ne redémarre jamais le serveur toi-même. Ne coupe jamais le pare-feu ni l\'accès SSH (port 52022).',
+    'Économise : commandes courtes, sorties filtrées (| tail, --quiet, grep), pas de relecture inutile.',
+    'Termine par un RAPPORT court en français, pour des gens qui lisent peu : une ligne de bilan, puis des puces "✅ fait", "⚠️ à décider", "❌ problème". Pas de jargon inutile, pas de secret (mot de passe, clé, jeton) dans le rapport.',
+].join('\n');
+
+export const TACHES_DEFAUT = [
+    {
+        id: 'securite',
+        nom: 'Sécurité et test d\'intrusion',
+        frequence: 'semaine', jour: 2, heure: '02:00',
+        modele: 'claude-opus-5-5', effort: 'high', budget: 4,
+        consigne: 'Fais un audit de sécurité complet de ce serveur et un test d\'intrusion (de l\'extérieur vers 2.24.63.55 et ses domaines, et de l\'intérieur), avec la compétence test-intrusion-wintg. Chaque faille trouvée : corrige-la tout de suite si la correction est sûre (compétence intervention-serveur), sinon explique ce qu\'il faut décider.',
+    },
+    {
+        id: 'mises-a-jour',
+        nom: 'Mises à jour de sécurité',
+        frequence: 'semaine', jour: 4, heure: '02:30',
+        modele: 'claude-sonnet-5-5', effort: 'medium', budget: 1.5,
+        consigne: 'Regarde les mises à jour en attente (apt, Caddy, PHP, Node, images Docker utilisées). Installe seulement les mises à jour de SÉCURITÉ des paquets apt (jamais de changement de version majeure), puis vérifie que tous les services et sites répondent encore. Dis si un redémarrage du serveur est nécessaire (ne le fais pas).',
+    },
+    {
+        id: 'sauvegardes',
+        nom: 'Contrôle des sauvegardes',
+        frequence: '2semaines', jour: 3, heure: '03:00',
+        modele: 'claude-sonnet-5-5', effort: 'low', budget: 1,
+        consigne: 'Vérifie les sauvegardes restic faites par wintg-sauvegarde : la dernière a moins de 26 h, `restic check` passe (sans relire toutes les données), et une restauration marche (restaure un petit fichier témoin dans /tmp, compare-le, puis efface-le). N\'affiche jamais le mot de passe du dépôt.',
+    },
+    {
+        id: 'nettoyage',
+        nom: 'Nettoyage et espace disque',
+        frequence: 'mois', jour: 1, heure: '03:00',
+        modele: 'claude-sonnet-5-5', effort: 'low', budget: 1,
+        consigne: 'Libère de l\'espace sans risque : journaux du système de plus de 30 jours (journalctl --vacuum-time=30d), cache apt, caches npm et composer, fichiers de plus de 7 jours dans /tmp, envois du panneau de plus de 90 jours dans /home/wintg/projets/envois. Ne supprime jamais une base de données, une sauvegarde, un site ni un fichier de sorties/. Donne la place gagnée.',
+    },
+    {
+        id: 'performance',
+        nom: 'Vitesse des sites',
+        frequence: 'mois', jour: 15, heure: '03:00',
+        modele: 'claude-sonnet-5-5', effort: 'medium', budget: 2,
+        consigne: 'Mesure la vitesse des sites hébergés ici (temps de réponse, TTFB, HTTP/3, compression, cache des fichiers) et l\'état de PHP-FPM, OPcache, Redis, MariaDB (requêtes lentes) et Caddy. Applique seulement les réglages sûrs qui réduisent la latence, et mesure avant/après.',
+    },
+    {
+        id: 'memoire',
+        nom: 'Mémoire de Claude',
+        frequence: 'mois', jour: 28, heure: '04:00',
+        modele: 'claude-haiku-5-5', effort: 'low', budget: 0.5,
+        consigne: 'Mets à jour ta mémoire à partir des échanges du mois ci-dessous : décisions prises, préférences des administrateurs, état du serveur, problèmes connus. Retire ce qui est dépassé. Jamais de secret.',
+    },
+];
+
+/** Le prochain passage d'une tâche, après `apres` (Date). jour = 1 (lundi) … 7 (dimanche), ou jour du mois (1-28). */
+export function prochaine(t, apres = new Date()) {
+    const [h, m] = String(t.heure || '03:00').split(':').map(Number);
+    const d = new Date(Date.UTC(apres.getUTCFullYear(), apres.getUTCMonth(), apres.getUTCDate(), h || 0, m || 0));
+    if (t.frequence === 'mois') {
+        d.setUTCDate(Math.min(28, Math.max(1, t.jour || 1)));
+        if (d <= apres) d.setUTCMonth(d.getUTCMonth() + 1);
+        return d;
+    }
+    const voulu = ((t.jour || 1) % 7); // getUTCDay : 0 = dimanche
+    while (d.getUTCDay() !== voulu || d <= apres) d.setUTCDate(d.getUTCDate() + 1);
+    // Toutes les deux semaines : au moins 13 jours après le dernier passage
+    if (t.frequence === '2semaines' && t.derniere?.date) {
+        const limite = new Date(new Date(t.derniere.date).getTime() + 13 * 864e5);
+        while (d < limite) d.setUTCDate(d.getUTCDate() + 7);
+    }
+    return d;
+}
+
+export function consigneTache(t, extrait = '') {
+    return `${COMMUN}\n\nTâche : ${t.nom}\n${t.consigne}${extrait ? `\n\nÉchanges récents du panneau :\n${extrait}` : ''}`;
+}

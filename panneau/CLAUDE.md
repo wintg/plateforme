@@ -20,16 +20,24 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   (`resources/css/app.css`) + Alpine en version CSP (`resources/js/app.js`, composants `Alpine.data`, attributs = noms de
   propriétés/méthodes seulement), compilés par Vite sur le serveur. Icônes Heroicons (`<x-heroicon-o-… />`).
   Pas de `<select>` ni d'`alert/confirm` : fenêtres `<dialog>`.
-- **Volet Claude** (bouton en haut à droite, sur toutes les pages) : UNE discussion partagée par tous les administrateurs
-  avec Claude sur le serveur. Service local `claude-agent/agent.mjs` (Agent SDK, figé) installé dans `/opt/wintg-claude`,
-  unité systemd `wintg-claude` sous l'utilisateur `wintg` (dossier `/home/wintg/projets`), écoute 127.0.0.1:7801 avec un
-  secret partagé (`/etc/wintg/claude-agent.env` + `CLAUDE_AGENT_SECRET` du .env ; installation : `serveur/claude-agent.sh`).
-  Fil gardé dans `/home/wintg/.wintg-claude/fil.jsonl` (+ images), session reprise après redémarrage. Lire est libre (sauf
-  secrets : .env, /etc/wintg, /proc, .ssh…), toute commande ou modification attend « Autoriser » dans le volet.
-  `ClaudeController` relaie (fil, message + 5 images, décision, arrêt, image) ; le fil est dessiné par
-  `resources/js/claude.js` (textContent seulement, petit Markdown maison). La clé API Claude est collée dans la vue
-  d'ensemble (carte PROVISOIRE, table `reglages`, chiffrée avec APP_KEY, jamais réaffichée) et part avec chaque message.
-  Les discussions de l'application Claude (environnement SSH) ne sont PAS dans ce volet.
+- **Volet Claude** (bouton en haut à droite, sur toutes les pages ; « Utilisation » à côté quand il est ouvert) : UNE discussion
+  partagée par tous les administrateurs avec Claude sur le serveur. Service `claude-agent/` (agent.mjs + garde.mjs + taches.mjs,
+  Agent SDK 0.3.311, connecteurs Context7 et Playwright, paquets figés avec `npm install --before` = 2 semaines au moins) dans
+  `/opt/wintg-claude`, unité `wintg-claude` sous `wintg` (dossier `/home/wintg/projets`, plan `CLAUDE.md` = `claude-agent/CLAUDE.projets.md`,
+  compétences `claude-agent/competences/` + officielles pdf/docx/xlsx/pptx/webapp-testing/frontend-design), 127.0.0.1:7801 + secret
+  partagé. Installation : `serveur/claude-agent.sh` puis `serveur/claude-outils.sh` (nmap, nikto, testssl, Python, Chromium, Caddy).
+  - Clé API : chiffrée dans `reglages` ; se change par `php artisan panneau:claude-cle` (saisie cachée) ; redonnée au service chaque
+    minute (`panneau:claude-battement`) pour les tâches de nuit. Plus de carte dans la vue d'ensemble.
+  - « + » : photo (caméra), images, fichiers de tout type (10 × 20 Mo) dans `envois/` ; Claude crée ses fichiers dans `sorties/`
+    (images/SVG affichés, HTML dans un bac à sable : en-têtes Caddy sur `/claude/fichier/*`).
+  - Réglages communs : modèle (lus par l'API), effort, autorisations (Manuel, Accepter les modifications, Plan, Auto), mémoire
+    (+ sujets sensibles, générer). Message signalé (refus) = bascule Opus ↔ Sonnet et nouvel essai.
+  - Garde-fous (garde.mjs, crochets PreToolUse/PostToolUse) : interdits (rm -rf /, curl|sh, couper le pare-feu…), accord
+    obligatoire quel que soit le mode (redémarrage, SSH, comptes, secrets, envoi de données), contenu web lu = accord pour la suite.
+  - Tâches (semaine / 2 semaines / mois, jamais chaque jour) : sécurité + test d'intrusion (mardi 2 h), mises à jour (jeudi), sauvegardes,
+    nettoyage, vitesse, mémoire ; mode Auto, budget par passage, accord attendu 30 min (Telegram), rapport dans le fil + Telegram.
+  - Consommation : `conso.jsonl` (coût et jetons par tour, par modèle, par administrateur), feuille « Utilisation ».
+  - Les discussions de l'application Claude (environnement SSH) ne sont PAS dans ce volet.
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
   base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

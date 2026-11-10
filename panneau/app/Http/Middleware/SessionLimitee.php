@@ -19,7 +19,7 @@ class SessionLimitee
     public const INACTIVITE_S = 7200;
 
     /** Les lectures automatiques du volet Claude. */
-    private const LECTURES = ['claude.fil', 'claude.image'];
+    private const LECTURES = ['claude.fil', 'claude.image', 'claude.fichier'];
 
     public function handle(Request $request, Closure $next): Response
     {

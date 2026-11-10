@@ -57,33 +57,6 @@
     </section>
 </div>
 
-{{-- Provisoire : coller la clé API Claude (gardée chiffrée, jamais réaffichée). Section retirée ensuite. --}}
-<section class="carte flex items-center gap-5">
-    <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-bord bg-carte-2"><img src="/img/claude-etincelle.svg" alt="" class="size-6"></span>
-    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h2 class="text-[0.95rem] font-semibold">Clé API Claude</h2>
-        @if ($cleClaude)
-            <p class="flex min-w-0 items-center gap-1.5 text-[0.8rem] whitespace-nowrap text-gris"><x-heroicon-o-check-circle class="size-4 shrink-0 text-vert" />
-                <span class="truncate">Enregistrée le @include('partials.date', ['d' => $cleClaude->updated_at]) · {{ $cleClaude->auteur?->affiche() ?? 'un administrateur' }}</span></p>
-        @else
-            <p class="truncate text-[0.8rem] text-gris">Chiffrée dans le panneau, personne ne la revoit.</p>
-        @endif
-    </div>
-    <form method="post" action="{{ route('claude.cle') }}" x-data="envoi" x-on:submit="envoyer" class="flex w-[27rem] shrink-0 flex-col gap-1.5" novalidate>
-        @csrf
-        <div class="flex items-center gap-3">
-            <span class="champ-boite flex-1 {{ $errors->has('cle') ? 'faux' : '' }}">
-                <x-heroicon-o-key class="size-[1.1rem] shrink-0 text-gris-2" />
-                <input type="password" name="cle" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" maxlength="300" required aria-label="Clé API Claude">
-            </span>
-            <button type="submit" x-bind:disabled="envoi" class="bouton bouton-blanc">{{ $cleClaude ? 'Remplacer' : 'Enregistrer' }}</button>
-        </div>
-        @error('cle')
-            <p class="flex items-center gap-2 text-[0.8rem] text-red-200"><x-heroicon-o-exclamation-circle class="size-4 shrink-0 text-rouge" /> {{ $message }}</p>
-        @enderror
-    </form>
-</section>
-
 <section class="carte">
     <div class="mb-3 flex items-center justify-between">
         <h2 class="text-[0.95rem] font-semibold">Dernières connexions</h2>

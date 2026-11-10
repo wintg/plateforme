@@ -165,6 +165,66 @@
   .cl-apercu { @apply relative; }
   .cl-apercu img { @apply size-[3.6rem] rounded-lg border border-bord object-cover; }
   .cl-apercu-x { @apply absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-bord-fort bg-carte-2 text-gris transition hover:text-texte; }
+  .cl-apercu-fichier { @apply relative flex h-[3.6rem] w-[12.5rem] items-center gap-2.5 rounded-lg border border-bord bg-carte-2 pr-3 pl-2.5; }
+
+  /* Fichiers dans le fil (joints et créés par Claude) */
+  .cl-joints, .cl-sorties { @apply flex flex-col gap-2; }
+  .cl-fichier { @apply flex min-w-0 items-center gap-2.5 rounded-lg border border-bord bg-carte px-2.5 py-2 text-gris transition hover:border-bord-fort hover:text-texte; }
+  .cl-fichier-icone { @apply grid size-9 shrink-0 place-items-center rounded-md bg-[#d97757]/15 text-[#e9a58c]; }
+  .cl-fichier-nom { @apply truncate text-[0.8rem] font-medium text-texte; }
+  .cl-fichier-sous { @apply truncate text-[0.68rem] text-gris-2; }
+  .cl-vue { @apply overflow-hidden rounded-xl border border-bord bg-[#0c0c0c]; }
+  .cl-vue img { @apply max-h-[24rem] w-full bg-white object-contain; }
+  .cl-vue iframe { @apply h-[24rem] w-full border-0 bg-white; }
+  .cl-vue-legende { @apply flex items-center gap-3 border-t border-bord px-3 py-2 text-[0.74rem] text-gris; }
+  .cl-lien { @apply shrink-0 text-[#e9a58c] hover:underline; }
+
+  .cl-ligne.cl-discret { @apply text-[0.72rem] text-gris-2; }
+  .cl-raison { @apply text-[0.76rem] text-[#e9a58c]; }
+  .cl-carte-tache { @apply border-bord bg-carte; }
+  .cl-carte-tache .cl-carte-tete svg { @apply text-gris; }
+  .cl-etiquette { @apply ml-auto shrink-0 rounded-full border border-bord px-2 py-0.5 text-[0.66rem] font-normal text-gris; }
+  .cl-etiquette.finie { @apply border-vert/30 text-vert; }
+  .cl-etiquette.echec, .cl-etiquette.budget { @apply border-rouge/30 text-red-200; }
+
+  /* Puces de réglage sous la saisie, menus qui montent au-dessus */
+  .cl-puce-bouton { @apply flex h-8 items-center gap-1.5 rounded-lg px-2 text-[0.74rem] whitespace-nowrap text-gris transition hover:bg-carte-2 hover:text-texte; }
+  .cl-menu { @apply absolute right-4 bottom-[calc(100%-0.5rem)] left-4 z-30 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-bord-fort bg-carte-2 p-2 shadow-2xl; }
+  .cl-menu-option { @apply flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#252525]; }
+  .cl-menu-option.actif { @apply bg-[#222]; }
+  .cl-menu-option > svg { @apply text-[#e9a58c]; }
+  .cl-menu-icone { @apply grid size-8 shrink-0 place-items-center rounded-lg border border-bord text-gris; }
+  .cl-menu-titre { @apply truncate text-[0.82rem] font-medium; }
+  .cl-menu-texte { @apply text-[0.7rem] leading-snug text-gris-2; }
+  .cl-menu-section { @apply px-2.5 pt-2.5 pb-1 text-[0.68rem] font-medium tracking-wide text-gris-2 uppercase; }
+  .cl-menu-note { @apply px-2.5 py-1.5 text-[0.7rem] leading-snug text-gris-2; }
+  .cl-menu-liste { @apply flex flex-col gap-0.5; }
+  .cl-segments { @apply flex gap-1 rounded-lg border border-bord bg-carte p-1; }
+  .cl-segment { @apply h-7 flex-1 rounded-md text-[0.72rem] whitespace-nowrap text-gris transition hover:text-texte; }
+  .cl-segment.actif { @apply bg-white font-medium text-black; }
+
+  /* Feuille qui monte en bas du volet (décollée des bords) */
+  .cl-voile { @apply absolute inset-0 z-40 flex flex-col justify-end bg-black/55 p-3 backdrop-blur-[0.1rem]; }
+  .cl-feuille { @apply flex max-h-[85%] min-h-[40%] flex-col rounded-2xl border border-bord-fort bg-carte shadow-2xl; }
+  .cl-chiffres { @apply grid grid-cols-2 gap-2; }
+  .cl-chiffre { @apply flex flex-col gap-0.5 rounded-xl border border-bord bg-surface p-3; }
+  .cl-chiffre-nom { @apply text-[0.72rem] text-gris; }
+  .cl-chiffre-valeur { @apply text-[1.35rem] leading-tight font-semibold tracking-tight; }
+  .cl-chiffre-sous { @apply truncate text-[0.68rem] text-gris-2; }
+  .cl-barres { @apply flex h-[5rem] items-end gap-[0.18rem] rounded-xl border border-bord bg-surface p-2.5; }
+  .cl-barre { @apply flex h-full flex-1 items-end rounded-[0.15rem] bg-[#1a1a1a]; }
+  .cl-barre-plein { @apply w-full rounded-[0.15rem] bg-[#d97757]; }
+  .cl-lignes { @apply flex flex-col rounded-xl border border-bord bg-surface; }
+  .cl-ligne-chiffre { @apply flex items-center justify-between gap-3 border-b border-bord px-3 py-2 text-[0.8rem] last:border-b-0; }
+  .cl-bandeau { @apply mb-2 flex items-center gap-2.5 rounded-xl border border-[#d97757]/35 bg-[#17110e] px-3 py-2 text-[0.8rem]; }
+  .cl-tache { @apply mb-2 flex flex-col gap-2.5 rounded-xl border border-bord bg-surface p-3; }
+  .cl-reglage { @apply mb-2 flex items-center gap-3 rounded-xl border border-bord bg-surface p-3; }
+  .cl-interrupteur { @apply relative h-6 w-11 shrink-0 rounded-full bg-[#333] transition disabled:opacity-40; }
+  .cl-interrupteur span { @apply absolute top-0.5 left-0.5 size-5 rounded-full bg-white transition-transform; }
+  .cl-interrupteur.actif { @apply bg-[#d97757]; }
+  .cl-interrupteur.actif span { @apply translate-x-5; }
+  .cl-memoire { @apply mb-2 rounded-xl border border-bord bg-surface p-3 text-[0.8rem]; }
+  .cl-camera { @apply aspect-[4/3] w-full rounded-xl border border-bord bg-black object-cover; }
 
 }
 

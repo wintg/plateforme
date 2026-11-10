@@ -28,10 +28,21 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         ->middleware('throttle:10,1,compte-mdp')->name('compte.mdp');
 
     // Le volet Claude (une discussion partagée par tous les administrateurs)
-    Route::get('/claude/fil', [ClaudeController::class, 'fil'])->middleware('throttle:240,1,claude-fil')->name('claude.fil');
-    Route::post('/claude/message', [ClaudeController::class, 'envoyer'])->middleware('throttle:30,1,claude-message')->name('claude.envoyer');
-    Route::post('/claude/decision', [ClaudeController::class, 'decision'])->middleware('throttle:60,1,claude-decision')->name('claude.decision');
-    Route::post('/claude/arreter', [ClaudeController::class, 'arreter'])->middleware('throttle:20,1,claude-arret')->name('claude.arreter');
-    Route::get('/claude/image/{nom}', [ClaudeController::class, 'image'])->middleware('throttle:300,1,claude-image')->name('claude.image');
-    Route::post('/claude/cle', [ClaudeController::class, 'poserCle'])->middleware('throttle:10,1,claude-cle')->name('claude.cle');
+    Route::prefix('claude')->name('claude.')->controller(ClaudeController::class)->group(function () {
+        Route::get('/fil', 'fil')->middleware('throttle:240,1,claude-fil')->name('fil');
+        Route::post('/message', 'envoyer')->middleware('throttle:30,1,claude-message')->name('envoyer');
+        Route::post('/decision', 'decision')->middleware('throttle:60,1,claude-decision')->name('decision');
+        Route::post('/arreter', 'arreter')->middleware('throttle:20,1,claude-arret')->name('arreter');
+        Route::post('/reglages', 'reglages')->middleware('throttle:30,1,claude-reglages')->name('reglages');
+        Route::get('/modeles', 'modeles')->middleware('throttle:30,1,claude-modeles')->name('modeles');
+        Route::get('/utilisation', 'utilisation')->middleware('throttle:30,1,claude-utilisation')->name('utilisation');
+        Route::get('/taches', 'taches')->middleware('throttle:60,1,claude-taches')->name('taches');
+        Route::post('/taches/arreter', 'arreterTache')->middleware('throttle:10,1,claude-tache-arret')->name('taches.arreter');
+        Route::post('/taches/{id}', 'modifierTache')->where('id', '[a-z0-9-]+')->middleware('throttle:30,1,claude-tache')->name('taches.modifier');
+        Route::post('/taches/{id}/lancer', 'lancerTache')->where('id', '[a-z0-9-]+')->middleware('throttle:10,1,claude-tache-lancer')->name('taches.lancer');
+        Route::get('/memoire', 'memoire')->middleware('throttle:30,1,claude-memoire')->name('memoire');
+        Route::post('/memoire', 'genererMemoire')->middleware('throttle:5,1,claude-memoire-gen')->name('memoire.generer');
+        Route::get('/fichier/{id}', 'fichier')->where('id', '.+')->middleware('throttle:300,1,claude-fichier')->name('fichier');
+        Route::get('/image/{nom}', 'image')->middleware('throttle:300,1,claude-image')->name('image');
+    });
 });

@@ -1,43 +1,80 @@
 // Le volet Claude du panneau : une seule discussion partagée par tous les administrateurs, avec Claude sur le serveur.
-// Le fil est construit ici, élément par élément (textContent seulement : rien de ce qui arrive n'est lu comme du HTML).
-// Compatible avec la version CSP d'Alpine : les attributs des pages ne citent que des noms de propriétés ou de méthodes.
+// Le fil, les menus et les feuilles sont construits ici, élément par élément (textContent seulement : rien de ce qui
+// arrive n'est lu comme du HTML). Compatible avec la version CSP d'Alpine : les pages ne citent que des noms.
 
-const MAX_IMAGES = 5;
+const MAX_FICHIERS = 10;
+const POIDS_MAX = 20 * 1024 * 1024;
 const COTE_MAX = 1568; // au-delà, Claude réduit l'image de toute façon
-const POIDS_MAX = 3.5 * 1024 * 1024;
 
+const MODES = {
+    default: ['Manuel', 'Claude demande avant chaque commande ou modification.'],
+    acceptEdits: ['Accepter les modifications', 'Les fichiers se modifient sans demander, les commandes demandent.'],
+    plan: ['Plan', 'Claude lit et propose un plan, sans rien toucher.'],
+    auto: ['Auto', 'Claude décide seul et demande en cas de doute.'],
+};
+const EFFORTS = { low: 'Faible', medium: 'Moyen', high: 'Élevé', xhigh: 'Très élevé', max: 'Max' };
+const FREQUENCES = { semaine: 'Semaine', '2semaines': '2 semaines', mois: 'Mois' };
+const ETATS_TACHE = { lancee: 'En cours', finie: 'Terminée', budget: 'Budget atteint', echec: 'Échec', arretee: 'Arrêtée' };
+
+// ---------- Petits outils ----------
 function el(balise, classe, texte) {
     const n = document.createElement(balise);
     if (classe) n.className = classe;
     if (texte !== undefined && texte !== null) n.textContent = texte;
     return n;
 }
-
 function icone(nom) {
     const t = document.querySelector(`template[data-icone="${nom}"]`);
     return t ? t.content.firstElementChild.cloneNode(true) : el('span');
 }
-
-function jeton() {
-    return document.querySelector('meta[name="csrf-token"]')?.content || '';
+function bouton(classe, contenu, action) {
+    const b = el('button', classe);
+    b.type = 'button';
+    for (const c of [].concat(contenu)) b.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    if (action) b.addEventListener('click', action);
+    return b;
 }
-
+const jeton = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+const rem = (px) => px / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 function heure(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    const auj = new Date();
-    const memeJour = d.toDateString() === auj.toDateString();
     const h = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    return memeJour ? h : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${h}`;
+    return d.toDateString() === new Date().toDateString() ? h : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${h}`;
 }
-
-function rem(px) {
-    return px / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+const dateLongue = (iso) => new Date(iso).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+const argent = (n) => `${Number(n || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 0.1 ? 3 : 2 })} $`;
+function jetons(n) {
+    if (n >= 1e6) return `${(n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M`;
+    if (n >= 1e3) return `${Math.round(n / 1e3).toLocaleString('fr-FR')} k`;
+    return String(n || 0);
+}
+function taille(o) {
+    if (o >= 1024 * 1024) return `${(o / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`;
+    return `${Math.max(1, Math.round(o / 1024))} Ko`;
+}
+const lienFichier = (id, telecharger) => `/claude/fichier/${String(id).split('/').map(encodeURIComponent).join('/')}${telecharger ? '?telecharger=1' : ''}`;
+function iconeFichier(type, nom) {
+    const ext = String(nom).split('.').pop().toLowerCase();
+    if (/^image\//.test(type)) return 'image';
+    if (/^video\//.test(type)) return 'video';
+    if (/^audio\//.test(type)) return 'son';
+    if (['csv', 'xlsx', 'xls', 'ods'].includes(ext)) return 'tableur';
+    if (['zip', 'gz', 'tgz', 'tar', 'rar', '7z', 'zst'].includes(ext)) return 'archive';
+    if (['js', 'mjs', 'ts', 'php', 'py', 'sh', 'json', 'html', 'css', 'sql', 'yml', 'yaml', 'conf', 'caddy', 'xml', 'env'].includes(ext)) return 'code';
+    return 'fichier';
+}
+const extension = (nom) => (String(nom).includes('.') ? String(nom).split('.').pop().toUpperCase().slice(0, 5) : 'FICHIER');
+const estImage = (type) => /^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(type);
+function nomModele(id, liste) {
+    const trouve = (liste || []).find((m) => m.id === id);
+    if (trouve) return trouve.nom.replace(/^Claude\s+/i, '');
+    return String(id || '').replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2').replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 }
 
 // ---------- Un petit Markdown sûr (DOM seulement) ----------
 function enLigne(parent, texte) {
-    const motif = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\((https?:\/\/[^)\s]+)\))|(\*[^*\s\n][^*\n]*\*)/g;
+    const motif = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\(([^)\s]+)\))|(\*[^*\s\n][^*\n]*\*)/g;
     let dernier = 0;
     let m;
     while ((m = motif.exec(texte))) {
@@ -45,37 +82,34 @@ function enLigne(parent, texte) {
         if (m[1]) parent.appendChild(el('code', '', m[1].slice(1, -1)));
         else if (m[2]) parent.appendChild(el('strong', '', m[2].slice(2, -2)));
         else if (m[3]) {
-            const a = el('a', '', m[3].slice(1, m[3].indexOf('](')));
-            a.href = m[4];
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            parent.appendChild(a);
+            // Lien web : cliquable ; lien vers un fichier du serveur (mémoire…) : le texte seul
+            const texteLien = m[3].slice(1, m[3].indexOf(']('));
+            if (/^https?:\/\//.test(m[4])) {
+                const a = el('a', '', texteLien);
+                a.href = m[4];
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                parent.appendChild(a);
+            } else parent.appendChild(el('strong', '', texteLien));
         } else if (m[5]) parent.appendChild(el('em', '', m[5].slice(1, -1)));
         dernier = motif.lastIndex;
     }
     if (dernier < texte.length) parent.appendChild(document.createTextNode(texte.slice(dernier)));
 }
-
 function blocCode(langue, code) {
     const boite = el('div', 'cl-code');
     const tete = el('div', 'cl-code-tete');
     tete.appendChild(el('span', '', langue || 'code'));
-    const copier = el('button', 'cl-copier');
-    copier.type = 'button';
-    copier.appendChild(icone('copier'));
     const mot = el('span', '', 'Copier');
-    copier.appendChild(mot);
-    copier.addEventListener('click', () => {
+    tete.appendChild(bouton('cl-copier', [icone('copier'), mot], () => {
         navigator.clipboard?.writeText(code).then(() => { mot.textContent = 'Copié'; setTimeout(() => { mot.textContent = 'Copier'; }, 1500); });
-    });
-    tete.appendChild(copier);
+    }));
     boite.appendChild(tete);
     const pre = el('pre');
     pre.appendChild(el('code', '', code));
     boite.appendChild(pre);
     return boite;
 }
-
 function tableau(lignes) {
     const cellules = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
     const t = el('table');
@@ -95,7 +129,6 @@ function tableau(lignes) {
     boite.appendChild(t);
     return boite;
 }
-
 function markdown(texte) {
     const racine = el('div', 'cl-md');
     const lignes = String(texte || '').replace(/\r/g, '').split('\n');
@@ -127,8 +160,7 @@ function markdown(texte) {
             continue;
         }
         if (/^\s*([-*+]|\d+[.)])\s+/.test(ligne)) {
-            const ordonnee = /^\s*\d+[.)]\s+/.test(ligne);
-            const liste = el(ordonnee ? 'ol' : 'ul');
+            const liste = el(/^\s*\d+[.)]\s+/.test(ligne) ? 'ol' : 'ul');
             while (i < lignes.length && /^\s*([-*+]|\d+[.)])\s+/.test(lignes[i])) {
                 const li = el('li');
                 enLigne(li, lignes[i].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
@@ -168,9 +200,17 @@ const OUTILS = {
     Grep: ['chercher', 'Recherche', 'chercher dans les fichiers'],
     WebSearch: ['web', 'Recherche web', 'chercher sur internet'],
     WebFetch: ['web', 'Page web', 'ouvrir une page web'],
-    TodoWrite: ['liste', 'Plan', 'noter son plan'],
+    TodoWrite: ['liste', 'Plan de travail', 'noter son plan'],
+    Skill: ['competence', 'Compétence', 'utiliser une compétence'],
+    ExitPlanMode: ['plan', 'Plan', 'proposer un plan'],
+    Task: ['tache', 'Sous-tâche', 'lancer une sous-tâche'],
 };
-const outil = (nom) => OUTILS[nom] || ['outil', nom, `utiliser ${nom}`];
+function outil(nom) {
+    if (OUTILS[nom]) return OUTILS[nom];
+    if (String(nom).startsWith('mcp__playwright__')) return ['navigateur', 'Navigateur', 'utiliser le navigateur'];
+    if (String(nom).startsWith('mcp__context7__')) return ['docs', 'Documentation', 'lire une documentation'];
+    return ['outil', String(nom).replace(/^mcp__\w+__/, ''), `utiliser ${nom}`];
+}
 
 // ---------- Le composant ----------
 export default () => ({
@@ -183,7 +223,7 @@ export default () => ({
     nombre: 0,
     erreur: '',
     envoi: false,
-    images: [],
+    joints: [],
     glisse: false,
     enBas: true,
     minuterie: null,
@@ -194,14 +234,23 @@ export default () => ({
     premier: true,
     lecture: false,
     relire: false,
+    reglages: { modele: 'claude-opus-5-5', effort: 'medium', mode: 'default', memoire: true, sensibles: false },
+    tache: null,
+    modeles: null,
+    menuOuvert: false,
+    typeMenu: '',
+    feuilleOuverte: false,
+    typeFeuille: '',
+    titreFeuille: '',
+    flux: null,
+    rafraichirFeuille: null,
 
     init() {
         this.charger();
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.charger(); });
-        // Ouvrir le volet : on recharge tout de suite et on descend en bas du fil
-        this.$watch('claude', (ouvert) => { if (ouvert) { this.charger(); this.$nextTick(() => this.allerEnBas()); } });
+        this.$watch('claude', (ouvert) => { if (ouvert) { this.charger(); this.$nextTick(() => this.allerEnBas()); } else this.fermerFeuille(); });
     },
-    destroy() { clearTimeout(this.minuterie); },
+    destroy() { clearTimeout(this.minuterie); this.couperCamera(); },
 
     // --- états affichés ---
     get vide() { return this.nombre === 0 && !this.brouillon && !this.occupe; },
@@ -209,26 +258,28 @@ export default () => ({
     get sansCle() { return !this.cle; },
     get horsService() { return this.cle && !this.service; },
     get pasOccupe() { return !this.occupe; },
-    get pasErreur() { return !this.erreur; },
     get bloque() { return this.envoi || !this.cle; },
     get boutonBas() { return !this.enBas && this.nombre > 0; },
+    get tacheEnCours() { return !!this.tache; },
     get libelleEtat() {
         if (!this.service) return 'Hors service';
         if (this.attente) return 'Attend votre accord';
-        return this.occupe ? 'Travaille' : 'Prêt';
+        if (this.occupe) return 'Travaille';
+        return this.tache ? 'Tâche en cours' : 'Prêt';
     },
     get classePoint() {
         if (!this.service) return 'bg-rouge';
         if (this.attente) return 'bg-[#d97757]';
-        return this.occupe ? 'bg-[#d97757] cl-pulse' : 'bg-vert';
+        return this.occupe || this.tache ? 'bg-[#d97757] cl-pulse' : 'bg-vert';
     },
     get classeEtat() { return this.attente ? 'border-[#d97757]/40 text-[#e9a58c]' : ''; },
     get classeSaisie() { return this.glisse ? 'border-[#d97757]' : 'border-bord focus-within:border-white/25'; },
+    get libelleMode() { return (MODES[this.reglages.mode] || MODES.default)[0]; },
+    get libelleModele() { return `${nomModele(this.reglages.modele, this.modeles)} · ${EFFORTS[this.reglages.effort] || 'Moyen'}`; },
 
     // --- lecture du fil ---
     async charger() {
         clearTimeout(this.minuterie);
-        // Une seule lecture à la fois : si on en redemande une pendant qu'elle tourne, elle repart juste après
         if (this.lecture) { this.relire = true; return; }
         this.lecture = true;
         try {
@@ -242,8 +293,7 @@ export default () => ({
         }
         if (this.relire) { this.relire = false; this.charger(); return; }
         if (document.hidden) return;
-        const ouvert = this.claude;
-        const delai = ouvert ? (this.occupe || this.attente ? 1500 : 4000) : 12000;
+        const delai = this.claude ? (this.occupe || this.attente || this.tache ? 1500 : 4000) : 12000;
         this.minuterie = setTimeout(() => this.charger(), delai);
     },
 
@@ -252,6 +302,8 @@ export default () => ({
         this.service = !!d.service;
         this.occupe = !!d.occupe;
         this.attente = d.attente || 0;
+        if (d.reglages) this.reglages = { ...this.reglages, ...d.reglages };
+        this.tache = d.tache || null;
         window.dispatchEvent(new CustomEvent('claude-attente', { detail: this.attente }));
         const enBas = this.premier || this.estEnBas();
         for (const e of d.evenements || []) {
@@ -265,21 +317,24 @@ export default () => ({
     },
 
     // --- dessin du fil ---
-    liste() { return this.$refs.liste; },
-
     ajouter(e) {
-        const l = this.liste();
+        const l = this.$refs.liste;
         switch (e.type) {
             case 'utilisateur': l.appendChild(this.messageAdmin(e)); this.nombre++; break;
             case 'texte': l.appendChild(this.messageClaude(e.texte)); this.nombre++; break;
             case 'outil': l.appendChild(this.ligneOutil(e)); break;
-            case 'resultat': this.marquerOutil(e); break;
+            case 'resultat': if (e.erreur) this.outils[e.outil_id]?.classList.add('rate'); break;
             case 'permission': l.appendChild(this.cartePermission(e)); this.nombre++; break;
             case 'question': l.appendChild(this.carteQuestion(e)); this.nombre++; break;
             case 'decision': this.decider(e); break;
+            case 'fichiers': l.appendChild(this.blocFichiers(e.fichiers || [])); this.nombre++; break;
+            case 'tache': l.appendChild(this.carteTache(e)); this.nombre++; break;
             case 'fin': l.appendChild(this.ligneFin(e)); break;
             case 'erreur': l.appendChild(this.ligne('alerte', e.message, 'cl-ligne cl-erreur')); this.nombre++; break;
             case 'arret': l.appendChild(this.ligne('arret', `Arrêté par ${e.par}`, 'cl-ligne')); break;
+            case 'reglage': l.appendChild(this.ligne('reglage', `${e.par} · ${e.libelle}`, 'cl-ligne cl-discret')); break;
+            case 'signale': l.appendChild(this.ligne('drapeau', `Message signalé par ${nomModele(e.de, this.modeles)} : je réessaie avec ${nomModele(e.vers, this.modeles)}.`, 'cl-ligne')); break;
+            case 'consigne': l.appendChild(this.ligne('ampoule', `${e.par} · ${e.texte}`, 'cl-ligne cl-discret')); break;
             default: break;
         }
     },
@@ -291,24 +346,87 @@ export default () => ({
         tete.appendChild(el('span', '', heure(e.date)));
         bloc.appendChild(tete);
         const bulle = el('div', 'cl-bulle');
-        if (e.images?.length) {
+        const fichiers = e.fichiers || [];
+        const images = fichiers.filter((f) => estImage(f.type));
+        const autres = fichiers.filter((f) => !estImage(f.type));
+        if (images.length || e.images?.length) {
             const g = el('div', 'cl-images');
-            e.images.forEach((nom) => {
-                const a = el('a');
-                a.href = `/claude/image/${nom}`;
-                a.target = '_blank';
-                a.rel = 'noopener';
-                const img = el('img');
-                img.src = `/claude/image/${nom}`;
-                img.alt = '';
-                img.loading = 'lazy';
-                a.appendChild(img);
-                g.appendChild(a);
-            });
+            images.forEach((f) => g.appendChild(this.vignette(lienFichier(f.id), f.nom)));
+            (e.images || []).forEach((nom) => g.appendChild(this.vignette(`/claude/image/${nom}`, '')));
+            bulle.appendChild(g);
+        }
+        if (autres.length) {
+            const g = el('div', 'cl-joints');
+            autres.forEach((f) => g.appendChild(this.carteFichier(f)));
             bulle.appendChild(g);
         }
         if (e.texte) bulle.appendChild(el('div', 'cl-bulle-texte', e.texte));
         bloc.appendChild(bulle);
+        return bloc;
+    },
+
+    vignette(src, nom) {
+        const a = el('a');
+        a.href = src;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.title = nom;
+        const img = el('img');
+        img.src = src;
+        img.alt = nom;
+        img.loading = 'lazy';
+        a.appendChild(img);
+        return a;
+    },
+
+    carteFichier(f) {
+        const a = el('a', 'cl-fichier');
+        a.href = lienFichier(f.id, true);
+        a.title = `Télécharger ${f.nom}`;
+        const ic = el('span', 'cl-fichier-icone');
+        ic.appendChild(icone(iconeFichier(f.type, f.nom)));
+        a.appendChild(ic);
+        const textes = el('span', 'flex min-w-0 flex-1 flex-col');
+        textes.appendChild(el('span', 'cl-fichier-nom', f.nom));
+        textes.appendChild(el('span', 'cl-fichier-sous', `${extension(f.nom)} · ${taille(f.taille || 0)}`));
+        a.appendChild(textes);
+        a.appendChild(icone('telecharger'));
+        return a;
+    },
+
+    // Fichiers créés par Claude : images et schémas affichés, pages HTML dans un bac à sable, le reste à télécharger
+    blocFichiers(fichiers) {
+        const bloc = el('div', 'cl-sorties');
+        fichiers.forEach((f) => {
+            if (estImage(f.type) || f.type === 'text/html') {
+                const vue = el('figure', 'cl-vue');
+                if (f.type === 'text/html') {
+                    const cadre = el('iframe');
+                    cadre.src = lienFichier(f.id);
+                    cadre.setAttribute('sandbox', 'allow-scripts allow-downloads');
+                    cadre.setAttribute('referrerpolicy', 'no-referrer');
+                    cadre.loading = 'lazy';
+                    cadre.title = f.nom;
+                    vue.appendChild(cadre);
+                } else {
+                    vue.appendChild(this.vignette(lienFichier(f.id), f.nom));
+                }
+                const legende = el('figcaption', 'cl-vue-legende');
+                legende.appendChild(el('span', 'min-w-0 flex-1 truncate', f.nom));
+                const ouvrir = el('a', 'cl-lien', 'Ouvrir');
+                ouvrir.href = lienFichier(f.id);
+                ouvrir.target = '_blank';
+                ouvrir.rel = 'noopener';
+                const prendre = el('a', 'cl-lien', 'Télécharger');
+                prendre.href = lienFichier(f.id, true);
+                legende.appendChild(ouvrir);
+                legende.appendChild(prendre);
+                vue.appendChild(legende);
+                bloc.appendChild(vue);
+            } else {
+                bloc.appendChild(this.carteFichier(f));
+            }
+        });
         return bloc;
     },
 
@@ -335,46 +453,60 @@ export default () => ({
         return n;
     },
 
-    marquerOutil(e) {
-        const n = this.outils[e.outil_id];
-        if (n && e.erreur) n.classList.add('rate');
-    },
-
     ligneFin(e) {
-        const morceaux = [];
-        if (e.etat && e.etat !== 'success') morceaux.push('Interrompu');
-        else morceaux.push('Terminé');
+        const morceaux = [e.etat && e.etat !== 'success' ? 'Interrompu' : 'Terminé'];
         if (e.duree) morceaux.push(`${Math.max(1, Math.round(e.duree / 1000))} s`);
-        if (typeof e.cout === 'number' && e.cout > 0) morceaux.push(`${e.cout.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} $`);
+        if (typeof e.cout === 'number' && e.cout > 0) morceaux.push(argent(e.cout));
         const n = el('div', 'cl-fin');
         n.appendChild(el('span', '', morceaux.join(' · ')));
         return n;
     },
 
+    carteTache(e) {
+        if (e.etat === 'lancee') return this.ligne('tache', `Tâche « ${e.nom} » lancée${e.par ? ` par ${e.par}` : ''}`, 'cl-ligne cl-discret');
+        const carte = el('div', 'cl-carte cl-carte-tache');
+        const tete = el('div', 'cl-carte-tete');
+        tete.appendChild(icone('tache'));
+        tete.appendChild(el('span', 'min-w-0 truncate', `Tâche · ${e.nom}`));
+        tete.appendChild(el('span', `cl-etiquette ${e.etat}`, ETATS_TACHE[e.etat] || e.etat));
+        carte.appendChild(tete);
+        if (e.rapport) {
+            const plus = el('details', 'cl-details');
+            plus.open = e.etat !== 'finie';
+            plus.appendChild(el('summary', '', String(e.rapport).split('\n').find((x) => x.trim())?.replace(/^[#*\s]+/, '').slice(0, 140) || 'Rapport'));
+            plus.appendChild(markdown(e.rapport));
+            carte.appendChild(plus);
+        }
+        if (e.fichiers?.length) carte.appendChild(this.blocFichiers(e.fichiers));
+        const pied = [heure(e.date)];
+        if (e.duree) pied.push(`${Math.max(1, Math.round(e.duree / 60000))} min`);
+        if (typeof e.cout === 'number') pied.push(argent(e.cout));
+        if (e.par) pied.push(`arrêtée par ${e.par}`);
+        carte.appendChild(el('div', 'cl-carte-pied text-[0.7rem] text-gris-2', pied.join(' · ')));
+        return carte;
+    },
+
     cartePermission(e) {
         const [, , action] = outil(e.outil);
+        const plan = e.outil === 'ExitPlanMode';
         const carte = el('div', 'cl-carte');
         const tete = el('div', 'cl-carte-tete');
-        tete.appendChild(icone('bouclier'));
-        tete.appendChild(el('span', '', `Claude veut ${action}`));
-        tete.appendChild(el('span', 'cl-carte-heure', heure(e.date)));
+        tete.appendChild(icone(plan ? 'plan' : 'bouclier'));
+        tete.appendChild(el('span', '', plan ? 'Claude propose un plan' : `Claude veut ${action}`));
+        tete.appendChild(el('span', 'cl-carte-heure', e.nomTache ? `Tâche · ${e.nomTache}` : heure(e.date)));
         carte.appendChild(tete);
+        if (e.raison) carte.appendChild(el('p', 'cl-raison', e.raison));
         if (e.resume) carte.appendChild(el('pre', 'cl-carte-code', e.resume));
-        if (e.detail) {
+        if (plan && e.detail) carte.appendChild(markdown(e.detail));
+        else if (e.detail) {
             const plus = el('details', 'cl-details');
             plus.appendChild(el('summary', '', e.outil === 'Bash' ? 'Pourquoi' : 'Voir le contenu'));
             plus.appendChild(el('pre', 'cl-carte-code', e.detail));
             carte.appendChild(plus);
         }
         const pied = el('div', 'cl-carte-pied');
-        const oui = el('button', 'bouton bouton-blanc bouton-petit', 'Autoriser');
-        const non = el('button', 'bouton bouton-petit', 'Refuser');
-        oui.type = 'button';
-        non.type = 'button';
-        oui.addEventListener('click', () => this.repondre(e.demande, { decision: 'autoriser' }, pied));
-        non.addEventListener('click', () => this.repondre(e.demande, { decision: 'refuser' }, pied));
-        pied.appendChild(oui);
-        pied.appendChild(non);
+        pied.appendChild(bouton('bouton bouton-blanc bouton-petit', plan ? 'Approuver le plan' : 'Autoriser', () => this.repondre(e.demande, { decision: 'autoriser' }, pied)));
+        pied.appendChild(bouton('bouton bouton-petit', 'Refuser', () => this.repondre(e.demande, { decision: 'refuser' }, pied)));
         carte.appendChild(pied);
         this.noeuds[e.demande] = pied;
         if (this.decisions[e.demande]) this.decider(this.decisions[e.demande]);
@@ -389,8 +521,7 @@ export default () => ({
         tete.appendChild(el('span', 'cl-carte-heure', heure(e.date)));
         carte.appendChild(tete);
         const choix = {};
-        const valider = el('button', 'bouton bouton-blanc bouton-petit', 'Répondre');
-        valider.type = 'button';
+        const valider = bouton('bouton bouton-blanc bouton-petit', 'Répondre');
         valider.disabled = true;
         const questions = Array.isArray(e.questions) ? e.questions : [];
         const verifier = () => { valider.disabled = !questions.every((q) => (choix[q.question] || []).length || (choix[`autre:${q.question}`] || '').trim()); };
@@ -401,16 +532,12 @@ export default () => ({
             const options = el('div', 'cl-options');
             choix[q.question] = [];
             (q.options || []).forEach((o) => {
-                const b = el('button', 'cl-option');
-                b.type = 'button';
-                b.appendChild(el('span', 'cl-option-nom', o.label));
-                if (o.description) b.appendChild(el('span', 'cl-option-texte', o.description));
+                const b = bouton('cl-option', [el('span', 'cl-option-nom', o.label), ...(o.description ? [el('span', 'cl-option-texte', o.description)] : [])]);
                 b.addEventListener('click', () => {
                     const liste = choix[q.question];
                     const deja = liste.includes(o.label);
-                    if (q.multiSelect) {
-                        choix[q.question] = deja ? liste.filter((x) => x !== o.label) : [...liste, o.label];
-                    } else {
+                    if (q.multiSelect) choix[q.question] = deja ? liste.filter((x) => x !== o.label) : [...liste, o.label];
+                    else {
                         choix[q.question] = deja ? [] : [o.label];
                         options.querySelectorAll('.cl-option').forEach((x) => x.classList.remove('choisi'));
                     }
@@ -431,10 +558,7 @@ export default () => ({
         const pied = el('div', 'cl-carte-pied');
         valider.addEventListener('click', () => {
             const reponses = {};
-            questions.forEach((q) => {
-                const libre = (choix[`autre:${q.question}`] || '').trim();
-                reponses[q.question] = libre || (choix[q.question] || []).join(', ');
-            });
+            questions.forEach((q) => { reponses[q.question] = (choix[`autre:${q.question}`] || '').trim() || (choix[q.question] || []).join(', '); });
             this.repondre(e.demande, { reponses }, pied);
         });
         pied.appendChild(valider);
@@ -453,11 +577,9 @@ export default () => ({
         pied.replaceChildren(this.ligne(icones[e.etat] || 'ok', textes[e.etat] || e.etat, `cl-decision ${e.etat}`));
         const carte = pied.closest('.cl-carte');
         carte?.querySelectorAll('button, input').forEach((b) => { b.disabled = true; });
-        // Questions : on montre ce qui a été choisi
         if (carte && e.reponses) {
             carte.querySelectorAll('.cl-question').forEach((bloc) => {
-                const q = bloc.querySelector('.cl-question-texte')?.textContent || '';
-                const reponse = String(e.reponses[q] || '');
+                const reponse = String(e.reponses[bloc.querySelector('.cl-question-texte')?.textContent || ''] || '');
                 const choisis = reponse.split(', ');
                 let trouve = false;
                 bloc.querySelectorAll('.cl-option').forEach((o) => {
@@ -479,7 +601,7 @@ export default () => ({
         const nouveau = this.messageClaude(texte);
         nouveau.classList.add('cl-brouillon');
         if (this.blocBrouillon) this.blocBrouillon.replaceWith(nouveau);
-        else this.liste().appendChild(nouveau);
+        else this.$refs.liste.appendChild(nouveau);
         this.blocBrouillon = nouveau;
     },
 
@@ -495,7 +617,7 @@ export default () => ({
         this.enBas = true;
     },
 
-    // --- réponses aux demandes ---
+    // --- échanges avec le panneau ---
     async repondre(demande, corps, pied) {
         pied.querySelectorAll('button').forEach((b) => { b.disabled = true; });
         const r = await this.poster('/claude/decision', { demande, ...corps });
@@ -518,7 +640,8 @@ export default () => ({
             });
             if (r.status === 401 || r.status === 419) { window.location.href = '/'; return { ok: false, erreur: '' }; }
             const d = await r.json().catch(() => ({}));
-            if (r.ok) return { ok: true };
+            if (r.ok) return { ok: true, ...d };
+            if (r.status === 413) return { ok: false, erreur: 'Fichiers trop lourds (64 Mo au total).' };
             const premiere = d.errors ? Object.values(d.errors)[0]?.[0] : '';
             return { ok: false, erreur: d.erreur || premiere || d.message || 'Une erreur est survenue.' };
         } catch (e) {
@@ -526,7 +649,315 @@ export default () => ({
         }
     },
 
-    // --- saisie ---
+    async lireJson(url) {
+        try {
+            const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (r.status === 401) { window.location.href = '/'; return null; }
+            const d = await r.json().catch(() => ({}));
+            return r.ok ? d : { erreur: d.erreur || 'Indisponible pour le moment.' };
+        } catch (e) {
+            return { erreur: 'Connexion au panneau perdue.' };
+        }
+    },
+
+    async regler(changement) {
+        const avant = { ...this.reglages };
+        this.reglages = { ...this.reglages, ...changement };
+        const r = await this.poster('/claude/reglages', changement);
+        if (!r.ok) { this.reglages = avant; this.erreur = r.erreur; }
+        this.charger();
+        return r.ok;
+    },
+
+    // --- menus au-dessus de la saisie : Joindre, Autorisations, Modèle ---
+    ouvrirAjout() { this.ouvrirMenu('ajout'); },
+    ouvrirMode() { this.ouvrirMenu('mode'); },
+    ouvrirModele() { this.ouvrirMenu('modele'); },
+    fermerMenu() { this.menuOuvert = false; },
+    ouvrirMenu(type) {
+        if (this.menuOuvert && this.typeMenu === type) { this.menuOuvert = false; return; }
+        this.typeMenu = type;
+        this.dessinerMenu();
+        this.menuOuvert = true;
+    },
+    optionMenu(nomIcone, titre, texte, actif, action) {
+        const contenu = [];
+        if (nomIcone) { const i = el('span', 'cl-menu-icone'); i.appendChild(icone(nomIcone)); contenu.push(i); }
+        const t = el('span', 'flex min-w-0 flex-1 flex-col');
+        t.appendChild(el('span', 'cl-menu-titre', titre));
+        if (texte) t.appendChild(el('span', 'cl-menu-texte', texte));
+        contenu.push(t);
+        if (actif) contenu.push(icone('coche'));
+        return bouton(`cl-menu-option${actif ? ' actif' : ''}`, contenu, action);
+    },
+    dessinerMenu() {
+        const m = this.$refs.menu;
+        m.replaceChildren();
+        if (this.typeMenu === 'ajout') {
+            m.appendChild(this.optionMenu('camera', 'Prendre une photo', 'Avec la caméra de l\'ordinateur', false, () => { this.fermerMenu(); this.ouvrirFeuille('photo'); }));
+            m.appendChild(this.optionMenu('image', 'Ajouter des images', 'PNG, JPEG, GIF, WebP…', false, () => { this.fermerMenu(); this.$refs.images.click(); }));
+            m.appendChild(this.optionMenu('trombone', 'Ajouter des fichiers', 'Tout type : PDF, tableurs, journaux, code…', false, () => { this.fermerMenu(); this.$refs.fichiers.click(); }));
+            m.appendChild(el('p', 'cl-menu-note', `${MAX_FICHIERS} fichiers au plus, 20 Mo chacun.`));
+        } else if (this.typeMenu === 'mode') {
+            m.appendChild(el('p', 'cl-menu-section', 'Autorisations'));
+            Object.entries(MODES).forEach(([cle, [titre, texte]]) => {
+                m.appendChild(this.optionMenu(null, titre, texte, this.reglages.mode === cle, () => { this.fermerMenu(); this.regler({ mode: cle }); }));
+            });
+            m.appendChild(el('p', 'cl-menu-note', 'Redémarrage, SSH, pare-feu, comptes et secrets demandent toujours un accord.'));
+        } else if (this.typeMenu === 'modele') {
+            m.appendChild(el('p', 'cl-menu-section', 'Modèle'));
+            const liste = el('div', 'cl-menu-liste');
+            m.appendChild(liste);
+            if (!this.modeles) {
+                liste.appendChild(el('p', 'cl-menu-note', 'Lecture des modèles disponibles…'));
+                this.chargerModeles().then(() => { if (this.menuOuvert && this.typeMenu === 'modele') this.dessinerMenu(); });
+            } else {
+                this.modeles.forEach((mod) => {
+                    liste.appendChild(this.optionMenu(null, nomModele(mod.id, this.modeles), mod.id, this.reglages.modele === mod.id, async () => {
+                        await this.regler({ modele: mod.id, libelle: nomModele(mod.id, this.modeles) });
+                        this.dessinerMenu();
+                    }));
+                });
+            }
+            m.appendChild(el('p', 'cl-menu-section', 'Effort'));
+            const efforts = el('div', 'cl-segments');
+            Object.entries(EFFORTS).forEach(([cle, nom]) => {
+                efforts.appendChild(bouton(`cl-segment${this.reglages.effort === cle ? ' actif' : ''}`, nom, async () => { await this.regler({ effort: cle }); this.dessinerMenu(); }));
+            });
+            m.appendChild(efforts);
+            m.appendChild(el('p', 'cl-menu-note', 'Plus d\'effort = réponses plus réfléchies, mais plus lentes et plus chères.'));
+        }
+    },
+    async chargerModeles() {
+        const d = await this.lireJson('/claude/modeles');
+        if (d?.modeles?.length) this.modeles = d.modeles.filter((m) => /^claude-/.test(m.id));
+        else this.modeles = [{ id: this.reglages.modele, nom: nomModele(this.reglages.modele) }];
+    },
+    echap() {
+        if (this.menuOuvert) this.fermerMenu();
+        else if (this.feuilleOuverte) this.fermerFeuille();
+    },
+
+    // --- feuilles : Utilisation, Tâches, Mémoire, Photo ---
+    feuilleDemandee(e) { this.ouvrirFeuille(e.detail); },
+    ouvrirTaches() { this.ouvrirFeuille('taches'); },
+    ouvrirMemoire() { this.ouvrirFeuille('memoire'); },
+    ouvrirFeuille(type) {
+        this.fermerMenu();
+        this.couperCamera();
+        this.typeFeuille = type;
+        this.titreFeuille = { utilisation: 'Utilisation', taches: 'Tâches planifiées', memoire: 'Mémoire', photo: 'Prendre une photo' }[type] || '';
+        this.$refs.feuille.replaceChildren();
+        this.feuilleOuverte = true;
+        this.dessinerFeuille();
+    },
+    fermerFeuille() {
+        this.couperCamera();
+        clearTimeout(this.rafraichirFeuille);
+        this.feuilleOuverte = false;
+    },
+    async dessinerFeuille() {
+        const f = this.$refs.feuille;
+        clearTimeout(this.rafraichirFeuille);
+        const type = this.typeFeuille;
+        if (type === 'photo') { this.feuillePhoto(f); return; }
+        if (!f.childElementCount) f.appendChild(el('p', 'cl-menu-note', 'Chargement…'));
+        const url = { utilisation: '/claude/utilisation', taches: '/claude/taches', memoire: '/claude/memoire' }[type];
+        const d = await this.lireJson(url);
+        if (!this.feuilleOuverte || this.typeFeuille !== type) return;
+        f.replaceChildren();
+        if (!d || d.erreur) { f.appendChild(this.ligne('alerte', d?.erreur || 'Indisponible.', 'cl-ligne cl-erreur')); return; }
+        if (type === 'utilisation') this.feuilleUtilisation(f, d);
+        if (type === 'taches') {
+            this.feuilleTaches(f, d);
+            if (d.enCours) this.rafraichirFeuille = setTimeout(() => this.dessinerFeuille(), 5000);
+        }
+        if (type === 'memoire') this.feuilleMemoire(f, d);
+    },
+
+    feuilleUtilisation(f, d) {
+        const periodes = [['jour', 'Aujourd\'hui'], ['semaine', '7 jours'], ['mois', '30 jours'], ['total', 'Depuis le début']];
+        const grille = el('div', 'cl-chiffres');
+        periodes.forEach(([cle, nom]) => {
+            const p = d.periodes?.[cle] || {};
+            const c = el('div', 'cl-chiffre');
+            c.appendChild(el('span', 'cl-chiffre-nom', nom));
+            c.appendChild(el('span', 'cl-chiffre-valeur', argent(p.cout)));
+            c.appendChild(el('span', 'cl-chiffre-sous', `${p.tours || 0} échange${(p.tours || 0) > 1 ? 's' : ''} · ${jetons((p.entree || 0) + (p.sortie || 0) + (p.cache || 0))} jetons`));
+            grille.appendChild(c);
+        });
+        f.appendChild(grille);
+
+        // 30 derniers jours : une barre par jour
+        const max = Math.max(0.0001, ...(d.jours || []).map((j) => j.cout));
+        const barres = el('div', 'cl-barres');
+        (d.jours || []).forEach((j) => {
+            const b = el('span', 'cl-barre');
+            b.title = `${new Date(j.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} : ${argent(j.cout)}`;
+            const plein = el('span', 'cl-barre-plein');
+            plein.style.height = `${Math.max(j.cout > 0 ? 6 : 0, (j.cout / max) * 100)}%`;
+            b.appendChild(plein);
+            barres.appendChild(b);
+        });
+        f.appendChild(el('p', 'cl-menu-section', '30 derniers jours'));
+        f.appendChild(barres);
+
+        const liste = (titre, lignes) => {
+            if (!lignes.length) return;
+            f.appendChild(el('p', 'cl-menu-section', titre));
+            const boite = el('div', 'cl-lignes');
+            lignes.forEach(([nom, sous, cout]) => {
+                const l = el('div', 'cl-ligne-chiffre');
+                const t = el('span', 'flex min-w-0 flex-col');
+                t.appendChild(el('span', 'truncate', nom));
+                if (sous) t.appendChild(el('span', 'cl-menu-texte', sous));
+                l.appendChild(t);
+                l.appendChild(el('span', 'shrink-0 font-mono text-[0.78rem]', argent(cout)));
+                boite.appendChild(l);
+            });
+            f.appendChild(boite);
+        };
+        liste('Par modèle (30 jours)', (d.modeles || []).map((m) => [nomModele(m.id, this.modeles), `${jetons(m.entree)} entrée · ${jetons(m.sortie)} sortie · ${jetons(m.cache)} cache`, m.cout]));
+        liste('Par origine (30 jours)', (d.origines || []).map((o) => [o.nom, '', o.cout]));
+        liste('Par administrateur (30 jours)', (d.auteurs || []).map((a) => [a.nom, '', a.cout]));
+        f.appendChild(el('p', 'cl-menu-note', 'Estimation faite par Claude à chaque échange. La facture exacte est dans la Console d\'Anthropic.'));
+    },
+
+    feuilleTaches(f, d) {
+        f.appendChild(el('p', 'cl-menu-note', 'Claude s\'occupe du serveur la nuit (heure de Lomé). Jamais chaque jour, pour ne pas consommer. Le rapport arrive ici et sur Telegram.'));
+        if (d.enCours) {
+            const t = (d.taches || []).find((x) => x.id === d.enCours.id);
+            const bandeau = el('div', 'cl-bandeau');
+            bandeau.appendChild(el('span', 'cl-pulse size-2 shrink-0 rounded-full bg-[#d97757]'));
+            bandeau.appendChild(el('span', 'min-w-0 flex-1 truncate', `${t?.nom || 'Une tâche'} tourne depuis ${Math.max(1, Math.round((Date.now() - d.enCours.depuis) / 60000))} min`));
+            bandeau.appendChild(bouton('bouton bouton-petit', 'Arrêter', async () => {
+                const r = await this.poster('/claude/taches/arreter', {});
+                if (!r.ok) this.erreur = r.erreur;
+                this.dessinerFeuille();
+            }));
+            f.appendChild(bandeau);
+        }
+        (d.taches || []).forEach((t) => {
+            const carte = el('div', 'cl-tache');
+            const haut = el('div', 'flex items-center gap-3');
+            const textes = el('div', 'flex min-w-0 flex-1 flex-col');
+            textes.appendChild(el('span', 'truncate text-[0.86rem] font-medium', t.nom));
+            textes.appendChild(el('span', 'cl-menu-texte', `${nomModele(t.modele, this.modeles)} · ${t.budget} $ au plus par passage`));
+            haut.appendChild(textes);
+            const inter = bouton(`cl-interrupteur${t.actif ? ' actif' : ''}`, el('span'), async () => {
+                const r = await this.poster(`/claude/taches/${t.id}`, { actif: !t.actif });
+                if (!r.ok) this.erreur = r.erreur;
+                this.dessinerFeuille();
+            });
+            inter.setAttribute('aria-label', t.actif ? 'Mettre en pause' : 'Activer');
+            haut.appendChild(inter);
+            carte.appendChild(haut);
+
+            const frequences = el('div', 'cl-segments');
+            Object.entries(FREQUENCES).forEach(([cle, nom]) => {
+                frequences.appendChild(bouton(`cl-segment${t.frequence === cle ? ' actif' : ''}`, nom, async () => {
+                    if (t.frequence === cle) return;
+                    const r = await this.poster(`/claude/taches/${t.id}`, { frequence: cle });
+                    if (!r.ok) this.erreur = r.erreur;
+                    this.dessinerFeuille();
+                }));
+            });
+            carte.appendChild(frequences);
+
+            const bas = el('div', 'flex items-center gap-2 text-[0.72rem] text-gris');
+            const infos = el('div', 'flex min-w-0 flex-1 flex-col');
+            infos.appendChild(el('span', 'truncate', t.actif ? `Prochaine : ${dateLongue(t.prochaine)}` : 'En pause'));
+            if (t.derniere) infos.appendChild(el('span', 'truncate text-gris-2', `Dernière : ${ETATS_TACHE[t.derniere.etat] || t.derniere.etat}, ${dateLongue(t.derniere.date)}, ${argent(t.derniere.cout)}`));
+            bas.appendChild(infos);
+            const lancer = bouton('bouton bouton-petit', [icone('jouer'), 'Lancer'], async () => {
+                lancer.disabled = true;
+                const r = await this.poster(`/claude/taches/${t.id}/lancer`, {});
+                if (!r.ok) this.erreur = r.erreur;
+                this.charger();
+                this.dessinerFeuille();
+            });
+            lancer.disabled = !!d.enCours;
+            bas.appendChild(lancer);
+            carte.appendChild(bas);
+            f.appendChild(carte);
+        });
+    },
+
+    feuilleMemoire(f, d) {
+        const reglage = (titre, texte, actif, desactive, action) => {
+            const l = el('div', 'cl-reglage');
+            const t = el('div', 'flex min-w-0 flex-1 flex-col');
+            t.appendChild(el('span', 'text-[0.86rem] font-medium', titre));
+            t.appendChild(el('span', 'cl-menu-texte', texte));
+            l.appendChild(t);
+            const b = bouton(`cl-interrupteur${actif ? ' actif' : ''}`, el('span'), action);
+            b.disabled = desactive;
+            l.appendChild(b);
+            return l;
+        };
+        f.appendChild(reglage('Mémoire', 'Claude garde ce qui sert d\'une fois à l\'autre : décisions, préférences, état du serveur.', d.memoire, false, async () => {
+            await this.regler({ memoire: !d.memoire });
+            this.dessinerFeuille();
+        }));
+        f.appendChild(reglage('Inclure les sujets sensibles', 'Failles trouvées, incidents, détails de sécurité. Jamais de mot de passe ni de clé.', d.sensibles, !d.memoire, async () => {
+            await this.regler({ sensibles: !d.sensibles });
+            this.dessinerFeuille();
+        }));
+        const generer = bouton('bouton bouton-blanc mt-1 w-full', [icone('ampoule'), 'Générer la mémoire maintenant'], async () => {
+            generer.disabled = true;
+            const r = await this.poster('/claude/memoire', {});
+            if (!r.ok) { this.erreur = r.erreur; generer.disabled = false; return; }
+            this.fermerFeuille();
+            this.charger();
+        });
+        generer.disabled = !d.memoire || !this.cle;
+        f.appendChild(generer);
+        f.appendChild(el('p', 'cl-menu-section', 'Ce que Claude retient'));
+        if (!d.fichiers?.length) f.appendChild(el('p', 'cl-menu-note', 'Pas encore de mémoire.'));
+        (d.fichiers || []).forEach((m) => {
+            const plus = el('details', 'cl-details cl-memoire');
+            plus.open = m.nom === 'MEMORY.md';
+            plus.appendChild(el('summary', '', m.nom === 'MEMORY.md' ? 'Sommaire' : m.nom.replace(/\.md$/, '')));
+            plus.appendChild(markdown(String(m.contenu).replace(/^---[\s\S]*?---\s*/, '')));
+            f.appendChild(plus);
+        });
+    },
+
+    // Photo : caméra de l'ordinateur, une image ajoutée aux pièces jointes
+    async feuillePhoto(f) {
+        f.replaceChildren();
+        const video = el('video', 'cl-camera');
+        video.autoplay = true;
+        video.muted = true;
+        video.playsInline = true;
+        f.appendChild(video);
+        const prendre = bouton('bouton bouton-blanc mt-3 w-full', [icone('camera'), 'Prendre la photo']);
+        prendre.disabled = true;
+        f.appendChild(prendre);
+        try {
+            this.flux = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false });
+            video.srcObject = this.flux;
+            prendre.disabled = false;
+        } catch (e) {
+            f.replaceChildren(this.ligne('alerte', e?.name === 'NotAllowedError' ? 'La caméra est refusée par le navigateur.' : 'Aucune caméra trouvée sur cet ordinateur.', 'cl-ligne cl-erreur'));
+            return;
+        }
+        prendre.addEventListener('click', () => {
+            const c = document.createElement('canvas');
+            c.width = video.videoWidth;
+            c.height = video.videoHeight;
+            c.getContext('2d').drawImage(video, 0, 0);
+            c.toBlob((blob) => {
+                if (blob) this.prendre([new File([blob], `photo-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`, { type: 'image/jpeg' })]);
+                this.fermerFeuille();
+            }, 'image/jpeg', 0.9);
+        });
+    },
+    couperCamera() {
+        if (this.flux) { this.flux.getTracks().forEach((t) => t.stop()); this.flux = null; }
+    },
+
+    // --- saisie et pièces jointes ---
     ajuster() {
         const t = this.$refs.texte;
         t.style.height = 'auto';
@@ -539,10 +970,9 @@ export default () => ({
             this.envoyer();
         }
     },
-    parcourir() { this.$refs.fichiers.click(); },
     choisir(e) { this.prendre([...e.target.files]); e.target.value = ''; },
     coller(e) {
-        const fichiers = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+        const fichiers = [...(e.clipboardData?.files || [])];
         if (fichiers.length) { e.preventDefault(); this.prendre(fichiers); }
     },
     survol() { this.glisse = true; },
@@ -550,24 +980,23 @@ export default () => ({
     deposer(e) { this.glisse = false; this.prendre([...(e.dataTransfer?.files || [])]); },
 
     async prendre(fichiers) {
-        const bons = fichiers.filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
-        if (bons.length < fichiers.length) this.erreur = 'Images PNG, JPEG, GIF ou WebP seulement.';
-        for (const f of bons) {
-            if (this.images.length >= MAX_IMAGES) { this.erreur = '5 images au plus.'; break; }
-            const pret = await this.reduire(f);
-            const apercu = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(pret); });
-            this.images.push({ fichier: pret, apercu });
+        for (const f of fichiers) {
+            if (this.joints.length >= MAX_FICHIERS) { this.erreur = `${MAX_FICHIERS} fichiers au plus.`; break; }
+            const pret = /^image\/(png|jpeg|webp)$/.test(f.type) ? await this.reduire(f) : f;
+            if (pret.size > POIDS_MAX) { this.erreur = `« ${f.name} » dépasse 20 Mo.`; continue; }
+            const image = /^image\//.test(pret.type);
+            const apercu = image ? await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(''); r.readAsDataURL(pret); }) : '';
+            this.joints.push({ fichier: pret, apercu, image });
         }
         this.dessinerApercus();
     },
 
     // Une grande image est réduite avant l'envoi (Claude la réduirait de toute façon)
     async reduire(f) {
-        if (f.type === 'image/gif') return f;
         let img;
         try { img = await createImageBitmap(f); } catch (e) { return f; }
         const echelle = Math.min(1, COTE_MAX / Math.max(img.width, img.height));
-        if (echelle === 1 && f.size <= POIDS_MAX) { img.close?.(); return f; }
+        if (echelle === 1 && f.size <= 3.5 * 1024 * 1024) { img.close?.(); return f; }
         const c = document.createElement('canvas');
         c.width = Math.round(img.width * echelle);
         c.height = Math.round(img.height * echelle);
@@ -581,38 +1010,48 @@ export default () => ({
     dessinerApercus() {
         const zone = this.$refs.apercus;
         zone.replaceChildren();
-        this.images.forEach((im, i) => {
-            const boite = el('div', 'cl-apercu');
-            const img = el('img');
-            img.src = im.apercu;
-            img.alt = '';
-            boite.appendChild(img);
-            const x = el('button', 'cl-apercu-x');
-            x.type = 'button';
-            x.setAttribute('aria-label', 'Retirer');
-            x.appendChild(icone('retirer'));
-            x.addEventListener('click', () => { this.images.splice(i, 1); this.dessinerApercus(); });
-            boite.appendChild(x);
-            zone.appendChild(boite);
+        this.joints.forEach((j, i) => {
+            const retirer = bouton('cl-apercu-x', icone('retirer'), () => { this.joints.splice(i, 1); this.dessinerApercus(); });
+            retirer.setAttribute('aria-label', 'Retirer');
+            if (j.image && j.apercu) {
+                const boite = el('div', 'cl-apercu');
+                const img = el('img');
+                img.src = j.apercu;
+                img.alt = j.fichier.name;
+                boite.appendChild(img);
+                boite.appendChild(retirer);
+                zone.appendChild(boite);
+            } else {
+                const carte = el('div', 'cl-apercu-fichier');
+                const ic = el('span', 'cl-fichier-icone');
+                ic.appendChild(icone(iconeFichier(j.fichier.type, j.fichier.name)));
+                carte.appendChild(ic);
+                const t = el('span', 'flex min-w-0 flex-col');
+                t.appendChild(el('span', 'cl-fichier-nom', j.fichier.name));
+                t.appendChild(el('span', 'cl-fichier-sous', `${extension(j.fichier.name)} · ${taille(j.fichier.size)}`));
+                carte.appendChild(t);
+                carte.appendChild(retirer);
+                zone.appendChild(carte);
+            }
         });
     },
 
     async envoyer() {
         const t = this.$refs.texte;
         const texte = t.value.trim();
-        if (this.envoi || (!texte && !this.images.length)) return;
-        if (!this.cle) { this.erreur = "Ajoutez d'abord la clé API Claude."; return; }
+        if (this.envoi || (!texte && !this.joints.length)) return;
+        if (!this.cle) { this.erreur = 'La clé API Claude manque sur le serveur.'; return; }
         this.envoi = true;
         this.erreur = '';
         const f = new FormData();
         f.append('texte', texte);
-        this.images.forEach((im) => f.append('images[]', im.fichier, im.fichier.name || 'image'));
+        this.joints.forEach((j) => f.append('fichiers[]', j.fichier, j.fichier.name || 'fichier'));
         const r = await this.poster('/claude/message', null, f);
         this.envoi = false;
         if (!r.ok) { this.erreur = r.erreur; return; }
         t.value = '';
         this.ajuster();
-        this.images = [];
+        this.joints = [];
         this.dessinerApercus();
         this.occupe = true;
         this.premier = true; // on descend pour voir sa question

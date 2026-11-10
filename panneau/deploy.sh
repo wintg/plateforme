@@ -21,7 +21,7 @@ chown -R panneau:panneau "$N"
 # Le service Claude (Agent SDK) vit à part : /opt/wintg-claude (root), lancé sous wintg. Redémarré seulement s'il change.
 C=/opt/wintg-claude
 CHANGE=0
-for f in agent.mjs package.json package-lock.json; do
+for f in agent.mjs garde.mjs taches.mjs package.json package-lock.json; do
   [ -f "$N/claude-agent/$f" ] || continue
   cmp -s "$N/claude-agent/$f" "$C/$f" || { install -o root -g root -m 644 "$N/claude-agent/$f" "$C/$f"; CHANGE=1; }
 done
@@ -29,6 +29,12 @@ if [ ! -d "$C/node_modules" ] || ! cmp -s "$C/package.json" "$C/.installe"; then
   (cd "$C" && npm ci --omit=dev --no-audit --no-fund --loglevel=error && cp package.json .installe)
   CHANGE=1
 fi
+# Le plan du serveur et les compétences sur mesure, lus par Claude (sans redémarrage)
+install -o wintg -g wintg -m 640 "$N/claude-agent/CLAUDE.projets.md" /home/wintg/projets/CLAUDE.md
+install -d -o wintg -g wintg -m 750 /home/wintg/.claude /home/wintg/.claude/skills
+for s in "$N"/claude-agent/competences/*/; do
+  rsync -a --delete --chown=wintg:wintg "$s" "/home/wintg/.claude/skills/$(basename "$s")/"
+done
 if [ "$CHANGE" = 1 ] || ! systemctl is-active -q wintg-claude; then systemctl restart wintg-claude; echo "Service Claude relancé"; fi
 rm -rf "$N/claude-agent"
 rsync -a --delete --exclude=/vendor --exclude=/node_modules --exclude=/public/build --exclude=/.env --exclude=/storage --exclude='/database/*.sqlite' "$N/" "$D/"
