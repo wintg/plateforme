@@ -17,7 +17,26 @@ use Illuminate\Support\Str;
  */
 class Reglages
 {
-    /** Les cartes de la page et leurs champs, dans l'ordre d'affichage. */
+    /**
+     * Les pages (ouvertes depuis la bulle de la roue dentée), dans l'ordre : titre, icône, résumé, cartes.
+     * Une carte « large » prend toute la largeur ; les autres vont deux par deux, de même hauteur.
+     */
+    public const PAGES = [
+        'general' => ['titre' => 'Général', 'icone' => 'cog-6-tooth', 'resume' => 'Nom, sessions, journaux',
+            'groupes' => ['identite', 'panneau', 'surveillance', 'journaux']],
+        'serveur' => ['titre' => 'Serveur', 'icone' => 'server-stack', 'resume' => 'Sites PHP, mises à jour',
+            'groupes' => ['php', 'mises-a-jour']],
+        'securite' => ['titre' => 'Sécurité', 'icone' => 'shield-check', 'resume' => 'Connexions, SSH, blocage',
+            'groupes' => ['connexion', 'ssh', 'blocage']],
+        'email' => ['titre' => 'E-mail', 'icone' => 'envelope', 'resume' => 'Envoi des e-mails',
+            'groupes' => ['envoi']],
+        'bases' => ['titre' => 'Bases de données', 'icone' => 'circle-stack', 'resume' => 'MariaDB',
+            'groupes' => ['mariadb']],
+        'sauvegardes' => ['titre' => 'Sauvegardes', 'icone' => 'archive-box', 'resume' => 'Nuit, contrôle',
+            'groupes' => ['sauvegarde', 'controle']],
+    ];
+
+    /** Les cartes et leurs champs, dans l'ordre d'affichage. */
     public const GROUPES = [
         'identite' => ['nom_hote', 'fuseau'],
         'panneau' => ['session_inactivite', 'session_max'],
@@ -25,12 +44,37 @@ class Reglages
         'journaux' => ['journaux_web', 'connexions_jours', 'journal_systeme'],
         'php' => ['php_envoi_mo', 'php_delai_s', 'php_memoire_mo'],
         'mises-a-jour' => ['maj_auto', 'maj_redemarrage', 'maj_heure'],
+        'connexion' => ['connexion_essais', 'connexion_blocage_min', 'connexion_essais_ip', 'connexion_blocage_ip_min'],
+        'ssh' => ['ssh_essais', 'ssh_fenetre_min', 'ssh_blocage_min', 'ssh_recidive'],
+        'blocage' => ['cs_blocage_h', 'cs_recidive'],
+        'envoi' => ['mail_nom', 'mail_admin', 'mail_ipv6', 'mail_rythme_s', 'mail_taille_mo', 'mail_file_jours'],
+        'mariadb' => ['db_connexions', 'db_memoire_go', 'db_paquet_mo', 'db_inactif_s', 'db_lentes', 'db_lente_s'],
         'sauvegarde' => ['sauv_mode', 'sauv_disque', 'sauv_heure', 'sauv_jours', 'sauv_semaines', 'sauv_mois'],
+        'controle' => ['sauv_verif', 'sauv_export_min', 'sauv_alerte'],
     ];
 
     public const TITRES = [
         'identite' => 'Identité du serveur', 'panneau' => 'Sessions du panneau', 'surveillance' => 'Alertes Telegram',
         'journaux' => 'Journaux', 'php' => 'Sites PHP', 'mises-a-jour' => 'Mises à jour', 'sauvegarde' => 'Sauvegarde de la nuit',
+        'connexion' => 'Connexion au panneau', 'ssh' => 'Accès SSH', 'blocage' => 'Blocage automatique des attaques',
+        'envoi' => 'Envoi des e-mails', 'mariadb' => 'MariaDB', 'controle' => 'Contrôle des sauvegardes',
+    ];
+
+    /** [icône, phrase, large] de chaque carte. */
+    public const CARTES = [
+        'identite' => ['identification', 'Le nom affiché dans les alertes, et l’heure du serveur.', false],
+        'panneau' => ['clock', 'Pour tous les administrateurs, tout de suite.', false],
+        'surveillance' => ['bell-alert', 'Le serveur se vérifie seul et prévient le groupe WINTG ALERT.', false],
+        'journaux' => ['document-text', 'Ce qui est gardé, puis effacé tout seul.', false],
+        'php' => ['code-bracket', 'PHP 8.4 et 8.3. Le panneau garde ses propres limites.', false],
+        'mises-a-jour' => ['arrow-path', 'Ubuntu installe seul les correctifs de sécurité.', false],
+        'connexion' => ['finger-print', 'Les mots de passe essayés au hasard sont bloqués.', false],
+        'ssh' => ['command-line', 'Connexion par clé seulement. Les essais ratés sont bloqués (fail2ban).', false],
+        'blocage' => ['no-symbol', 'CrowdSec lit les journaux de tous les services et bloque les adresses qui attaquent.', true],
+        'envoi' => ['paper-airplane', 'Les e-mails des sites partent de ce serveur (Postfix, jamais ouvert à Internet).', true],
+        'mariadb' => ['circle-stack', 'Appliqué tout de suite, sans couper les bases.', true],
+        'sauvegarde' => ['archive-box', 'Bases, sites, configuration et volumes Docker, chiffrés (restic).', true],
+        'controle' => ['check-badge', 'Chaque nuit, après la sauvegarde.', true],
     ];
 
     /**
@@ -65,6 +109,37 @@ class Reglages
         'sauv_jours' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 7, 'min' => 1, 'max' => 60, 'unite' => 'jours', 'libelle' => 'En garder une par jour pendant'],
         'sauv_semaines' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 4, 'min' => 0, 'max' => 52, 'unite' => 'semaines', 'libelle' => 'Une par semaine pendant'],
         'sauv_mois' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 6, 'min' => 0, 'max' => 36, 'unite' => 'mois', 'libelle' => 'Une par mois pendant'],
+
+        'sauv_verif' => ['type' => 'choix', 'ou' => 'serveur', 'defaut' => 5, 'choix' => [0 => 'Structure', 5 => '5 %', 20 => '20 %', 100 => 'Tout'], 'libelle' => 'Données relues après la sauvegarde', 'aide' => 'Tout = sûr mais lent.'],
+        'sauv_export_min' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 60, 'min' => 10, 'max' => 480, 'unite' => 'min', 'libelle' => 'Durée maximale d’un export de base', 'aide' => 'Au-delà, erreur et alerte.'],
+        'sauv_alerte' => ['type' => 'choix', 'ou' => 'serveur', 'defaut' => 'erreur', 'choix' => ['erreur' => 'En cas d’erreur', 'toujours' => 'À chaque fois'], 'libelle' => 'Prévenir sur Telegram'],
+
+        'connexion_essais' => ['type' => 'entier', 'ou' => 'panneau', 'defaut' => 5, 'min' => 3, 'max' => 20, 'unite' => 'essais', 'libelle' => 'Essais ratés pour un identifiant', 'aide' => 'Depuis la même adresse.'],
+        'connexion_blocage_min' => ['type' => 'choix', 'ou' => 'panneau', 'defaut' => 15, 'choix' => [5 => '5 min', 15 => '15 min', 60 => '1 h', 1440 => '1 jour'], 'libelle' => 'Puis blocage pendant'],
+        'connexion_essais_ip' => ['type' => 'entier', 'ou' => 'panneau', 'defaut' => 20, 'min' => 5, 'max' => 100, 'unite' => 'essais', 'libelle' => 'Essais ratés pour une adresse', 'aide' => 'Tous identifiants confondus.'],
+        'connexion_blocage_ip_min' => ['type' => 'choix', 'ou' => 'panneau', 'defaut' => 60, 'choix' => [15 => '15 min', 60 => '1 h', 240 => '4 h', 1440 => '1 jour'], 'libelle' => 'Puis blocage de l’adresse pendant'],
+
+        'ssh_essais' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 5, 'min' => 3, 'max' => 20, 'unite' => 'essais', 'libelle' => 'Essais ratés avant blocage'],
+        'ssh_fenetre_min' => ['type' => 'choix', 'ou' => 'serveur', 'defaut' => 10, 'choix' => [10 => '10 min', 60 => '1 h', 1440 => '1 jour'], 'libelle' => 'Comptés sur'],
+        'ssh_blocage_min' => ['type' => 'choix', 'ou' => 'serveur', 'defaut' => 60, 'choix' => [30 => '30 min', 60 => '1 h', 1440 => '1 jour', 10080 => '1 sem.'], 'libelle' => 'Durée du blocage'],
+        'ssh_recidive' => ['type' => 'oui', 'ou' => 'serveur', 'defaut' => false, 'libelle' => 'Récidive', 'texte' => 'Bloquer plus longtemps à chaque fois', 'aide' => 'Jusqu’à 4 semaines.'],
+
+        'cs_blocage_h' => ['type' => 'choix', 'ou' => 'serveur', 'defaut' => 4, 'choix' => [1 => '1 h', 4 => '4 h', 24 => '1 jour', 168 => '1 sem.'], 'libelle' => 'Durée du blocage', 'aide' => 'Sites, SSH, robots qui fouillent.'],
+        'cs_recidive' => ['type' => 'oui', 'ou' => 'serveur', 'defaut' => false, 'libelle' => 'Récidive', 'texte' => 'Allonger à chaque nouvelle attaque', 'aide' => '2 fois, puis 3 fois la durée…'],
+
+        'mail_nom' => ['type' => 'nom', 'ou' => 'serveur', 'defaut' => '', 'icone' => 'at-symbol', 'libelle' => 'Nom annoncé aux autres serveurs', 'aide' => 'Nom complet, comme mail.wintg.group.', 'sans_defaut' => true],
+        'mail_admin' => ['type' => 'adresse', 'ou' => 'serveur', 'defaut' => '', 'libelle' => 'E-mails du système envoyés à', 'aide' => 'Erreurs, tâches planifiées. Vide = gardés sur le serveur.', 'sans_defaut' => true],
+        'mail_ipv6' => ['type' => 'oui', 'ou' => 'serveur', 'defaut' => true, 'libelle' => 'IPv6', 'texte' => 'Envoyer aussi en IPv6', 'aide' => 'Non = IPv4 seulement.'],
+        'mail_rythme_s' => ['type' => 'choix', 'ou' => 'serveur', 'defaut' => 0, 'choix' => [0 => 'Aucune', 1 => '1 s', 2 => '2 s', 5 => '5 s'], 'libelle' => 'Pause entre deux e-mails', 'aide' => 'Vers un même domaine (Gmail…).'],
+        'mail_taille_mo' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 10, 'min' => 1, 'max' => 100, 'unite' => 'Mo', 'libelle' => 'Taille maximale d’un e-mail', 'aide' => 'Pièces jointes comprises.'],
+        'mail_file_jours' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 5, 'min' => 1, 'max' => 10, 'unite' => 'jours', 'libelle' => 'Réessayer un e-mail bloqué pendant'],
+
+        'db_connexions' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 300, 'min' => 50, 'max' => 2000, 'unite' => 'connexions', 'libelle' => 'Connexions en même temps'],
+        'db_memoire_go' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 4, 'min' => 1, 'max' => 12, 'unite' => 'Go', 'libelle' => 'Mémoire des bases', 'aide' => '3/4 de la mémoire au plus.'],
+        'db_paquet_mo' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 64, 'min' => 16, 'max' => 1024, 'unite' => 'Mo', 'libelle' => 'Taille maximale d’une requête', 'aide' => 'Imports et gros envois.'],
+        'db_inactif_s' => ['type' => 'choix', 'ou' => 'serveur', 'defaut' => 28800, 'choix' => [600 => '10 min', 3600 => '1 h', 28800 => '8 h'], 'libelle' => 'Fermer une connexion inactive après'],
+        'db_lentes' => ['type' => 'oui', 'ou' => 'serveur', 'defaut' => true, 'libelle' => 'Requêtes lentes', 'texte' => 'Les noter dans un journal', 'aide' => 'Pour trouver ce qui ralentit.'],
+        'db_lente_s' => ['type' => 'entier', 'ou' => 'serveur', 'defaut' => 1, 'min' => 1, 'max' => 30, 'unite' => 's', 'libelle' => 'Lente à partir de', 'si' => 'si-lentes'],
     ];
 
     private const CACHE = 'reglages-panneau';
@@ -132,6 +207,17 @@ class Reglages
     // ------------------------------------------------------------------ vérifier ce qui est envoyé
 
     /** Les règles de validation d'une carte, et les valeurs converties (entiers, oui/non). */
+    /** La valeur la plus haute permise ; la mémoire des bases dépend du serveur (3/4 de sa mémoire au plus). */
+    public static function maximum(string $cle): int
+    {
+        $max = (int) self::CHAMPS[$cle]['max'];
+        if ($cle === 'db_memoire_go' && ($ram = (int) (self::etat()['infos']['ram_go'] ?? 0)) > 0) {
+            $max = max(1, intdiv($ram * 3, 4));
+        }
+
+        return $max;
+    }
+
     public static function regles(string $groupe): array
     {
         $r = [];
@@ -140,10 +226,12 @@ class Reglages
             $r[$cle] = match ($c['type']) {
                 'nom' => ['required', 'string', 'max:253', 'regex:/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/'],
                 'fuseau' => ['required', 'string', 'in:'.implode(',', self::fuseaux())],
-                'entier' => ['required', 'integer', 'between:'.$c['min'].','.$c['max']],
+                'entier' => ['required', 'integer', 'between:'.$c['min'].','.self::maximum($cle)],
                 'choix' => ['required', 'in:'.implode(',', array_keys($c['choix']))],
                 'oui' => ['required', 'boolean'],
                 'heure' => ['required', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+                // Même liste fermée que le serveur (jamais « | » ni « / » : /etc/aliases lancerait une commande)
+                'adresse' => ['nullable', 'string', 'max:254', 'regex:/^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$/'],
             };
         }
 
@@ -157,12 +245,15 @@ class Reglages
             $c = self::CHAMPS[$cle];
             $m["$cle.required"] = 'À remplir : '.mb_strtolower($c['libelle']).'.';
             $m["$cle.integer"] = $c['libelle'].' : un nombre entier.';
-            $m["$cle.between"] = $c['libelle'].' : entre '.($c['min'] ?? '').' et '.($c['max'] ?? '').' '.($c['unite'] ?? '').'.';
+            $m["$cle.between"] = $c['libelle'].' : entre '.($c['min'] ?? '').' et '.(isset($c['max']) ? self::maximum($cle) : '').' '.($c['unite'] ?? '').'.';
             $m["$cle.in"] = $c['libelle'].' : choix inconnu.';
             $m["$cle.boolean"] = $c['libelle'].' : oui ou non.';
             $m["$cle.max"] = $c['libelle'].' : trop long.';
-            $m["$cle.regex"] = $c['type'] === 'heure' ? $c['libelle'].' : une heure comme 02:30.'
-                : 'Nom du serveur : minuscules, chiffres, tirets et points, sans espace.';
+            $m["$cle.regex"] = match ($c['type']) {
+                'heure' => $c['libelle'].' : une heure comme 02:30.',
+                'adresse' => $c['libelle'].' : une adresse e-mail comme nom@domaine.com.',
+                default => $c['libelle'].' : minuscules, chiffres, tirets et points, sans espace.',
+            };
         }
 
         return $m;
@@ -179,7 +270,7 @@ class Reglages
                 'oui' => filter_var($x, FILTER_VALIDATE_BOOLEAN),
                 'choix' => is_int(array_key_first($c['choix'])) ? (int) $x : (string) $x,
                 'nom' => mb_strtolower(trim((string) $x)),
-                default => trim((string) $x),
+                default => trim((string) ($x ?? '')),
             };
         }
 
@@ -194,6 +285,7 @@ class Reglages
             'oui' => $v ? 'oui' : 'non',
             'choix' => $c['choix'][$v] ?? (string) $v,
             'entier' => $v.' '.($c['unite'] ?? ''),
+            'adresse' => $v ?: 'gardés sur le serveur',
             default => (string) $v,
         };
 

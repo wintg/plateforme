@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Connexion;
 use App\Services\Alerte;
 use App\Support\Reglages;
 use Illuminate\Http\Request;
@@ -14,8 +15,9 @@ use Illuminate\Validation\ValidationException;
  */
 class ReglagesController extends Controller
 {
-    public function afficher()
+    public function afficher(string $page = 'general')
     {
+        abort_unless(isset(Reglages::PAGES[$page]), 404);
         $etat = Reglages::etat();
         $infos = $etat['infos'] ?? [];
         $derniere = $infos['derniere_sauvegarde'] ?? null;
@@ -27,7 +29,14 @@ class ReglagesController extends Controller
             $derniere['taille'] = str_replace('.', ',', $m[1]).' '.['' => 'o', 'K' => 'Ko', 'M' => 'Mo', 'G' => 'Go', 'T' => 'To'][$m[2]];
         }
 
+        // Essais ratés sur la page de connexion du panneau (dernières 24 h), pour la carte Sécurité
+        if ($page === 'securite') {
+            $infos['connexions_ratees'] = Connexion::where('reussie', false)->where('created_at', '>=', now()->subDay())->count();
+        }
+
         return view('reglages', [
+            'page' => $page,
+            'p' => Reglages::PAGES[$page],
             'v' => Reglages::valeurs($etat),
             'etat' => $etat,
             'lu' => $etat ? Carbon::parse($etat['date']) : null,
@@ -42,13 +51,18 @@ class ReglagesController extends Controller
     public function enregistrer(Request $request, string $groupe)
     {
         abort_unless(isset(Reglages::GROUPES[$groupe]), 404);
-        if ($groupe === 'identite') {
-            $request->merge(['nom_hote' => mb_strtolower(trim((string) $request->input('nom_hote')))]);
+        foreach (Reglages::GROUPES[$groupe] as $cle) {
+            if (Reglages::CHAMPS[$cle]['type'] === 'nom') {
+                $request->merge([$cle => mb_strtolower(trim((string) $request->input($cle)))]);
+            }
         }
         $valeurs = Reglages::convertir($request->validate(Reglages::regles($groupe), Reglages::messages($groupe)));
 
         if ($groupe === 'panneau' && $valeurs['session_inactivite'] > $valeurs['session_max'] * 60) {
             throw ValidationException::withMessages(['session_inactivite' => 'La déconnexion sans action ne peut pas venir après la durée maximale.']);
+        }
+        if ($groupe === 'connexion' && $valeurs['connexion_essais_ip'] < $valeurs['connexion_essais']) {
+            throw ValidationException::withMessages(['connexion_essais_ip' => 'Une adresse doit avoir au moins autant d’essais qu’un identifiant.']);
         }
 
         // Seulement ce qui change (le serveur ne recharge rien pour rien)

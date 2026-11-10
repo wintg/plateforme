@@ -8,7 +8,7 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
 - `.env`, base et clés restent sur le serveur, jamais dans le dépôt. Mise en ligne : `deploy.sh` depuis le PC.
 - **Jamais indexé** : `robots.txt` (Disallow: /), balise `robots noindex` dans `layouts/base`, en-tête `X-Robots-Tag` (Caddy).
 - Connexion (`ConnexionController`) : la racine `/` EST la page de connexion. Identifiant (sans tenir compte des
-  majuscules) + mot de passe (empreinte argon2id). 5 essais ratés par identifiant + IP = 15 min de blocage, 20 par IP = 1 h.
+  majuscules) + mot de passe (empreinte argon2id). par défaut 5 essais ratés par identifiant + IP = 15 min de blocage, 20 par IP = 1 h (réglables : Réglages > Sécurité).
   Chaque essai va dans la table `connexions` ; connexion réussie et blocage = alerte Telegram (WINTG ALERT).
   Session : 2 h sans activité, 12 h au plus (`SessionLimitee`), cookie sécurisé `SameSite=Strict`, chiffré.
 - Plusieurs administrateurs, chacun son compte (`/administrateurs`) ; on ne peut ni se désactiver ni se supprimer
@@ -51,15 +51,19 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
     nettoyage, vitesse, mémoire ; mode Auto, budget par passage, accord attendu 30 min (Telegram), rapport dans le fil + Telegram.
   - Consommation : `conso.jsonl` (coût et jetons par tour, par modèle, par administrateur), feuille « Utilisation ».
   - Les discussions de l'application Claude (environnement SSH) ne sont PAS dans ce volet.
-- **Réglages du serveur** (`/reglages`, `ReglagesController`, catalogue `App\Support\Reglages`) : l'équivalent des réglages
-  d'administration de DirectAdmin, sans revente. 7 cartes de même hauteur, chacune s'enregistre seule (seulement ce qui change) :
-  identité (nom d'hôte, fuseau), sessions du panneau, alertes Telegram (seuils disque/mémoire, intervalle), journaux,
-  sites PHP (envoi, durée, mémoire), mises à jour (sécurité auto, redémarrage + heure), sauvegarde de la nuit (toujours /
-  s'il reste de la place / jamais, heure, combien garder). Réglages du panneau en base (`panneau.*`, `Reglages::panneau()`,
+- **Réglages du serveur** (`/reglages/{page}`, `ReglagesController`, catalogue `App\Support\Reglages`) : l'équivalent des réglages
+  d'administration de DirectAdmin, sans revente. Une seule icône dans la barre (roue dentée) : elle ouvre une BULLE sur le côté
+  (pointe vers l'icône, composant Alpine `bulle`, classes `.bulle-reglages`/`.tuile-reglages`) avec les 6 pages (`Reglages::PAGES`) :
+  Général (identité, sessions, alertes Telegram, journaux), Serveur (sites PHP, mises à jour), Sécurité (connexion au panneau =
+  limites de `ConnexionController`, SSH = fail2ban `jail.d/zz-wintg-reglages.local`, blocage CrowdSec = `profiles.yaml` durée +
+  récidive), E-mail (Postfix : nom annoncé, alias root dans /etc/aliases avec liste fermée, IPv6, pause entre deux envois, taille,
+  durée de la file), Bases de données (MariaDB : `91-wintg-reglages.cnf` + SET GLOBAL, sans redémarrage ; mémoire ≤ 3/4 de la RAM),
+  Sauvegardes (nuit + contrôle : part relue, durée max d'un export, alerte à chaque fois). Cartes de même hauteur deux par deux,
+  les cartes « larges » seules (`Reglages::CARTES`) ; chacune s'enregistre seule (seulement ce qui change). Réglages du panneau en base (`panneau.*`, `Reglages::panneau()`,
   utilisés par `SessionLimitee` et la purge des connexions à 3 h 15). Réglages du serveur : le panneau ne lance aucune
   commande, il dépose `donnees/demandes/<uuid>.json` ; `wintg-reglages.path` lance `/usr/local/sbin/wintg-reglages` (root,
   `serveur/wintg-reglages`, installé par `serveur/reglages-serveur.sh`) qui vérifie chaque valeur, applique, teste
-  (php-fpm -t, caddy validate, apt-config), remet l'ancien fichier en cas d'échec, recharge, et écrit `donnees/reglages.json`
+  (php-fpm -t, caddy validate, apt-config, fail2ban-client -t, crowdsec -t, postfix check), remet l'ancien fichier en cas d'échec, recharge, et écrit `donnees/reglages.json`
   (valeurs, infos, 20 derniers résultats) ; le panneau attend la réponse 25 s au plus. Fichiers : `/etc/wintg/sante.conf`,
   `/etc/wintg/sauvegarde.conf` (lus par wintg-sante et wintg-sauvegarde), ajouts `*.timer.d/reglages.conf`.
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en

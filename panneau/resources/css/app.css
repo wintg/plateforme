@@ -287,9 +287,25 @@
   .option-fuseau.actif span { @apply text-black; }
   .trait-fuseaux { @apply my-1 h-[0.0625rem] shrink-0 bg-bord; }
   /* Un réglage qui dépend d'un autre est grisé quand il ne sert pas */
+  .formulaire-reglages:has(input[type="checkbox"][name="db_lentes"]:not(:checked)) .si-lentes,
   .formulaire-reglages:has(input[type="checkbox"][name="maj_redemarrage"]:not(:checked)) .si-redemarrage,
   .formulaire-reglages:has(input[name="sauv_mode"][value="toujours"]:checked) .si-place,
   .formulaire-reglages:has(input[name="sauv_mode"][value="jamais"]:checked) .si-place { opacity: 0.4; }
+}
+
+/* Bulle des Réglages du serveur : sort de la roue dentée de la barre, comme une bulle de discussion (pointe vers l'icône) */
+@layer components {
+  .bulle-reglages { @apply absolute top-[-0.6rem] left-[calc(100%+0.95rem)] z-40 w-[27rem] rounded-2xl border border-bord-fort bg-carte-2 p-2.5 shadow-2xl; }
+  .bulle-reglages::before, .bulle-reglages::after { content: ""; position: absolute; top: 1.15rem; width: 0.65rem; height: 1.3rem; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+  .bulle-reglages::before { left: -0.65rem; background: var(--color-bord-fort); }
+  .bulle-reglages::after { left: -0.5875rem; background: var(--color-carte-2); }
+  .tuile-reglages { @apply flex min-w-0 items-center gap-2.5 rounded-xl p-2 text-texte transition hover:bg-[#252525]; }
+  .tuile-icone { @apply grid size-9 shrink-0 place-items-center rounded-lg border border-bord bg-carte text-gris transition; }
+  .tuile-resume { @apply text-gris-2; }
+  .tuile-reglages:hover .tuile-icone { @apply text-texte; }
+  .tuile-reglages.actif { @apply bg-white text-black hover:bg-white; }
+  .tuile-reglages.actif .tuile-icone { @apply border-transparent bg-black text-white; }
+  .tuile-reglages.actif .tuile-resume { @apply text-black/55; }
 }
 
 /* Ordinateur seulement : iPad déguisé en Mac (repéré par app.js) */

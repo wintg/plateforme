@@ -137,6 +137,37 @@ else:
     shutil.copy2(s, s + time.strftime('.avant-%Y%m%d-%H%M%S'))
     open(s, 'w', encoding='utf-8').write(t)
     print(f'{s} : caches exclus')
+
+# Contrôle réglable (11 nov. 2026) : part des données relue, durée maximale d'un export de base, alerte à chaque fois
+t = open(s, encoding='utf-8').read()
+if 'EXPORT_MIN' in t:
+    print(f'{s} : contrôle déjà réglable')
+else:
+    for avant, apres in [
+        ('JOURS=$(reglage JOURS 7); SEMAINES=$(reglage SEMAINES 4); MOIS=$(reglage MOIS 6)\n',
+         'JOURS=$(reglage JOURS 7); SEMAINES=$(reglage SEMAINES 4); MOIS=$(reglage MOIS 6)\n'
+         'VERIF=$(reglage VERIF 5); EXPORT_MIN=$(reglage EXPORT_MIN 60); ALERTE=$(reglage ALERTE erreur)\n'),
+        ('  mariadb-dump --single-transaction',
+         '  timeout "${EXPORT_MIN}m" mariadb-dump --single-transaction'),
+        ('restic check --quiet --read-data-subset=1/20 || erreurs=$((erreurs+1))\n',
+         'if [ "$VERIF" = 0 ]; then\n'
+         '  restic check --quiet || erreurs=$((erreurs+1))\n'
+         'else\n'
+         '  restic check --quiet --read-data-subset="${VERIF}%" || erreurs=$((erreurs+1))\n'
+         'fi\n'),
+        ('Dépôt : ${taille}."\nfi\n',
+         'Dépôt : ${taille}."\n'
+         'elif [ "$ALERTE" = toujours ]; then\n'
+         '  /usr/local/bin/wintg-telegram "🟢 <b>$(hostname)</b>\n'
+         '🗄️ Sauvegarde de la nuit réussie. Dépôt : ${taille}."\n'
+         'fi\n'),
+    ]:
+        if t.count(avant) != 1:
+            raise SystemExit(f'{s} : texte attendu introuvable : {avant[:60]}')
+        t = t.replace(avant, apres)
+    shutil.copy2(s, s + time.strftime('.avant-%Y%m%d-%H%M%S'))
+    open(s, 'w', encoding='utf-8').write(t)
+    print(f'{s} : contrôle réglable')
 PY
 bash -n /usr/local/bin/wintg-sante
 bash -n /usr/local/bin/wintg-sauvegarde

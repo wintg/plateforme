@@ -44,9 +44,16 @@ SAUV_TAMPON = '/var/lib/systemd/timers/stamp-wintg-sauvegarde.timer'
 SAUV_JOURNAL = '/var/log/wintg-sauvegarde.log'
 CLOUD_NOM = '/etc/cloud/cloud.cfg.d/99-wintg-nom.cfg'
 HOSTS = '/etc/hosts'
+F2B = '/etc/fail2ban/jail.d/zz-wintg-reglages.local'        # SSH : essais, durée du blocage
+CROWDSEC = '/etc/crowdsec/profiles.yaml'                      # blocage automatique des attaques
+POSTFIX = '/etc/postfix/main.cf'
+ALIASES = '/etc/aliases'
+MARIADB = '/etc/mysql/mariadb.conf.d/91-wintg-reglages.cnf'  # passe après 90-wintg.cnf
 
 NOM_HOTE = re.compile(r'(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*')
 HEURE = re.compile(r'([01]\d|2[0-3]):[0-5]\d')
+# Adresse e-mail : lettres, chiffres et . _ % + - seulement (jamais « | » ni « / » : /etc/aliases exécuterait une commande)
+ADRESSE = re.compile(r'[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}')
 SYSTEME = ('7d', '14d', '1month', '3month')
 
 
@@ -70,6 +77,24 @@ def heure(v):
     return isinstance(v, str) and HEURE.fullmatch(v) is not None
 
 
+def adresse(v):
+    return isinstance(v, str) and (v == '' or (len(v) <= 254 and ADRESSE.fullmatch(v) is not None))
+
+
+def nom(v):
+    return isinstance(v, str) and NOM_HOTE.fullmatch(v) is not None
+
+
+def ram_go():
+    m = re.search(r'^MemTotal:\s+(\d+)', lire('/proc/meminfo') or '', re.M)
+    return int(m.group(1)) // 1048576 if m else 4
+
+
+def memoire_bases(v):
+    # Au plus les 3/4 de la mémoire du serveur
+    return entier(1, max(1, ram_go() * 3 // 4))(v)
+
+
 _fuseaux = None
 
 
@@ -81,7 +106,7 @@ def fuseau(v):
 
 
 REGLES = {
-    'nom_hote': lambda v: isinstance(v, str) and NOM_HOTE.fullmatch(v) is not None,
+    'nom_hote': nom,
     'fuseau': fuseau,
     'php_envoi_mo': entier(2, 1024),
     'php_delai_s': entier(10, 600),
@@ -100,7 +125,29 @@ REGLES = {
     'sauv_jours': entier(1, 60),
     'sauv_semaines': entier(0, 52),
     'sauv_mois': entier(0, 36),
+    'sauv_verif': parmi(0, 5, 20, 100),
+    'sauv_export_min': entier(10, 480),
+    'sauv_alerte': parmi('erreur', 'toujours'),
+    'ssh_essais': entier(3, 20),
+    'ssh_fenetre_min': parmi(10, 60, 1440),
+    'ssh_blocage_min': parmi(30, 60, 1440, 10080),
+    'ssh_recidive': booleen,
+    'cs_blocage_h': parmi(1, 4, 24, 168),
+    'cs_recidive': booleen,
+    'mail_nom': nom,
+    'mail_admin': adresse,
+    'mail_rythme_s': parmi(0, 1, 2, 5),
+    'mail_taille_mo': entier(1, 100),
+    'mail_file_jours': entier(1, 10),
+    'mail_ipv6': booleen,
+    'db_connexions': entier(50, 2000),
+    'db_memoire_go': memoire_bases,
+    'db_paquet_mo': entier(16, 1024),
+    'db_inactif_s': parmi(600, 3600, 28800),
+    'db_lentes': booleen,
+    'db_lente_s': entier(1, 30),
 }
+
 
 
 # ---------------------------------------------------------------- petits outils
@@ -206,6 +253,65 @@ def timer_valeur(ajout, timer, cle):
 
 # ---------------------------------------------------------------- état actuel
 
+def ssh_actuel():
+    # Valeurs réelles de fail2ban (jail sshd), en minutes ; la récidive vient de notre fichier
+    def get(cle):
+        v = sortie(['fail2ban-client', 'get', 'sshd', cle])
+        return int(v) if v.isdigit() else None
+    fenetre, blocage = get('findtime'), get('bantime')
+    return {
+        'ssh_essais': get('maxretry'),
+        'ssh_fenetre_min': fenetre // 60 if fenetre else None,
+        'ssh_blocage_min': blocage // 60 if blocage else None,
+        'ssh_recidive': re.search(r'^\s*bantime\.increment\s*=\s*true', lire(F2B) or '', re.M) is not None,
+    }
+
+
+def crowdsec_actuel():
+    t = lire(CROWDSEC) or ''
+    d = re.search(r'^\s+duration:\s*(\d+)h\s*$', t, re.M)
+    return {
+        'cs_blocage_h': int(d.group(1)) if d else None,
+        'cs_recidive': re.search(r'^duration_expr:', t, re.M) is not None,
+    }
+
+
+def postfix_actuel():
+    p = dict(re.findall(r'^(\S+) = (.*)$', sortie(['postconf', 'myhostname', 'default_destination_rate_delay',
+                                                     'message_size_limit', 'maximal_queue_lifetime', 'inet_protocols']), re.M))
+    rythme = re.fullmatch(r'(\d+)s?', p.get('default_destination_rate_delay', ''))
+    taille = p.get('message_size_limit', '')
+    file = re.fullmatch(r'(\d+)d', p.get('maximal_queue_lifetime', ''))
+    admin = re.search(r'^root:\s*(\S+)\s*$', lire(ALIASES) or '', re.M)
+    return {
+        'mail_nom': p.get('myhostname') or None,
+        'mail_admin': admin.group(1) if admin and ADRESSE.fullmatch(admin.group(1)) else '',
+        'mail_rythme_s': int(rythme.group(1)) if rythme else None,
+        'mail_taille_mo': max(1, round(int(taille) / 1048576)) if taille.isdigit() else None,
+        'mail_file_jours': int(file.group(1)) if file else None,
+        'mail_ipv6': p.get('inet_protocols', 'all') != 'ipv4',
+    }
+
+
+def mariadb_actuel():
+    l = sortie(['mariadb', '-N', '-B', '-e', 'SELECT @@max_connections, @@innodb_buffer_pool_size, @@max_allowed_packet, '
+                                             '@@wait_timeout, @@slow_query_log, @@long_query_time']).split()
+    if len(l) != 6:
+        return {}
+    return {
+        'db_connexions': int(l[0]),
+        'db_memoire_go': max(1, round(int(l[1]) / 1073741824)),
+        'db_paquet_mo': max(1, round(int(l[2]) / 1048576)),
+        'db_inactif_s': int(l[3]),
+        'db_lentes': l[4] == '1',
+        'db_lente_s': max(1, round(float(l[5]))),
+    }
+
+
+def compter(cmd, motif):
+    m = re.search(motif, sortie(cmd))
+    return int(m.group(1)) if m else None
+
 def etat_actuel():
     php_ini = lire(PHP_INI.format(PHP[0])) if PHP else ''
     php_web = lire(PHP_WEB.format(PHP[0])) if PHP else ''
@@ -240,7 +346,15 @@ def etat_actuel():
         'sauv_jours': conf_cle(sauv, 'JOURS', 7),
         'sauv_semaines': conf_cle(sauv, 'SEMAINES', 4),
         'sauv_mois': conf_cle(sauv, 'MOIS', 6),
+        'sauv_verif': conf_cle(sauv, 'VERIF', 5),
+        'sauv_export_min': conf_cle(sauv, 'EXPORT_MIN', 60),
+        'sauv_alerte': conf_cle(sauv, 'ALERTE', 'erreur'),
     }
+    for lecture in (ssh_actuel, crowdsec_actuel, postfix_actuel, mariadb_actuel):
+        try:
+            valeurs.update(lecture())
+        except Exception:  # noqa: BLE001 - un service absent ne doit pas empêcher d'écrire l'état
+            traceback.print_exc()
 
     # Pour l'affichage : place prise, dernière sauvegarde, redémarrage attendu
     try:
@@ -266,6 +380,13 @@ def etat_actuel():
         'derniere_sauvegarde': derniere,
         'redemarrage_requis': os.path.exists('/var/run/reboot-required'),
         'php': PHP,
+        'ram_go': ram_go(),
+        'ssh_bloques': compter(['fail2ban-client', 'status', 'sshd'], r'Currently banned:\s*(\d+)'),
+        'attaques_bloquees': compter(['sh', '-c', 'cscli decisions list -o raw 2>/dev/null | tail -n +2 | wc -l'], r'(\d+)'),
+        'mails_attente': compter(['sh', '-c', 'postqueue -j 2>/dev/null | wc -l'], r'(\d+)'),
+        'bases': compter(['mariadb', '-N', '-B', '-e', "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name "
+                          "NOT IN ('information_schema','performance_schema','sys','mysql')"], r'(\d+)'),
+        'mariadb': (sortie(['mariadb', '-N', '-B', '-e', 'SELECT VERSION()']).split('-') or [''])[0] or None,
     }
 
 
@@ -406,7 +527,8 @@ def appliquer_maj(v, messages):
 
 def appliquer_sauvegarde(v, messages, recharger):
     copies = Copies()
-    noms = {'sauv_mode': 'MODE', 'sauv_disque': 'DISQUE_MAX', 'sauv_jours': 'JOURS', 'sauv_semaines': 'SEMAINES', 'sauv_mois': 'MOIS'}
+    noms = {'sauv_mode': 'MODE', 'sauv_disque': 'DISQUE_MAX', 'sauv_jours': 'JOURS', 'sauv_semaines': 'SEMAINES', 'sauv_mois': 'MOIS',
+            'sauv_verif': 'VERIF', 'sauv_export_min': 'EXPORT_MIN', 'sauv_alerte': 'ALERTE'}
     conf = {noms[k]: v[k] for k in noms if k in v}
     if conf:
         conf_ecrire(copies, SAUV_CONF, conf, '# Sauvegarde de la nuit (réglée dans le panneau wintg.org)\n')
@@ -425,11 +547,123 @@ def appliquer_sauvegarde(v, messages, recharger):
         messages.append(f'Heure de la sauvegarde : {v["sauv_heure"]}')
 
 
+def appliquer_ssh(v, messages, recharger):
+    r = {**ssh_actuel(), **{k: x for k, x in v.items() if k.startswith('ssh_')}}
+    copies = Copies()
+    copies.ecrire(F2B, '# Réglé dans le panneau wintg.org (Réglages du serveur > Sécurité)\n[sshd]\n'
+                       f'maxretry = {r["ssh_essais"] or 5}\n'
+                       f'findtime = {(r["ssh_fenetre_min"] or 10) * 60}\n'
+                       f'bantime = {(r["ssh_blocage_min"] or 60) * 60}\n'
+                       f'bantime.increment = {"true" if r["ssh_recidive"] else "false"}\n'
+                       'bantime.maxtime = 2419200\n')
+    try:
+        lancer(['fail2ban-client', '-t'], 'Protection SSH')
+    except Erreur:
+        copies.remettre()
+        raise
+    recharger.append(('reload', 'fail2ban'))
+    messages.append(f'SSH : {r["ssh_essais"]} essais en {r["ssh_fenetre_min"]} min, blocage {r["ssh_blocage_min"]} min'
+                    + (', plus long à chaque récidive' if r['ssh_recidive'] else ''))
+
+
+def appliquer_crowdsec(v, messages, recharger):
+    r = {**crowdsec_actuel(), **{k: x for k, x in v.items() if k.startswith('cs_')}}
+    h = r['cs_blocage_h'] or 4
+    t = lire(CROWDSEC) or ''
+    t, n = re.subn(r'^(\s+duration:\s*)\d+h\s*$', lambda m: f'{m.group(1)}{h}h', t, flags=re.M)
+    if not n:
+        raise Erreur('Blocage des attaques : le fichier de CrowdSec n\'a pas la forme attendue')
+    expr = f"duration_expr: Sprintf('%dh', (GetDecisionsCount(Alert.GetValue()) + 1) * {h})"
+    t, k = re.subn(r'^#?duration_expr:.*$', lambda _: expr if r['cs_recidive'] else '#' + expr, t, flags=re.M)
+    if not k:
+        raise Erreur('Blocage des attaques : ligne duration_expr introuvable')
+    copies = Copies()
+    copies.ecrire(CROWDSEC, t)
+    try:
+        lancer(['crowdsec', '-c', '/etc/crowdsec/config.yaml', '-t'], 'CrowdSec')
+    except Erreur:
+        copies.remettre()
+        raise
+    recharger.append(('reload', 'crowdsec'))
+    messages.append(f'Blocage des attaques : {h} h' + (', plus long à chaque récidive' if r['cs_recidive'] else ''))
+
+
+def appliquer_postfix(v, messages, recharger):
+    p = {}
+    if 'mail_nom' in v:
+        p['myhostname'] = v['mail_nom']
+    if 'mail_rythme_s' in v:
+        p['default_destination_rate_delay'] = f'{v["mail_rythme_s"]}s'
+    if 'mail_taille_mo' in v:
+        p['message_size_limit'] = str(v['mail_taille_mo'] * 1048576)
+    if 'mail_file_jours' in v:
+        p['maximal_queue_lifetime'] = p['bounce_queue_lifetime'] = f'{v["mail_file_jours"]}d'
+    if 'mail_ipv6' in v:
+        p['inet_protocols'] = 'all' if v['mail_ipv6'] else 'ipv4'
+    copies = Copies()
+    if p:
+        copies.avant[POSTFIX] = lire(POSTFIX)
+        try:
+            lancer(['postconf', '-e'] + [f'{k}={x}' for k, x in p.items()], 'Postfix')
+            lancer(['postfix', 'check'], 'Postfix')
+        except Erreur:
+            copies.remettre()
+            raise
+        # Changer IPv4/IPv6 demande un vrai redémarrage de Postfix
+        recharger.append(('restart' if 'inet_protocols' in p else 'reload', 'postfix'))
+        messages.append('E-mails : ' + ', '.join(f'{k}={x}' for k, x in p.items()))
+    if 'mail_admin' in v:
+        t = re.sub(r'^root:.*\n?', '', lire(ALIASES) or '', flags=re.M)
+        if v['mail_admin']:
+            t = t.rstrip('\n') + f'\nroot: {v["mail_admin"]}\n'
+        copies.ecrire(ALIASES, t)
+        try:
+            lancer(['newaliases'], 'Adresses du système')
+        except Erreur:
+            copies.remettre()
+            subprocess.run(['newaliases'], capture_output=True, timeout=60, check=False)
+            raise
+        messages.append('E-mails du système : ' + (v['mail_admin'] or 'gardés sur le serveur'))
+
+
+def appliquer_mariadb(v, messages):
+    avant = mariadb_actuel()
+    if not avant:
+        raise Erreur('Bases de données : MariaDB ne répond pas')
+    r = {**avant, **{k: x for k, x in v.items() if k.startswith('db_')}}
+    copies = Copies()
+    copies.ecrire(MARIADB, '# Réglé dans le panneau wintg.org (Réglages du serveur > Bases de données)\n[mysqld]\n'
+                           f'max_connections = {r["db_connexions"]}\n'
+                           f'innodb_buffer_pool_size = {r["db_memoire_go"]}G\n'
+                           f'max_allowed_packet = {r["db_paquet_mo"]}M\n'
+                           f'wait_timeout = {r["db_inactif_s"]}\n'
+                           f'slow_query_log = {1 if r["db_lentes"] else 0}\n'
+                           f'long_query_time = {r["db_lente_s"]}\n')
+
+    def sql(x):
+        return (f'SET GLOBAL max_connections = {x["db_connexions"]}; '
+                f'SET GLOBAL innodb_buffer_pool_size = {x["db_memoire_go"] * 1073741824}; '
+                f'SET GLOBAL max_allowed_packet = {x["db_paquet_mo"] * 1048576}; '
+                f'SET GLOBAL wait_timeout = {x["db_inactif_s"]}; '
+                f'SET GLOBAL slow_query_log = {1 if x["db_lentes"] else 0}; '
+                f'SET GLOBAL long_query_time = {x["db_lente_s"]};')
+    # Appliqué tout de suite, sans redémarrer MariaDB (le fichier sert au prochain démarrage)
+    try:
+        lancer(['mariadb', '-e', sql(r)], 'Bases de données')
+    except Erreur:
+        copies.remettre()
+        subprocess.run(['mariadb', '-e', sql(avant)], capture_output=True, timeout=60, check=False)
+        raise
+    messages.append('Bases de données : ' + ', '.join(f'{k}={x}' for k, x in v.items() if k.startswith('db_')))
+
+
 def appliquer(valeurs):
     """Vérifie tout, puis applique groupe par groupe. Renvoie (ok, messages, rechargements)."""
     if not isinstance(valeurs, dict) or not valeurs or len(valeurs) > len(REGLES):
         return False, ['Demande vide ou mal formée.'], []
     refus = [k for k, v in valeurs.items() if k not in REGLES or not REGLES[k](v)]
+    if refus == ['db_memoire_go']:
+        return False, [f'Mémoire des bases : {max(1, ram_go() * 3 // 4)} Go au plus sur ce serveur'], []
     if refus:
         return False, ['Valeur refusée : ' + ', '.join(sorted(map(str, refus))[:10])], []
 
@@ -444,6 +678,10 @@ def appliquer(valeurs):
         (any(k.startswith('sante_') for k in v), lambda: appliquer_sante(v, messages, recharger)),
         (any(k.startswith('maj_') for k in v), lambda: appliquer_maj(v, messages)),
         (any(k.startswith('sauv_') for k in v), lambda: appliquer_sauvegarde(v, messages, recharger)),
+        (any(k.startswith('ssh_') for k in v), lambda: appliquer_ssh(v, messages, recharger)),
+        (any(k.startswith('cs_') for k in v), lambda: appliquer_crowdsec(v, messages, recharger)),
+        (any(k.startswith('mail_') for k in v), lambda: appliquer_postfix(v, messages, recharger)),
+        (any(k.startswith('db_') for k in v), lambda: appliquer_mariadb(v, messages)),
     ]
     for besoin, etape in etapes:
         if not besoin:

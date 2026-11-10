@@ -226,6 +226,14 @@ Alpine.data('jauge', () => ({
     },
 }));
 
+// Bulle des Réglages du serveur (barre de gauche) : la roue dentée l'ouvre, un clic ailleurs ou Échap la ferme
+Alpine.data('bulle', () => ({
+    ouvert: false,
+    get ferme() { return !this.ouvert; },
+    basculer() { this.ouvert = !this.ouvert; },
+    fermer() { this.ouvert = false; },
+}));
+
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente
 Alpine.data('envoi', () => ({
     envoi: false,

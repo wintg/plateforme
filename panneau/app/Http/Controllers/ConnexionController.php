@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Connexion;
 use App\Models\User;
 use App\Services\Alerte;
+use App\Support\Reglages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -13,17 +14,12 @@ use Illuminate\Support\Str;
 
 /**
  * La page d'accueil de wintg.org EST la page de connexion. Identifiant + mot de passe.
- * 5 essais ratés par identifiant et par adresse IP = 15 min de blocage ; 20 essais ratés par adresse IP = 1 h.
+ * Par défaut 5 essais ratés par identifiant et par adresse IP = 15 min de blocage ; 20 essais ratés par adresse IP = 1 h
+ * (réglables dans Réglages du serveur > Sécurité).
  * Chaque essai est noté dans le journal ; chaque connexion réussie et chaque blocage part sur Telegram.
  */
 class ConnexionController extends Controller
 {
-    public const ESSAIS = 5;
-
-    public const BLOCAGE_S = 900;
-
-    public const ESSAIS_IP = 20;
-
     public function afficher()
     {
         if (Auth::check()) {
@@ -48,7 +44,10 @@ class ConnexionController extends Controller
         $cle = 'connexion:'.mb_strtolower($tape).'|'.$ip;
         $cleIp = 'connexion-ip:'.$ip;
 
-        if (RateLimiter::tooManyAttempts($cle, self::ESSAIS) || RateLimiter::tooManyAttempts($cleIp, self::ESSAIS_IP)) {
+        // Limites réglables dans Réglages du serveur > Sécurité
+        $essais = Reglages::panneau('connexion_essais');
+        $blocage = Reglages::panneau('connexion_blocage_min');
+        if (RateLimiter::tooManyAttempts($cle, $essais) || RateLimiter::tooManyAttempts($cleIp, Reglages::panneau('connexion_essais_ip'))) {
             $attente = max(RateLimiter::availableIn($cle), RateLimiter::availableIn($cleIp));
             $this->noter($request, null, $tape, false, 'bloque');
 
@@ -61,13 +60,13 @@ class ConnexionController extends Controller
 
         if (! $user || ! $bon || ! $user->actif) {
             $motif = ! $user ? 'inconnu' : (! $bon ? 'mot_de_passe' : 'desactive');
-            RateLimiter::hit($cle, self::BLOCAGE_S);
-            RateLimiter::hit($cleIp, 3600);
+            RateLimiter::hit($cle, $blocage * 60);
+            RateLimiter::hit($cleIp, Reglages::panneau('connexion_blocage_ip_min') * 60);
             $this->noter($request, $user, $tape, false, $motif);
 
-            if (RateLimiter::attempts($cle) === self::ESSAIS) {
-                Alerte::envoyer('⚠️ '.self::ESSAIS.' essais ratés pour « <b>'.Alerte::e($tape).'</b> » depuis '.Alerte::e($ip)
-                    .". Bloqué 15 min.\n".Alerte::e((new Connexion(['navigateur' => $request->userAgent()]))->appareil()));
+            if (RateLimiter::attempts($cle) === $essais) {
+                Alerte::envoyer('⚠️ '.$essais.' essais ratés pour « <b>'.Alerte::e($tape).'</b> » depuis '.Alerte::e($ip)
+                    .'. Bloqué '.Reglages::duree($blocage).".\n".Alerte::e((new Connexion(['navigateur' => $request->userAgent()]))->appareil()));
             }
 
             return $this->refus('Identifiant ou mot de passe incorrect.', $tape);

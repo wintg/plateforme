@@ -12,7 +12,7 @@
         'entier' => $def.' '.$c['unite'],
         default => $def,
     };
-    $aide = trim(($c['aide'] ?? '').' Par défaut : '.$defaut.'.');
+    $aide = trim(($c['aide'] ?? '').(empty($c['sans_defaut']) ? ' Par défaut : '.$defaut.'.' : ''));
 @endphp
 <div class="flex min-w-0 flex-col gap-1.5 transition-opacity {{ $c['si'] ?? '' }}">
     <span class="truncate text-[0.78rem] text-gris">{{ $c['libelle'] }}</span>
@@ -35,8 +35,15 @@
 
         @case('nom')
             <label class="champ-boite {{ $faux }}">
-                <x-heroicon-o-server-stack class="size-[1.1rem] shrink-0 text-gris-2" />
+                <x-dynamic-component :component="'heroicon-o-'.($c['icone'] ?? 'server-stack')" class="size-[1.1rem] shrink-0 text-gris-2" />
                 <input type="text" name="{{ $cle }}" value="{{ $val }}" maxlength="253" autocomplete="off" spellcheck="false" class="font-mono">
+            </label>
+            @break
+
+        @case('adresse')
+            <label class="champ-boite {{ $faux }}">
+                <x-heroicon-o-envelope class="size-[1.1rem] shrink-0 text-gris-2" />
+                <input type="text" name="{{ $cle }}" value="{{ $val }}" inputmode="email" maxlength="254" placeholder="admin@exemple.com" autocomplete="off" spellcheck="false" class="font-mono placeholder:text-gris-2">
             </label>
             @break
 

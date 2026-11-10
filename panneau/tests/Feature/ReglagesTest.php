@@ -48,7 +48,7 @@ class ReglagesTest extends TestCase
         file_put_contents($this->dossier.'/reglages.json', json_encode([
             'date' => now()->toIso8601String(),
             'valeurs' => $valeurs + ['nom_hote' => 'wintg-fr1', 'fuseau' => 'Etc/UTC', 'sante_disque' => 85, 'sante_memoire' => 10, 'sante_intervalle' => 2],
-            'infos' => ['disque_pct' => 9, 'derniere_sauvegarde' => ['date' => '2026-11-10T02:34:19+00:00', 'erreurs' => 0, 'taille' => '3.5M', 'sautee' => null]],
+            'infos' => ['disque_pct' => 9, 'ram_go' => 15, 'derniere_sauvegarde' => ['date' => '2026-11-10T02:34:19+00:00', 'erreurs' => 0, 'taille' => '3.5M', 'sautee' => null]],
             'resultats' => $resultats,
         ]));
     }
@@ -61,19 +61,105 @@ class ReglagesTest extends TestCase
     public function test_page_avec_les_valeurs_d_origine(): void
     {
         $this->get('/reglages')->assertOk()
-            ->assertSee('Réglages du serveur')->assertSee('Identité du serveur')->assertSee('Sessions du panneau')
-            ->assertSee('Alertes Telegram')->assertSee('Journaux')->assertSee('Sites PHP')->assertSee('Mises à jour')
-            ->assertSee('Sauvegarde de la nuit')->assertSee('pas encore envoyé ses réglages')
-            ->assertSee('Africa/Lome')->assertSee('value="85"', false);
+            ->assertSee('Réglages du serveur')->assertSee('Général')->assertSee('Identité du serveur')->assertSee('Sessions du panneau')
+            ->assertSee('Alertes Telegram')->assertSee('Journaux')->assertDontSee('Taille maximale d’un envoi')
+            ->assertSee('pas encore envoyé ses réglages')->assertSee('Africa/Lome')->assertSee('value="85"', false);
+        $this->get('/reglages/serveur')->assertOk()->assertSee('Sites PHP')->assertSee('Mises à jour');
+        $this->get('/reglages/sauvegardes')->assertOk()->assertSee('Sauvegarde de la nuit')->assertSee('Contrôle des sauvegardes');
+    }
+
+    public function test_chaque_page_et_la_bulle(): void
+    {
+        foreach (Reglages::PAGES as $id => $p) {
+            $r = $this->get('/reglages/'.$id)->assertOk()->assertSee($p['titre']);
+            foreach (Reglages::PAGES as $autre) {
+                $r->assertSee($autre['resume']); // la bulle de la barre propose toutes les pages
+            }
+            foreach ($p['groupes'] as $g) {
+                $r->assertSee(Reglages::TITRES[$g]);
+            }
+        }
+        $this->get('/reglages/inconnue')->assertNotFound();
+        // La bulle est là sur les autres pages aussi
+        $this->get('/compte')->assertOk()->assertSee('bulle-reglages')->assertSee('/reglages/securite');
     }
 
     public function test_page_lit_l_etat_du_serveur(): void
     {
-        $this->etat(['nom_hote' => 'wintg-essai', 'sante_disque' => 80, 'sauv_mode' => 'place']);
+        $this->etat(['nom_hote' => 'wintg-essai', 'sante_disque' => 80, 'sauv_mode' => 'place', 'mail_nom' => 'mail.wintg.group', 'db_memoire_go' => 6]);
 
         $this->get('/reglages')->assertOk()
-            ->assertSee('wintg-essai')->assertSee('value="80"', false)->assertSee('Disque pris : 9 %')->assertSee('réussie')->assertSee('3,5 Mo')
-            ->assertSee('value="place" checked', false)->assertDontSee('pas encore envoyé ses réglages');
+            ->assertSee('wintg-essai')->assertSee('value="80"', false)->assertDontSee('pas encore envoyé ses réglages');
+        $this->get('/reglages/sauvegardes')->assertOk()
+            ->assertSee('Disque pris : 9 %')->assertSee('réussie')->assertSee('3,5 Mo')->assertSee('value="place" checked', false);
+        $this->get('/reglages/email')->assertOk()->assertSee('value="mail.wintg.group"', false);
+        $this->get('/reglages/bases')->assertOk()->assertSee('value="6"', false);
+    }
+
+    public function test_limites_de_connexion_du_panneau(): void
+    {
+        $this->post('/reglages/connexion', ['connexion_essais' => 3, 'connexion_blocage_min' => 5, 'connexion_essais_ip' => 10, 'connexion_blocage_ip_min' => 60])
+            ->assertSessionHasNoErrors()->assertSessionHas('toast', 'Réglages enregistrés.');
+        $this->assertSame(3, Reglages::panneau('connexion_essais'));
+        $this->assertSame([], $this->demandes());
+
+        // Moins d'essais pour une adresse que pour un identifiant : refusé
+        $this->post('/reglages/connexion', ['connexion_essais' => 8, 'connexion_blocage_min' => 5, 'connexion_essais_ip' => 6, 'connexion_blocage_ip_min' => 60])
+            ->assertSessionHasErrors('connexion_essais_ip');
+
+        // La page de connexion suit le réglage : bloqué après 3 essais, 5 min
+        auth()->logout();
+        Http::fake();
+        config(['services.telegram.token' => 'jeton-essai', 'services.telegram.chat' => '-100']);
+        User::factory()->create(['username' => 'Autre']);
+        for ($i = 0; $i < 3; $i++) {
+            $this->from('/')->post('/connexion', ['identifiant' => 'Autre', 'mot_de_passe' => 'faux'.$i]);
+        }
+        Http::assertSent(fn ($r) => str_contains($r['text'] ?? '', '3 essais ratés') && str_contains($r['text'] ?? '', 'Bloqué 5 min'));
+        $this->from('/')->post('/connexion', ['identifiant' => 'Autre', 'mot_de_passe' => 'Essai1234'])->assertSessionHasErrors('identifiant');
+        $this->assertSame('bloque', Connexion::latest('id')->first()->motif);
+    }
+
+    public function test_securite_email_et_bases_vont_au_serveur(): void
+    {
+        $this->etat(['ssh_essais' => 5, 'ssh_fenetre_min' => 10, 'ssh_blocage_min' => 60, 'ssh_recidive' => false,
+            'mail_nom' => 'wintg-fr1', 'mail_admin' => '', 'mail_ipv6' => true, 'mail_rythme_s' => 0, 'mail_taille_mo' => 10, 'mail_file_jours' => 5]);
+        $this->post('/reglages/ssh', ['ssh_essais' => 4, 'ssh_fenetre_min' => 60, 'ssh_blocage_min' => 1440, 'ssh_recidive' => '1'])->assertSessionHasNoErrors();
+        $this->post('/reglages/envoi', ['mail_nom' => 'Mail.Wintg.Group', 'mail_admin' => 'admin@exemple.com', 'mail_ipv6' => '0',
+            'mail_rythme_s' => 1, 'mail_taille_mo' => 10, 'mail_file_jours' => 5])->assertSessionHasNoErrors();
+        $this->post('/reglages/mariadb', ['db_connexions' => 400, 'db_memoire_go' => 6, 'db_paquet_mo' => 64, 'db_inactif_s' => 3600, 'db_lentes' => '1', 'db_lente_s' => 2])
+            ->assertSessionHasNoErrors();
+
+        $toutes = array_merge(...array_map(fn ($d) => $d['valeurs'], $this->demandes()));
+        $this->assertSame(['ssh_essais' => 4, 'ssh_fenetre_min' => 60, 'ssh_blocage_min' => 1440, 'ssh_recidive' => true],
+            array_intersect_key($toutes, array_flip(['ssh_essais', 'ssh_fenetre_min', 'ssh_blocage_min', 'ssh_recidive'])));
+        $this->assertSame('mail.wintg.group', $toutes['mail_nom']);
+        $this->assertSame('admin@exemple.com', $toutes['mail_admin']);
+        $this->assertFalse($toutes['mail_ipv6']);
+        $this->assertSame(1, $toutes['mail_rythme_s']);
+        $this->assertArrayNotHasKey('mail_taille_mo', $toutes); // inchangé
+        $this->assertSame(6, $toutes['db_memoire_go']);
+        $this->assertSame(3600, $toutes['db_inactif_s']);
+        $this->assertArrayNotHasKey('db_lentes', $toutes); // déjà activé
+    }
+
+    public function test_memoire_des_bases_selon_le_serveur(): void
+    {
+        $this->etat(); // 15 Go de mémoire : 11 Go au plus pour les bases
+        $base = ['db_connexions' => 300, 'db_paquet_mo' => 64, 'db_inactif_s' => 28800, 'db_lentes' => '1', 'db_lente_s' => 1];
+        $this->post('/reglages/mariadb', $base + ['db_memoire_go' => 12])->assertSessionHasErrors('db_memoire_go');
+        $this->assertSame('Mémoire des bases : entre 1 et 11 Go.', session('errors')->first('db_memoire_go'));
+        $this->post('/reglages/mariadb', $base + ['db_memoire_go' => 11])->assertSessionHasNoErrors();
+    }
+
+    public function test_adresse_du_systeme_jamais_une_commande(): void
+    {
+        $this->etat(['mail_nom' => 'wintg', 'mail_admin' => '']);
+        foreach (['|/bin/sh -c id', '/root/fichier', 'a@b', 'nom@domaine.com, autre@x.com', ':include:/etc/passwd'] as $mauvaise) {
+            $this->post('/reglages/envoi', ['mail_nom' => 'wintg', 'mail_admin' => $mauvaise, 'mail_ipv6' => '1',
+                'mail_rythme_s' => 0, 'mail_taille_mo' => 10, 'mail_file_jours' => 5])->assertSessionHasErrors('mail_admin');
+        }
+        $this->assertSame([], $this->demandes());
     }
 
     public function test_sessions_du_panneau_tout_de_suite(): void

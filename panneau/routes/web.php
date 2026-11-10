@@ -25,7 +25,7 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::post('/administrateurs/{user}/basculer', [AdministrateurController::class, 'basculer'])->name('admins.basculer');
     Route::delete('/administrateurs/{user}', [AdministrateurController::class, 'supprimer'])->name('admins.supprimer');
 
-    Route::get('/reglages', [ReglagesController::class, 'afficher'])->name('reglages');
+    Route::get('/reglages/{page?}', [ReglagesController::class, 'afficher'])->where('page', '[a-z]+')->name('reglages');
     Route::post('/reglages/{groupe}', [ReglagesController::class, 'enregistrer'])->where('groupe', '[a-z-]+')
         ->middleware('throttle:20,1,reglages')->name('reglages.enregistrer');
 
