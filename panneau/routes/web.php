@@ -27,6 +27,9 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::get('/compte', [CompteController::class, 'afficher'])->name('compte');
     Route::post('/compte/mot-de-passe', [CompteController::class, 'motDePasse'])
         ->middleware('throttle:10,1,compte-mdp')->name('compte.mdp');
+    Route::post('/compte/profil', [CompteController::class, 'profil'])->middleware('throttle:10,1,compte-profil')->name('compte.profil');
+    Route::delete('/compte/sessions', [CompteController::class, 'fermerAutres'])->middleware('throttle:10,1,compte-sessions')->name('compte.sessions.autres');
+    Route::delete('/compte/sessions/{cle}', [CompteController::class, 'fermerSession'])->where('cle', '[a-f0-9]{24}')->middleware('throttle:20,1,compte-session')->name('compte.sessions.fermer');
 
     // Le volet Claude (une discussion partagée par tous les administrateurs)
     Route::prefix('claude')->name('claude.')->controller(ClaudeController::class)->group(function () {

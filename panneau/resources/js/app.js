@@ -176,6 +176,29 @@ Alpine.data('demandeClaude', () => ({
     },
 }));
 
+// Des onglets (Mon compte) : l'onglet ouvert suit l'adresse (#profil, #sessions…) ; après une action, le serveur l'impose
+Alpine.data('onglets', () => ({
+    actif: '',
+    init() {
+        const noms = [...this.$el.querySelectorAll('[data-panneau]')].map((p) => p.dataset.panneau);
+        const voulu = (window.location.hash || '').slice(1);
+        this.actif = !this.$el.dataset.force && noms.includes(voulu) ? voulu : (this.$el.dataset.initial || noms[0]);
+        this.montrer();
+    },
+    choisir(e) {
+        this.actif = e.currentTarget.dataset.onglet;
+        history.replaceState(null, '', `#${this.actif}`);
+        this.montrer();
+    },
+    montrer() {
+        this.$el.querySelectorAll('[data-onglet]').forEach((b) => {
+            b.classList.toggle('actif', b.dataset.onglet === this.actif);
+            b.setAttribute('aria-selected', b.dataset.onglet === this.actif ? 'true' : 'false');
+        });
+        this.$el.querySelectorAll('[data-panneau]').forEach((p) => { p.hidden = p.dataset.panneau !== this.actif; });
+    },
+}));
+
 // Le volet Claude (resources/js/claude.js)
 Alpine.data('claudeVolet', claudeVolet);
 
