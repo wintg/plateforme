@@ -26,11 +26,11 @@
 </section>
 
 {{-- Profil et mot de passe, côte à côte --}}
-<div class="grid grid-cols-2 items-start gap-4">
-    <section class="carte">
+<div class="grid grid-cols-2 gap-4">
+    <section class="carte flex flex-col">
         <h2 class="mb-1 text-[0.95rem] font-semibold">Mes informations</h2>
         <p class="mb-5 text-[0.78rem] text-gris">Le nom s'affiche dans le panneau et dans la discussion avec Claude.</p>
-        <form method="post" action="{{ route('compte.profil') }}" x-data="envoi" x-on:submit="envoyer" class="flex flex-col gap-4" novalidate>
+        <form method="post" action="{{ route('compte.profil') }}" x-data="envoi" x-on:submit="envoyer" class="flex flex-1 flex-col gap-4" novalidate>
             @csrf
             <label class="flex flex-col gap-1.5">
                 <span class="text-[0.78rem] text-gris">Nom affiché</span>
@@ -57,14 +57,14 @@
             @if ($errors->hasAny(['name', 'username', 'confirmation']))
                 <p class="flex items-center gap-2 text-[0.82rem] text-red-200"><x-heroicon-o-exclamation-circle class="size-4 shrink-0 text-rouge" /> {{ $errors->first('username') ?: ($errors->first('confirmation') ?: $errors->first('name')) }}</p>
             @endif
-            <div><button type="submit" x-bind:disabled="envoi" class="bouton bouton-blanc">Enregistrer</button></div>
+            <div class="mt-auto pt-1"><button type="submit" x-bind:disabled="envoi" class="bouton bouton-blanc">Enregistrer</button></div>
         </form>
     </section>
 
-    <section class="carte">
+    <section class="carte flex flex-col">
         <h2 class="mb-1 text-[0.95rem] font-semibold">Changer mon mot de passe</h2>
-        <p class="mb-5 text-[0.78rem] text-gris">8 caractères au moins, avec des lettres et des chiffres. Vos autres sessions seront fermées.</p>
-        <form method="post" action="{{ route('compte.mdp') }}" x-data="envoi" x-on:submit="envoyer" class="flex flex-col gap-4" novalidate>
+        <p class="mb-5 text-[0.78rem] text-gris">Vos autres sessions ouvertes seront fermées.</p>
+        <form method="post" action="{{ route('compte.mdp') }}" x-data="envoi" x-on:submit="envoyer" class="flex flex-1 flex-col gap-4" novalidate>
             @csrf
             @foreach ([
                 ['actuel', 'Mot de passe actuel', 'current-password', 'lock-closed'],
@@ -77,12 +77,15 @@
                         <x-dynamic-component :component="'heroicon-o-'.$icone" class="size-[1.1rem] shrink-0 text-gris-2" />
                         <input type="password" name="{{ $nom }}" autocomplete="{{ $auto }}" maxlength="200" required>
                     </span>
+                    @if ($nom === 'nouveau')
+                        <span class="text-[0.72rem] text-gris-2">8 caractères au moins, avec des lettres et des chiffres.</span>
+                    @endif
                 </label>
             @endforeach
             @if ($errors->hasAny(['actuel', 'nouveau', 'nouveau_confirmation']))
                 <p class="flex items-center gap-2 text-[0.82rem] text-red-200"><x-heroicon-o-exclamation-circle class="size-4 shrink-0 text-rouge" /> {{ $errors->first('actuel') ?: $errors->first('nouveau') }}</p>
             @endif
-            <div><button type="submit" x-bind:disabled="envoi" class="bouton bouton-blanc">Changer le mot de passe</button></div>
+            <div class="mt-auto pt-1"><button type="submit" x-bind:disabled="envoi" class="bouton bouton-blanc">Changer le mot de passe</button></div>
         </form>
     </section>
 </div>
