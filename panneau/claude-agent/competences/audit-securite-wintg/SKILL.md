@@ -36,6 +36,12 @@ preuve (commande + résultat). Pas de « peut-être » dans le rapport : prouve 
   `wapiti -u https://domaine -m sql,xss,exec,file,ssrf,redirect,crlf --max-scan-time 900 -f txt -o /tmp/wapiti`,
   `sqlmap -u "URL?param=1" --batch --level 2 --risk 1 --delay 1` seulement sur les paramètres repérés.
   `nikto -h https://domaine -Pause 1 -maxtime 15m`.
+- Failles connues (des milliers de modèles) : `nuclei -u https://domaine -severity low,medium,high,critical -rl 20 -silent`.
+- Attaque complète comme un pirate (OWASP ZAP, dans Docker ; rapports dans `sorties/zap/`) :
+  passive d'abord `docker run --rm --network host -v /home/wintg/projets/sorties/zap:/zap/wrk zaproxy/zap-stable:20261026 zap-baseline.py -t https://domaine -r zap-domaine.html`,
+  puis active `… zap-full-scan.py -t https://domaine -m 10 -r zap-complet-domaine.html` (seulement sur nos sites, une à la fois).
+- Code des sites : `semgrep scan --metrics=off --quiet --config p/php --config p/javascript --config p/secrets --config p/owasp-top-ten /srv/sites/<site>/app`
+  (injections, secrets dans le code, mauvaises pratiques) ; prouve chaque alerte en lisant le code avant de la classer.
 - Panneau wintg.org : seule la page de connexion est publique ; `/claude/*`, `/tableau`… doivent rediriger sans session.
 
 ## 3. TLS, DNS et courriel
@@ -67,6 +73,9 @@ preuve (commande + résultat). Pas de « peut-être » dans le rapport : prouve 
 
 ## 7. Dépendances et surveillance
 - Applications : `composer audit` et `npm audit --omit=dev` dans chaque site (`/srv/sites/*/app`), versions de PHP et des paquets.
+- CVE et secrets oubliés (Trivy) : `trivy fs --quiet --scanners vuln,secret,misconfig --severity HIGH,CRITICAL /srv/sites/<site>`,
+  `sudo trivy rootfs --quiet --scanners vuln --severity HIGH,CRITICAL /` (paquets du serveur), `trivy image --quiet --severity HIGH,CRITICAL <image>`
+  pour chaque image Docker utilisée.
 - Intégrité et maliciels : `sudo rkhunter --check --sk --rwo`, `sudo chkrootkit -q`, ClamAV sur `/srv` et `/tmp`
   (`clamdscan --fdpass`), AIDE seulement si demandé (long).
 - Surveillance : les attaques de ce test apparaissent-elles dans CrowdSec (`sudo cscli alerts list -l 20`) et fail2ban ?

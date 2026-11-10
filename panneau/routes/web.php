@@ -42,6 +42,8 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         Route::post('/taches/{id}/lancer', 'lancerTache')->where('id', '[a-z0-9-]+')->middleware('throttle:10,1,claude-tache-lancer')->name('taches.lancer');
         Route::get('/memoire', 'memoire')->middleware('throttle:30,1,claude-memoire')->name('memoire');
         Route::post('/memoire', 'genererMemoire')->middleware('throttle:5,1,claude-memoire-gen')->name('memoire.generer');
+        Route::get('/connecteurs', 'connecteurs')->middleware('throttle:30,1,claude-connecteurs')->name('connecteurs');
+        Route::post('/jetons', 'poserJeton')->middleware('throttle:10,1,claude-jetons')->name('jetons');
         Route::get('/fichier/{id}', 'fichier')->where('id', '.+')->middleware('throttle:300,1,claude-fichier')->name('fichier');
         Route::get('/image/{nom}', 'image')->middleware('throttle:300,1,claude-image')->name('image');
     });

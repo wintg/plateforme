@@ -195,11 +195,32 @@ class ClaudeTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_jetons_des_connecteurs_chiffres_et_donnes_au_service(): void
+    {
+        $this->avecCle();
+        Http::fake(['claude.test/*' => Http::response(['ok' => true])]);
+        $jeton = 'github_pat_'.str_repeat('A1b2', 15);
+
+        $this->postJson('/claude/jetons', ['service' => 'github', 'jeton' => 'pas-un-jeton'])->assertStatus(422);
+        $this->postJson('/claude/jetons', ['service' => 'telegram', 'jeton' => $jeton])->assertStatus(422);
+        $this->postJson('/claude/jetons', ['service' => 'github', 'jeton' => $jeton])->assertOk();
+
+        $brut = DB::table('reglages')->where('cle', 'jeton_github')->value('valeur');
+        $this->assertStringNotContainsString('github_pat_', $brut);
+        $this->assertSame($jeton, ClaudeController::jetons()['github']);
+        Http::assertSent(fn (RequeteHttp $r) => str_ends_with($r->url(), '/cle') && $r['jetons']['github'] === $jeton && $r['jetons']['hostinger'] === '');
+
+        $this->getJson('/claude/connecteurs')->assertOk()->assertJson(['jetons' => ['github' => true, 'hostinger' => false]])->assertDontSee($jeton);
+
+        $this->postJson('/claude/jetons', ['service' => 'github', 'jeton' => ''])->assertOk();
+        $this->assertSame('', ClaudeController::jetons()['github']);
+    }
+
     public function test_battement_redonne_la_cle_au_service(): void
     {
         $this->avecCle();
         Http::fake([
-            'claude.test/sante' => Http::response(['ok' => true, 'cle' => false]),
+            'claude.test/sante' => Http::response(['ok' => true, 'cle' => false, 'jetons' => ['github' => false, 'hostinger' => false]]),
             'claude.test/cle' => Http::response(['ok' => true]),
         ]);
         $this->artisan('panneau:claude-battement')->assertSuccessful();

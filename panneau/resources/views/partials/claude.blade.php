@@ -18,6 +18,10 @@
                     <x-heroicon-o-calendar-days class="size-[1.1rem]" />
                     <span x-show="tacheEnCours" x-cloak class="cl-pulse absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#d97757]"></span>
                 </button>
+                <button type="button" x-on:click="ouvrirConnecteurs" title="Connecteurs" aria-label="Connecteurs"
+                        class="grid size-8 place-items-center rounded-lg text-gris transition hover:bg-carte hover:text-texte">
+                    <x-heroicon-o-puzzle-piece class="size-[1.1rem]" />
+                </button>
                 <button type="button" x-on:click="ouvrirMemoire" title="Mémoire" aria-label="Mémoire"
                         class="grid size-8 place-items-center rounded-lg text-gris transition hover:bg-carte hover:text-texte">
                     <x-heroicon-o-light-bulb class="size-[1.1rem]" />
@@ -123,7 +127,7 @@
             'drapeau' => 'flag', 'ampoule' => 'light-bulb', 'horloge' => 'clock', 'jouer' => 'play', 'calendrier' => 'calendar-days',
             'coche' => 'check-circle', 'plan' => 'map', 'bouclier' => 'shield-exclamation', 'tache' => 'cpu-chip', 'main' => 'hand-raised',
             'eclair' => 'bolt', 'agent' => 'user-group', 'envoyer' => 'arrow-up', 'attente' => 'clock', 'cerveau' => 'light-bulb',
-            'puce' => 'cpu-chip', 'etoile' => 'sparkles', 'fusee' => 'rocket-launch', 'feuille' => 'beaker', 'fleche' => 'chevron-right',
+            'puce' => 'cpu-chip', 'etoile' => 'sparkles', 'fusee' => 'rocket-launch', 'feuille' => 'beaker', 'fleche' => 'chevron-right', 'prise' => 'puzzle-piece', 'cle' => 'key', 'navigateur2' => 'computer-desktop', 'serveur' => 'server-stack', 'github' => 'code-bracket-square',
         ] as $nom => $heroicone)
             <template data-icone="{{ $nom }}"><x-dynamic-component :component="'heroicon-o-'.$heroicone" class="size-4 shrink-0" /></template>
         @endforeach

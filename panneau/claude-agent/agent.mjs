@@ -89,6 +89,7 @@ for (const e of evenements) {
 
 // ---------- Clé API (en mémoire seulement) et Telegram ----------
 let cleApi = '';
+const jetons = { github: '', hostinger: '' }; // jetons des connecteurs : en mémoire seulement, comme la clé
 const TELEGRAM = { jeton: process.env.TELEGRAM_TOKEN || '', groupe: process.env.TELEGRAM_CHAT || '' };
 const echapper = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 async function telegram(html) {
@@ -151,7 +152,33 @@ function connecteurs() {
             args: [playwright, '--headless', '--isolated', '--browser', 'chromium', '--output-dir', join(SORTIES, 'navigateur')],
         };
     }
+    // Chrome DevTools (Google) : vitesse réelle des pages, avec le Chromium de Playwright
+    const devtools = join(BASE, 'node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js');
+    const chromium = cheminChromium();
+    if (existsSync(devtools) && chromium) {
+        c['chrome-devtools'] = { type: 'stdio', command: process.execPath, args: [devtools, '--headless', '--isolated', `--executablePath=${chromium}`] };
+    }
+    // GitHub (officiel, lecture seule) et Hostinger (DNS + VPS) : seulement avec leur jeton, gardé en mémoire
+    const base = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: process.env.HOME || '/home/wintg' };
+    if (jetons.github && existsSync('/usr/local/bin/github-mcp-server')) {
+        c.github = { type: 'stdio', command: '/usr/local/bin/github-mcp-server', args: ['stdio', '--read-only'], env: { ...base, GITHUB_PERSONAL_ACCESS_TOKEN: jetons.github } };
+    }
+    for (const partie of ['dns', 'vps']) {
+        const serveur = join(BASE, `node_modules/hostinger-api-mcp/src/servers/${partie}.js`);
+        if (jetons.hostinger && existsSync(serveur)) {
+            c[`hostinger-${partie}`] = { type: 'stdio', command: process.execPath, args: [serveur], env: { ...base, HOSTINGER_API_TOKEN: jetons.hostinger } };
+        }
+    }
     return c;
+}
+
+function cheminChromium() {
+    const dossier = join(process.env.HOME || '/home/wintg', '.cache/ms-playwright');
+    try {
+        const version = readdirSync(dossier).filter((n) => /^chromium-\d+$/.test(n)).sort().pop();
+        const chemin = version && join(dossier, version, 'chrome-linux64/chrome');
+        return chemin && existsSync(chemin) ? chemin : '';
+    } catch { return ''; }
 }
 
 function optionsCommunes(contexte, autoriserFn) {
@@ -299,7 +326,9 @@ function dansDossier(chemin, dossier) {
 function autoriseur(contexte) {
     return async (outil, entree, options = {}) => {
         const permis = { behavior: 'allow', updatedInput: entree };
-        if (LIBRES.has(outil) || outil.startsWith('mcp__context7__') || outil.startsWith('mcp__playwright__')) return permis;
+        if (LIBRES.has(outil) || /^mcp__(context7|playwright|chrome-devtools|github)__/.test(outil)) return permis;
+        // Hostinger : lire (DNS, état du VPS) est libre ; toute action demande un accord (garde.mjs bloque le pire)
+        if (/^mcp__hostinger-(dns|vps)__/.test(outil) && !juger(outil, entree, contexte)) return permis; // lecture (get/list) seulement : le reste est jugé « ask »
         const avis = juger(outil, entree, contexte);
         if (avis?.deny) return { behavior: 'deny', message: avis.raison };
         if (!avis && ['Read', 'Glob', 'Grep', 'LS'].includes(outil)) return permis;
@@ -389,6 +418,10 @@ function arreterSession() {
 async function lire(s) {
     try {
         for await (const m of s.requete) {
+            if (m.type === 'system' && m.subtype === 'init' && Array.isArray(m.mcp_servers)) {
+                etat.connecteurs = m.mcp_servers.map((x) => ({ nom: x.name, etat: x.status }));
+                sauverEtat();
+            }
             if (m.type === 'system' && m.subtype === 'init' && m.session_id) {
                 if (etat.session !== m.session_id) { etat.session = m.session_id; sauverEtat(); }
             } else if (m.parent_tool_use_id) {
@@ -592,10 +625,25 @@ function lireCorps(req, max = 96 * 1024 * 1024) {
     });
 }
 const nomPar = (c) => coupe(String(c.par || c.auteur || 'Administrateur'), 60);
-function prendreCle(c) { const k = String(c.cle || ''); if (k.startsWith('sk-ant-')) cleApi = k; }
+function prendreCle(c) {
+    const k = String(c.cle || '');
+    if (k.startsWith('sk-ant-')) cleApi = k;
+    // Jetons des connecteurs : un changement relance la session au prochain message (nouvelle liste de connecteurs)
+    if (c.jetons && typeof c.jetons === 'object') {
+        for (const nom of Object.keys(jetons)) {
+            const v = typeof c.jetons[nom] === 'string' ? c.jetons[nom] : '';
+            if (v !== jetons[nom]) { jetons[nom] = v; if (session) session.relancer = true; }
+        }
+    }
+}
 
 const routes = {
-    'GET /sante': () => ({ ok: true, cle: !!cleApi, session: !!session, occupe, tache: tacheEnCours?.id || null }),
+    'GET /sante': () => ({
+        ok: true, cle: !!cleApi, session: !!session, occupe, tache: tacheEnCours?.id || null,
+        jetons: Object.fromEntries(Object.entries(jetons).map(([k, v]) => [k, !!v])),
+    }),
+
+    'GET /connecteurs': () => ({ prevus: Object.keys(connecteurs()), derniers: etat.connecteurs || [], jetons: Object.fromEntries(Object.entries(jetons).map(([k, v]) => [k, !!v])) }),
 
     'POST /cle': (c) => { prendreCle(c); return { ok: !!cleApi }; },
 

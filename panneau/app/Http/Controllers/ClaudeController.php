@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Reglage;
+use App\Services\Alerte;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
@@ -26,6 +27,14 @@ class ClaudeController extends Controller
     public const MODES = ['default', 'acceptEdits', 'plan', 'auto'];
 
     public const FREQUENCES = ['semaine', '2semaines', 'mois'];
+
+    /** Les connecteurs qui ont besoin d'un jeton, et la forme attendue de ce jeton. */
+    public const CONNECTEURS = ['github', 'hostinger'];
+
+    private const FORMES = [
+        'github' => '/^(github_pat_[A-Za-z0-9_]{20,250}|gh[pousr]_[A-Za-z0-9]{30,250})$/',
+        'hostinger' => '/^[A-Za-z0-9._\-]{20,300}$/',
+    ];
 
     private function service(int $delai = 15): PendingRequest
     {
@@ -59,6 +68,12 @@ class ClaudeController extends Controller
     private function cle(): ?string
     {
         return Reglage::secret(self::CLE);
+    }
+
+    /** Les jetons des connecteurs (GitHub, Hostinger), en clair pour le service seulement ; '' quand il n'y en a pas. */
+    public static function jetons(): array
+    {
+        return array_map(fn ($service) => (string) Reglage::secret('jeton_'.$service), array_combine(self::CONNECTEURS, self::CONNECTEURS));
     }
 
     private function sansCle()
@@ -112,7 +127,7 @@ class ClaudeController extends Controller
         ], $fichiers);
 
         return $this->relais('POST', '/message', [
-            'texte' => $texte, 'auteur' => $request->user()->affiche(), 'cle' => $cle, 'fichiers' => $joints,
+            'texte' => $texte, 'auteur' => $request->user()->affiche(), 'cle' => $cle, 'jetons' => self::jetons(), 'fichiers' => $joints,
         ], 120);
     }
 
@@ -225,6 +240,50 @@ class ClaudeController extends Controller
         $cle = $this->cle();
 
         return $cle ? $this->relais('POST', '/memoire/generer', ['cle' => $cle, 'par' => $request->user()->affiche()]) : $this->sansCle();
+    }
+
+    /** Les connecteurs : ceux qui sont prévus, leur état au dernier démarrage, les jetons présents (jamais leur valeur). */
+    public function connecteurs()
+    {
+        $presents = array_map(fn ($service) => Reglage::existe('jeton_'.$service), array_combine(self::CONNECTEURS, self::CONNECTEURS));
+        try {
+            $r = $this->service(8)->get('/connecteurs');
+            $d = $r->ok() ? ($r->json() ?? []) : [];
+        } catch (ConnectionException) {
+            $d = [];
+        }
+
+        return response()->json(['prevus' => $d['prevus'] ?? [], 'derniers' => $d['derniers'] ?? [], 'jetons' => $presents, 'service' => (bool) $d]);
+    }
+
+    /** Poser (ou retirer, jeton vide) le jeton d'un connecteur : chiffré, jamais réaffiché, donné tout de suite au service. */
+    public function poserJeton(Request $request)
+    {
+        $d = $request->validate([
+            'service' => ['required', 'in:'.implode(',', self::CONNECTEURS)],
+            'jeton' => ['nullable', 'string', 'max:300'],
+        ]);
+        $jeton = trim((string) ($d['jeton'] ?? ''));
+        $nom = ['github' => 'GitHub', 'hostinger' => 'Hostinger'][$d['service']];
+        if ($jeton === '') {
+            Reglage::where('cle', 'jeton_'.$d['service'])->delete();
+            Alerte::envoyer("🔌 Jeton $nom retiré du volet Claude par <b>".Alerte::e($request->user()->affiche()).'</b>');
+        } else {
+            if (! preg_match(self::FORMES[$d['service']], $jeton)) {
+                return response()->json(['erreur' => $d['service'] === 'github'
+                    ? 'Un jeton GitHub commence par « github_pat_ » ou « ghp_ ».'
+                    : 'Ce jeton Hostinger ne semble pas valide.'], 422);
+            }
+            Reglage::poserSecret('jeton_'.$d['service'], $jeton, $request->user());
+            Alerte::envoyer("🔌 Jeton $nom enregistré dans le volet Claude par <b>".Alerte::e($request->user()->affiche()).'</b>');
+        }
+        try {
+            $this->service(8)->post('/cle', ['cle' => (string) $this->cle(), 'jetons' => self::jetons()]);
+        } catch (ConnectionException) {
+            // Le battement le redonnera dans la minute
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     /** Un fichier joint (envois/) ou créé par Claude (sorties/). Les en-têtes de Caddy l'isolent (bac à sable). */

@@ -25,7 +25,7 @@ T=$(mktemp -d)
 git clone -q https://github.com/anthropics/skills.git "$T/s"
 git -C "$T/s" checkout -q "$(git -C "$T/s" rev-list -1 --before=2026-10-27T00:00:00Z HEAD)"
 install -d -o wintg -g wintg -m 750 /home/wintg/.claude /home/wintg/.claude/skills
-for s in pdf docx xlsx pptx webapp-testing frontend-design; do
+for s in pdf docx xlsx pptx webapp-testing frontend-design skill-creator web-artifacts-builder doc-coauthoring; do
   [ -d "$T/s/skills/$s" ] && rsync -a --delete "$T/s/skills/$s/" "/home/wintg/.claude/skills/$s/"
 done
 echo "Compétences officielles : $(git -C "$T/s" log -1 --format='%h du %cd' --date=short)"

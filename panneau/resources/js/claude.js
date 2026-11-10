@@ -30,8 +30,16 @@ const FREQUENCES = { semaine: 'Semaine', '2semaines': '2 semaines', mois: 'Mois'
 const ETATS_TACHE = { lancee: 'En cours', finie: 'Terminée', budget: 'Budget atteint', echec: 'Échec', arretee: 'Arrêtée' };
 const TITRES = {
     ajout: 'Joindre', mode: 'Autorisations', modele: 'Modèle', effort: 'Effort', utilisation: 'Utilisation',
-    taches: 'Tâches planifiées', memoire: 'Mémoire', photo: 'Prendre une photo',
+    taches: 'Tâches planifiées', memoire: 'Mémoire', photo: 'Prendre une photo', connecteurs: 'Connecteurs',
 };
+// Les connecteurs de Claude : [id, nom, à quoi il sert, icône, où trouver le jeton (null = pas de jeton)]
+const CONNECTEURS = [
+    ['context7', 'Context7', 'Documentation à jour des logiciels (Laravel, Caddy, PHP…).', 'docs', null],
+    ['playwright', 'Playwright', 'Un navigateur pour tester les sites comme un visiteur.', 'navigateur', null],
+    ['chrome-devtools', 'Chrome DevTools', 'Vitesse réelle des pages : chargement, poids, erreurs.', 'navigateur2', null],
+    ['github', 'GitHub', 'Le code de wintg/plateforme, en lecture seule.', 'github', 'github.com → Settings → Developer settings → Fine-grained tokens : accès en lecture au dépôt wintg/plateforme.'],
+    ['hostinger', 'Hostinger', 'DNS des domaines et serveur (instantanés, pare-feu). Chaque action demande un accord.', 'serveur', 'hPanel → Profil → API → nouveau jeton.'],
+];
 
 // ---------- Petits outils ----------
 function el(balise, classe, texte) {
@@ -749,6 +757,7 @@ export default () => ({
     ouvrirUtilisation() { this.ouvrirFeuille('utilisation'); },
     ouvrirTaches() { this.ouvrirFeuille('taches'); },
     ouvrirMemoire() { this.ouvrirFeuille('memoire'); },
+    ouvrirConnecteurs() { this.ouvrirFeuille('connecteurs'); },
     echap() { if (this.feuilleOuverte) this.fermerFeuille(); },
     ouvrirFeuille(type) {
         this.couperCamera();
@@ -786,7 +795,7 @@ export default () => ({
         if (type === 'effort') { this.feuilleEffort(f); return; }
         if (type === 'modele') { await this.feuilleModele(f); return; }
         if (!f.childElementCount) f.appendChild(el('p', 'cl-menu-note', 'Chargement…'));
-        const url = { utilisation: '/claude/utilisation', taches: '/claude/taches', memoire: '/claude/memoire' }[type];
+        const url = { utilisation: '/claude/utilisation', taches: '/claude/taches', memoire: '/claude/memoire', connecteurs: '/claude/connecteurs' }[type];
         const d = await this.lireJson(url);
         if (!this.feuilleOuverte || this.typeFeuille !== type) return;
         f.replaceChildren();
@@ -797,6 +806,56 @@ export default () => ({
             if (d.enCours) this.rafraichirFeuille = setTimeout(() => this.dessinerFeuille(), 5000);
         }
         if (type === 'memoire') this.feuilleMemoire(f, d);
+        if (type === 'connecteurs') this.feuilleConnecteurs(f, d);
+    },
+
+    feuilleConnecteurs(f, d) {
+        f.appendChild(el('p', 'cl-menu-note', 'Les outils que Claude peut utiliser en plus. Les jetons sont chiffrés et ne se réaffichent jamais.'));
+        CONNECTEURS.forEach(([id, nom, texte, ic, aide]) => {
+            const presents = (d.derniers || []).filter((x) => x.nom === id || x.nom.startsWith(`${id}-`));
+            let etat = ['Prêt', ''];
+            if (aide && !d.jetons?.[id]) etat = ['Jeton à ajouter', 'attente'];
+            else if (presents.some((x) => x.etat === 'failed')) etat = ['En panne', 'refuse'];
+            else if (presents.length && presents.every((x) => x.etat === 'connected')) etat = ['Branché', 'autorise'];
+            const carte = el('div', 'cl-tache');
+            const haut = el('div', 'flex items-center gap-3');
+            const i = el('span', 'cl-choix-icone');
+            i.appendChild(icone(ic));
+            haut.appendChild(i);
+            const t = el('div', 'flex min-w-0 flex-1 flex-col gap-0.5');
+            t.appendChild(el('span', 'text-[0.86rem] font-medium', nom));
+            t.appendChild(el('span', 'cl-menu-texte', texte));
+            haut.appendChild(t);
+            haut.appendChild(el('span', `cl-statut ${etat[1]}`, etat[0]));
+            carte.appendChild(haut);
+            if (aide) {
+                const ligne = el('div', 'cl-accord-autre');
+                const champ = el('input');
+                champ.type = 'password';
+                champ.autocomplete = 'off';
+                champ.spellcheck = false;
+                champ.maxLength = 300;
+                champ.placeholder = d.jetons?.[id] ? 'Remplacer le jeton…' : 'Coller le jeton…';
+                champ.setAttribute('aria-label', `Jeton ${nom}`);
+                const poser = async (valeur) => {
+                    const r = await this.poster('/claude/jetons', { service: id, jeton: valeur });
+                    if (!r.ok) { this.erreur = r.erreur; aideTexte.textContent = r.erreur; aideTexte.className = 'cl-menu-texte text-red-200'; return; }
+                    this.erreur = '';
+                    this.dessinerFeuille();
+                };
+                const enregistrer = bouton('bouton bouton-blanc bouton-petit', 'Enregistrer', () => { if (champ.value.trim()) poser(champ.value.trim()); });
+                champ.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); enregistrer.click(); } });
+                ligne.appendChild(champ);
+                ligne.appendChild(enregistrer);
+                if (d.jetons?.[id]) ligne.appendChild(bouton('bouton bouton-petit', 'Retirer', () => poser('')));
+                carte.appendChild(ligne);
+                const aideTexte = el('span', 'cl-menu-texte', aide);
+                carte.appendChild(aideTexte);
+            }
+            f.appendChild(carte);
+        });
+        if (!d.service) f.appendChild(this.ligne('alerte', 'Le service Claude ne répond pas : état des connecteurs inconnu.', 'cl-ligne cl-erreur'));
+        f.appendChild(el('p', 'cl-menu-note', 'Un nouveau connecteur ou jeton est pris en compte au prochain message.'));
     },
 
     feuilleAjout(f) {

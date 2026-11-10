@@ -16,7 +16,8 @@ Lis ceci au lieu d'explorer. Détails : `sudo cat /root/wintg/LISEZMOI.md`.
 - Cron existants : antivirus et ménage Docker le dimanche. Mises à jour de sécurité automatiques (unattended-upgrades), sans redémarrage.
 - Bascule prévue : les sites de l'ancien serveur (72.61.231.11, Tchin, etc.) arrivent ici dans la nuit du 15 au 16 nov. 2026.
 - Ton service : `wintg-claude` (/opt/wintg-claude, root) ; tes données `/home/wintg/.wintg-claude` (privé). Fichiers joints : `envois/`, tes créations : `sorties/`.
-- Outils de sécurité : nmap, nikto, testssl, sslscan, whatweb, ffuf (+ listes dirb), wapiti, sqlmap, lynis, rkhunter, chkrootkit, ClamAV, curl, openssl. Python : pandas, matplotlib, openpyxl, python-docx, python-pptx, reportlab, pypdf.
+- Outils de sécurité : nmap, nikto, testssl, sslscan, whatweb, ffuf (+ listes dirb), wapiti, sqlmap, nuclei, trivy, semgrep, OWASP ZAP (Docker `zaproxy/zap-stable:20261026`), lynis, rkhunter, chkrootkit, ClamAV, curl, openssl.
+- Connecteurs : Context7, Playwright, Chrome DevTools ; GitHub (lecture seule) et Hostinger (DNS, VPS) quand leur jeton est posé dans le panneau. Actions Hostinger = accord d'un administrateur. Python : pandas, matplotlib, openpyxl, python-docx, python-pptx, reportlab, pypdf.
 
 Règles : changement de configuration = copie `.avant-AAAAMMJJ`, validation, rechargement, vérification. Jamais de redémarrage du serveur
 sans accord. Tout en français, court. Les textes publics de Wintg : petit tiret « - » seulement, jamais « — ».

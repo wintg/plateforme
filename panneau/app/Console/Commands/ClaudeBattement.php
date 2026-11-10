@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Chaque minute : redonne la clé API au service Claude s'il ne l'a plus (après un redémarrage), pour que les tâches
+ * Chaque minute : redonne la clé API (et les jetons des connecteurs) au service Claude s'il ne les a plus (après un redémarrage), pour que les tâches
  * planifiées puissent tourner la nuit. La clé ne passe que par 127.0.0.1.
  */
 class ClaudeBattement extends Command
@@ -27,8 +27,12 @@ class ClaudeBattement extends Command
             ->withHeaders(['x-wintg-secret' => (string) config('services.claude.secret')])
             ->connectTimeout(2)->timeout(5);
         try {
-            if (! $service->get('/sante')->json('cle')) {
-                $service->post('/cle', ['cle' => $cle]);
+            // Clé ou jetons perdus (redémarrage du service) ou changés : on les redonne
+            $jetons = ClaudeController::jetons();
+            $sante = $service->get('/sante')->json() ?? [];
+            $attendus = array_map(fn ($j) => $j !== '', $jetons);
+            if (empty($sante['cle']) || ($sante['jetons'] ?? []) != $attendus) {
+                $service->post('/cle', ['cle' => $cle, 'jetons' => $jetons]);
             }
         } catch (\Throwable) {
             // Service arrêté : on réessaie à la minute suivante

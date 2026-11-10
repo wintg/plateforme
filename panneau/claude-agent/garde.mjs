@@ -29,10 +29,13 @@ const DEMANDER = [
 // Endroits qui gardent des secrets : lire ou écrire = accord obligatoire
 export const SECRETS = /(^|[\s"'=:/])(\.env(\.[\w-]+)?|\.ssh\/|\.gnupg\/|\.credentials[\w.-]*|id_(rsa|ed25519|ecdsa)\b|shadow\b|gshadow\b|\.pass\b|\.pem\b|\.key\b|\.p12\b|wintg-claude|\.wintg-claude)|(^|[\s"'=])\/(proc|sys|root)\/|\/etc\/(wintg|ssl\/private|sudoers)|claude-agent\.env|telegram\.env/i;
 
-// Les outils qui ramènent du contenu de l'extérieur (pages web, navigateur)
+// Les outils qui ramènent du contenu de l'extérieur (pages web, navigateur, textes publiés sur GitHub)
 export function outilWeb(nom) {
-    return nom === 'WebFetch' || nom === 'WebSearch' || String(nom).startsWith('mcp__playwright__');
+    return nom === 'WebFetch' || nom === 'WebSearch' || /^mcp__(playwright|chrome-devtools|github)__/.test(String(nom));
 }
+
+// Hostinger : ce qui détruit le serveur ou engage de l'argent est interdit ; toute autre action demande un accord
+const HOSTINGER_INTERDIT = /recreate|reinstall|purchase|order|cancel|subscription|payment|root.?password|delete.?(virtual|vps|snapshot|backup)/i;
 
 function cheminsDe(entree = {}) {
     return [entree.file_path, entree.path, entree.notebook_path, entree.pattern, entree.glob].filter(Boolean).map(String);
@@ -40,6 +43,11 @@ function cheminsDe(entree = {}) {
 
 /** Décision pour un appel d'outil : null (laisser faire le mode choisi), { deny, raison } ou { ask, raison }. */
 export function juger(outil, entree = {}, contexte = {}) {
+    if (/^mcp__hostinger-/.test(outil)) {
+        if (HOSTINGER_INTERDIT.test(outil)) return { deny: true, raison: 'Action Hostinger interdite (réinstaller ou effacer le serveur, payer, changer le mot de passe root) : à faire soi-même dans hPanel.' };
+        if (!/(^|_)(get|list)/i.test(outil.split('__').pop())) return { ask: true, raison: 'Action Hostinger (DNS, serveur, pare-feu, instantané) : accord nécessaire.' };
+        return null;
+    }
     if (outil === 'Bash') {
         const commande = String(entree.command || '');
         for (const [motif, raison] of INTERDIT) if (motif.test(commande)) return { deny: true, raison };
