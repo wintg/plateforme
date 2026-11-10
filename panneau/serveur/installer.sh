@@ -75,4 +75,10 @@ wintg.org {
 EOF
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1
 systemctl reload caddy
+# --- Planificateur Laravel (vérification des sites chaque minute) ---
+cat > /etc/cron.d/wintg-panneau <<'EOF2'
+* * * * * panneau cd /srv/sites/wintg.org/app && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
+EOF2
+chmod 644 /etc/cron.d/wintg-panneau
+
 echo "OK installation du panneau"

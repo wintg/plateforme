@@ -136,6 +136,8 @@ panneau/    le panneau d'administration interne des serveurs (Laravel 13, SQLite
 - Public africain qui lit peu : le moins de texte possible, des badges, des chiffres et des visuels qui se comprennent
   d'un coup d'œil. Un prix affiché en grand = ce que la personne paiera vraiment (le total), le détail en petit.
 - Jamais de tiret long « — » ni « – » dans les textes des sites : toujours « - ».
+- **Icônes : Heroicons partout** (choix de l'utilisateur le 10 nov. 2026, un seul thème pour tous les sites Wintg) :
+  Laravel `blade-ui-kit/blade-heroicons` (`<x-heroicon-o-user class="size-5" />`), React `@heroicons/react`, sinon les SVG de heroicons.com.
 - Pas de `<select>` natif ni d'`alert/confirm/prompt` : listes déroulantes faites main, modale ou bottom sheet.
 - Pas de notification en haut de l'écran sur les pages du site (accueil, contact…) : les messages s'affichent sur place
   (sous la zone de saisie, dans la conversation de connexion, sous le champ). Les toasts restent seulement dans l'admin.

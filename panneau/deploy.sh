@@ -37,6 +37,7 @@ fi
 $A composer install --no-interaction --prefer-dist --no-dev --optimize-autoloader -q
 $A php artisan migrate --force
 $A php artisan optimize -q
+$A php artisan icons:cache -q
 setfacl -R -m u:caddy:rX "$D/public"
 echo "OK en ligne : $(date -u '+%d/%m %H:%M UTC')"
 DISTANT

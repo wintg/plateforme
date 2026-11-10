@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Connexion;
 use App\Models\User;
 use App\Services\Alerte;
+use App\Support\EtatServices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -30,7 +31,13 @@ class ConnexionController extends Controller
             return redirect()->route('tableau');
         }
 
-        return view('connexion');
+        return view('connexion', ['carte' => EtatServices::carte()]);
+    }
+
+    /** La carte d'état en JSON (rafraîchissement de la page de connexion, chaque minute). */
+    public function etat()
+    {
+        return response()->json(EtatServices::carte())->header('Cache-Control', 'no-store');
     }
 
     public function connecter(Request $request)

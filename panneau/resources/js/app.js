@@ -23,43 +23,35 @@ Alpine.data('connexion', () => ({
     envoyer() { this.envoi = true; },
 }));
 
-// La grille de cases qui s'allument doucement (comme une carte d'activité), sur toute la hauteur de la carte
-Alpine.data('grille', () => ({
-    colonnes: 16,
-    cases: [],
+// La carte d'état des sites Wintg : rafraîchie chaque minute (mêmes données que la page)
+Alpine.data('etatServices', () => ({
     minuterie: null,
     init() {
-        this.remplir();
-        let attente;
-        window.addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(() => this.remplir(), 150); });
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            this.minuterie = setInterval(() => {
-                for (let k = 0; k < 6 && this.cases.length; k++) {
-                    this.cases[Math.floor(Math.random() * this.cases.length)].className = 'case ' + this.tirer();
-                }
-            }, 900);
-        }
+        this.minuterie = setInterval(() => this.rafraichir(), 60000);
     },
     destroy() { clearInterval(this.minuterie); },
-    tirer() {
-        const niveaux = ['', 'n1', 'n2', 'n3', 'n4', 'raye'];
-        const poids = [0.42, 0.2, 0.16, 0.1, 0.08, 0.04];
-        let r = Math.random(), cumul = 0;
-        for (let i = 0; i < poids.length; i++) { cumul += poids[i]; if (r < cumul) return niveaux[i]; }
-        return '';
-    },
-    remplir() {
-        const g = this.$el;
-        const ecart = parseFloat(getComputedStyle(g).rowGap) || 0;
-        const cote = (g.clientWidth - ecart * (this.colonnes - 1)) / this.colonnes;
-        const lignes = cote > 0 ? Math.max(4, Math.floor((g.clientHeight + ecart) / (cote + ecart))) : 4;
-        while (this.cases.length < this.colonnes * lignes) {
-            const c = document.createElement('div');
-            c.className = 'case ' + this.tirer();
-            g.appendChild(c);
-            this.cases.push(c);
-        }
-        while (this.cases.length > this.colonnes * lignes) g.removeChild(this.cases.pop());
+    async rafraichir() {
+        try {
+            const r = await fetch(this.$el.dataset.url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (!r.ok) return;
+            const d = await r.json();
+            const points = { ok: 'bg-vert', lent: 'bg-amber-300', panne: 'bg-rouge' };
+            d.services.forEach((s) => {
+                const ligne = this.$el.querySelector('[data-service="' + s.cle + '"]');
+                if (!ligne) return;
+                ligne.querySelectorAll('[data-cases] > span').forEach((c, i) => { c.className = 'etat ' + (s.cases[i] || 'vide'); });
+                const p = ligne.querySelector('[data-point]');
+                p.className = 'size-[0.4rem] shrink-0 rounded-full ' + (points[s.etat] || 'bg-gris-2');
+                const ms = ligne.querySelector('[data-ms]');
+                ms.textContent = s.etat === 'panne' ? 'panne' : (s.ms !== null ? s.ms + ' ms' : '-');
+                ms.className = 'text-right font-mono text-[0.7rem] ' + (s.etat === 'panne' ? 'text-rouge' : 'text-gris');
+            });
+            const g = this.$el.querySelector('[data-global]');
+            const n = d.en_panne;
+            g.className = 'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-[0.74rem] ' + (n ? 'border-rouge/30 bg-rouge/[0.07] text-red-200' : 'border-bord text-gris');
+            this.$el.querySelector('[data-global-point]').className = 'size-[0.45rem] rounded-full ' + (n ? 'bg-rouge' : 'bg-vert');
+            this.$el.querySelector('[data-global-texte]').textContent = n ? (n === 1 ? '1 site en panne' : n + ' sites en panne') : 'Tout fonctionne';
+        } catch (e) { /* réseau coupé : on garde l'affichage */ }
     },
 }));
 

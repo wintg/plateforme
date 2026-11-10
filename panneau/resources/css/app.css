@@ -1,6 +1,7 @@
 /* Panneau Wintg - Tailwind CSS 4. Sombre, monochrome ; tout en rem (1rem = 1,111 % de la largeur sur ordinateur). */
 @import "tailwindcss";
 @source "../views";
+@source "../js";
 
 @font-face { font-family: "Geist"; font-style: normal; font-weight: 300 700; font-display: swap; src: url("/fonts/geist.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -41,28 +42,29 @@
   @media (max-width: 1023px) { html { font-size: 4.4vw; } }
   body { @apply bg-fond font-sans text-texte antialiased; }
   [x-cloak] { display: none !important; }
-  input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100rem var(--color-carte) inset; -webkit-text-fill-color: var(--color-texte); caret-color: var(--color-texte); }
+  input:-webkit-autofill { -webkit-box-shadow: 0 0 0 100rem var(--color-fond) inset; -webkit-text-fill-color: var(--color-texte); caret-color: var(--color-texte); }
 }
 
 @layer components {
-  /* Une case de la grille animée (page de connexion) */
-  .case { aspect-ratio: 1; border-radius: 0.18rem; background: #1a1a1a; transition: background-color 1.2s ease; }
-  .case.n1 { background: #2b2b2b; }
-  .case.n2 { background: #555; }
-  .case.n3 { background: #b9b9b9; }
-  .case.n4 { background: #f4f4f4; }
-  .case.raye { background: repeating-linear-gradient(135deg, #4a4a4a 0 0.1rem, #1a1a1a 0.1rem 0.28rem); }
+  /* Une case de la carte d'état (une heure d'un site) */
+  .etat { display: block; border-radius: 0.16rem; background: #1a1a1a; transition: background-color 0.6s ease; }
+  .etat.bon { background: #f2f2f2; }
+  .etat.lent { background: #6a6a6a; }
+  .etat.incident { background: repeating-linear-gradient(135deg, #d9d9d9 0 0.09rem, #1d1d1d 0.09rem 0.26rem); }
+  .etat.vide { background: #1a1a1a; }
 
-  /* Champ à étiquette flottante */
-  .champ-flottant { @apply relative; }
-  .champ-flottant input { @apply h-14 w-full rounded-xl border-bord bg-carte pt-4 pr-12 pl-11 text-[0.95rem] text-texte outline-none transition border;
-    &:focus { @apply border-white/35 ring-[0.25rem] ring-white/[0.06]; } }
-  .champ-flottant.faux input { @apply border-rouge/50; }
-  .champ-flottant label { @apply pointer-events-none absolute top-1/2 left-11 -translate-y-1/2 text-[0.9rem] text-gris transition-all; }
-  .champ-flottant input:focus + label,
-  .champ-flottant input:not(:placeholder-shown) + label { @apply top-[1.05rem] text-[0.7rem] text-gris; }
-  .champ-flottant .icone-champ { @apply pointer-events-none absolute top-1/2 left-4 size-[1.1rem] -translate-y-1/2 text-gris-2 transition; }
-  .champ-flottant:focus-within .icone-champ { @apply text-texte; }
+  /* Champ souligné : une seule ligne en bas, l'étiquette monte quand on écrit, la ligne s'allume de gauche à droite */
+  .champ-ligne { @apply relative; }
+  .champ-ligne input { @apply h-14 w-full rounded-none border-0 border-b border-bord-fort bg-transparent pt-4 pr-10 pl-8 text-[0.98rem] text-texte outline-none transition-colors; }
+  .champ-ligne::after { content: ""; position: absolute; left: 0; bottom: 0; height: 0.0625rem; width: 0; background: #fff; transition: width 0.35s ease; }
+  .champ-ligne:focus-within::after { width: 100%; }
+  .champ-ligne.faux input { @apply border-rouge/60; }
+  .champ-ligne.faux::after { background: var(--color-rouge); }
+  .champ-ligne label { @apply pointer-events-none absolute top-[1.85rem] left-8 -translate-y-1/2 text-[0.92rem] text-gris transition-all; }
+  .champ-ligne input:focus + label,
+  .champ-ligne input:not(:placeholder-shown) + label { @apply top-[0.75rem] text-[0.7rem] tracking-wide text-gris; }
+  .champ-ligne .icone-champ { @apply pointer-events-none absolute bottom-[0.9rem] left-0 size-5 text-gris-2 transition-colors; }
+  .champ-ligne:focus-within .icone-champ { @apply text-texte; }
 }
 
 /* Ordinateur seulement : iPad déguisé en Mac (repéré par app.js) */
