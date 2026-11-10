@@ -44,6 +44,9 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
     (+ sujets sensibles, générer). Message signalé (refus) = bascule Opus ↔ Sonnet et nouvel essai.
   - Garde-fous (garde.mjs, crochets PreToolUse/PostToolUse) : interdits (rm -rf /, curl|sh, couper le pare-feu…), accord
     obligatoire quel que soit le mode (redémarrage, SSH, comptes, secrets, envoi de données), contenu web lu = accord pour la suite.
+  - Tâches : la consigne passe par une file ; la tâche attend ses agents en arrière-plan (`background_tasks_changed`), redemande le
+    RAPPORT final s'il manque (2 fois au plus, filet de 20 min sans activité) ; `SubagentHandback` et `SendMessage` autorisés d'office
+    (`allowedTools`), sinon le mode auto refusait la remise du rapport d'un agent (10 nov. 2026).
   - Tâches (semaine / 2 semaines / mois, jamais chaque jour) : audit de sécurité (mardi 2 h), mises à jour (jeudi), sauvegardes,
     nettoyage, vitesse, mémoire ; mode Auto, budget par passage, accord attendu 30 min (Telegram), rapport dans le fil + Telegram.
   - Consommation : `conso.jsonl` (coût et jetons par tour, par modèle, par administrateur), feuille « Utilisation ».

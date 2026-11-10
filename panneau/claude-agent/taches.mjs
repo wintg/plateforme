@@ -8,6 +8,7 @@ const COMMUN = [
     'Ne touche qu\'à CE serveur (wintg, 2.24.63.55, et les sites qu\'il héberge). Jamais une autre machine.',
     'Avant de modifier un fichier de configuration, garde une copie (fichier.avant-AAAAMMJJ). Après, valide (caddy validate, php-fpm -t, nginx -t, sshd -t…), recharge le service et vérifie qu\'il répond.',
     'Ne redémarre jamais le serveur toi-même. Ne coupe jamais le pare-feu ni l\'accès SSH (port 52022).',
+    'Agents en arrière-plan : pendant qu\'ils travaillent, tu peux finir ton tour, leurs rapports te relancent tout seuls. Une fois TOUS les rapports reçus, ton dernier message est le RAPPORT final (jamais « j\'attends… »).',
     'Économise : commandes courtes, sorties filtrées (| tail, --quiet, grep), pas de relecture inutile.',
     'Termine par un RAPPORT court en français, pour des gens qui lisent peu : une ligne de bilan, puis des puces "✅ fait", "⚠️ à décider", "❌ problème". Pas de jargon inutile, pas de secret (mot de passe, clé, jeton) dans le rapport.',
 ].join('\n');

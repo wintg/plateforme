@@ -37,7 +37,7 @@ const TYPES = {
 };
 const MODES = { default: 'Manuel', acceptEdits: 'Accepter les modifications', plan: 'Plan', auto: 'Auto' };
 const EFFORTS = { low: 'Faible', medium: 'Moyen', high: 'Élevé', xhigh: 'Très élevé', max: 'Max' };
-const LIBRES = new Set(['WebSearch', 'WebFetch', 'TodoWrite', 'Skill', 'Task', 'Agent', 'SubagentHandback', 'ListMcpResourcesTool', 'ReadMcpResourceTool']);
+const LIBRES = new Set(['WebSearch', 'WebFetch', 'TodoWrite', 'Skill', 'Task', 'Agent', 'SubagentHandback', 'SendMessage', 'ListMcpResourcesTool', 'ReadMcpResourceTool']);
 const MAX_FICHIERS = 10;
 
 if (SECRET.length < 32) {
@@ -193,7 +193,7 @@ function optionsCommunes(contexte, autoriserFn) {
         mcpServers: connecteurs(),
         agents: AGENTS,
         // Le rapport qu'un agent remet à Claude : jamais bloqué (sinon la tâche finit sans le rapport de l'agent)
-        allowedTools: ['SubagentHandback'],
+        allowedTools: ['SubagentHandback', 'SendMessage'],
         canUseTool: autoriserFn,
     };
 }
@@ -546,6 +546,15 @@ function extraitFil(jours = 31) {
     return coupe(morceaux.join('\n'), 40000);
 }
 
+const messageUtilisateur = (texte) => ({ type: 'user', message: { role: 'user', content: texte }, parent_tool_use_id: null });
+const estRapport = (t) => /[✅⚠❌]/u.test(String(t || '')) && !/^\s*j['’]attends/i.test(String(t || ''));
+const RELANCES_MAX = 2;
+const RELANCE_RAPPORT = 'Tous tes agents ont fini, mais ton dernier message n\'est pas le RAPPORT final. Si un agent n\'a pas remis son rapport, '
+    + 'demande-le-lui avec SendMessage, ou refais rapidement ses vérifications principales. Puis écris le RAPPORT final complet : '
+    + 'une ligne de bilan, puis les puces "✅ fait", "⚠️ à décider", "❌ problème".';
+const RELANCE_BLOQUEE = 'Plus rien n\'avance depuis 20 minutes. N\'attends plus : écris maintenant le RAPPORT final avec ce que tu as '
+    + '(une ligne de bilan, puis "✅ fait", "⚠️ à décider", "❌ problème"), en disant quel agent n\'a pas répondu.';
+
 async function lancerTache(t, par) {
     if (tacheEnCours || !cleApi) return false;
     const debut = Date.now();
@@ -563,9 +572,19 @@ async function lancerTache(t, par) {
         let bloque = false;
         rapport = '';
         fin = 'finie';
+        // La consigne passe par une file (et pas une simple chaîne) : tant que des agents travaillent en arrière-plan, on
+        // attend leurs rapports ; s'il manque le RAPPORT final, on le redemande (10 nov. 2026 : la tâche s'était arrêtée
+        // sur « J'attends la fin de l'audit web » sans le rapport de l'agent web).
+        const entree = fileDEntree();
+        entree.pousser(messageUtilisateur(consigneTache(t, t.id === 'memoire' ? extraitFil() : '')));
+        tacheEnCours.entree = entree;
+        const enFond = new Map(); // agents et commandes encore en arrière-plan
+        let relances = 0;
+        let forcer = false;
+        let veille = null;
         try {
             const requete = query({
-                prompt: consigneTache(t, t.id === 'memoire' ? extraitFil() : ''),
+                prompt: entree.iter(),
                 options: {
                     ...optionsCommunes(contexte, autoriseur(contexte)),
                     model: modele,
@@ -577,18 +596,45 @@ async function lancerTache(t, par) {
                 },
             });
             tacheEnCours.requete = requete;
+            const terminer = () => { clearTimeout(veille); entree.fermer(); if (enFond.size) requete.close?.(); };
+            // Filet : en attente d'agents et plus rien ne bouge depuis 20 min -> rapport avec ce qu'il y a
+            const surveiller = () => {
+                clearTimeout(veille);
+                veille = setTimeout(() => {
+                    if (relances >= RELANCES_MAX) { terminer(); return; }
+                    relances++;
+                    forcer = true;
+                    entree.pousser(messageUtilisateur(RELANCE_BLOQUEE));
+                }, 20 * 60 * 1000);
+            };
             for await (const m of requete) {
-                if (m.type === 'assistant') {
+                clearTimeout(veille);
+                if (m.type === 'system' && m.subtype === 'background_tasks_changed') {
+                    enFond.clear();
+                    for (const x of m.tasks || []) if (!x.ambient) enFond.set(x.task_id, x.description);
+                } else if (m.type === 'system' && m.subtype === 'task_started') {
+                    enFond.set(m.task_id, m.description);
+                } else if (m.type === 'system' && m.subtype === 'task_notification') {
+                    enFond.delete(m.task_id);
+                } else if (m.type === 'assistant') {
                     if (estRefus(m)) bloque = true;
                     for (const b of m.message?.content || []) if (b.type === 'text' && b.text?.trim()) rapport = b.text;
                 } else if (m.type === 'result') {
                     resultat = m;
-                    if (m.subtype !== 'success') fin = /budget/i.test(m.subtype) ? 'budget' : 'echec';
+                    fin = m.subtype === 'success' ? 'finie' : /budget/i.test(m.subtype) ? 'budget' : 'echec';
                     if (typeof m.result === 'string' && m.result.trim()) rapport = m.result;
                     if (m.is_error && /^\s*API Error/i.test(m.result || '') && estSignale(m.result)) bloque = true;
+                    if (bloque || fin !== 'finie' || tacheEnCours?.arretPar) { terminer(); continue; }
+                    // Des agents travaillent encore : leurs rapports relanceront Claude tout seuls
+                    if (enFond.size && !forcer) { surveiller(); continue; }
+                    // Fini, mais pas de rapport (« J'attends… », rapport d'un agent perdu) : on le redemande
+                    if (!estRapport(rapport) && relances < RELANCES_MAX) { relances++; entree.pousser(messageUtilisateur(RELANCE_RAPPORT)); continue; }
+                    terminer();
                 }
             }
+            clearTimeout(veille);
         } catch (e) {
+            clearTimeout(veille);
             fin = tacheEnCours?.arretPar ? 'arretee' : 'echec';
             rapport = rapport || messageErreur(e?.message || String(e));
             if (estSignale(e?.message)) bloque = true;
@@ -820,6 +866,7 @@ const routes = {
     'POST /taches/arreter': async (c) => {
         if (!tacheEnCours?.requete) return [409, { erreur: 'Aucune tâche en cours.' }];
         tacheEnCours.arretPar = nomPar(c);
+        tacheEnCours.entree?.fermer();
         for (const [, a] of enAttente) if (a.contexte.tache) a.fin({ behavior: 'deny', message: 'Tâche arrêtée.' }, 'annule', 'Arrêt');
         await tacheEnCours.requete.interrupt?.().catch(() => {});
         tacheEnCours.requete.close?.();
