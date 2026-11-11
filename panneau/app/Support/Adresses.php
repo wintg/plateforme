@@ -104,6 +104,36 @@ class Adresses
         });
     }
 
+    /** Plusieurs noms d'un coup (A et AAAA, toutes les questions en même temps) : remplit le même cache que resout(). */
+    public static function resoutTous(array $noms): void
+    {
+        $manque = [];
+        foreach (array_unique($noms) as $n) {
+            foreach ([4, 6] as $v) {
+                if (! Cache::has('ip-resout-'.$v.'-'.$n)) {
+                    $manque[$v.'-'.$n] = [$n, $v];
+                }
+            }
+        }
+        if (! $manque) {
+            return;
+        }
+        try {
+            $reponses = \Illuminate\Support\Facades\Http::pool(fn ($pool) => collect($manque)->map(fn ($q, $k) => $pool->as($k)
+                ->withHeaders(['Accept' => 'application/dns-json'])->timeout(4)
+                ->get('https://cloudflare-dns.com/dns-query', ['name' => $q[0], 'type' => $q[1] === 6 ? 'AAAA' : 'A']))->values()->all());
+        } catch (\Throwable) {
+            return;
+        }
+        foreach ($manque as $k => [$n, $v]) {
+            $r = $reponses[$k] ?? null;
+            if ($r instanceof \Illuminate\Http\Client\Response && $r->successful()) {
+                Cache::put('ip-resout-'.$v.'-'.$n, collect($r->json('Answer') ?? [])->where('type', $v === 6 ? 28 : 1)
+                    ->map(fn ($x) => strtolower((string) ($x['data'] ?? '')))->filter()->values()->all(), 300);
+            }
+        }
+    }
+
     /** Les domaines du compte Hostinger qui pointent vers cette adresse. */
     public static function domainesSur(string $adresse, int $version): array
     {

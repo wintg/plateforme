@@ -90,13 +90,24 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   validé par Hostinger avant la 1re écriture. Colonne « Site hébergé » = adresses vues par tout le monde (`dns_get_record`, 5 min).
   Si aucun site Caddy n'a ce domaine, la confirmation prévient (bouton rouge) : les visiteurs verraient une erreur.
 - **Serveurs de noms** (`/serveurs-de-noms`, bouton « server » dans la barre, `ServeursNomsController`, `App\Support\ServeursNoms`) :
-  les serveurs de noms de chaque domaine déclarés chez Hostinger (fiches lues EN MÊME TEMPS par `Hostinger::ensemble`, gardées 10 min),
-  qui s'en occupe (Hostinger / Cloudflare / Autre), verrou de transfert, et « Modifier » (PUT `/api/domains/v1/portfolio/{d}/nameservers`).
+  la page liste les SERVEURS DE NOMS (pas les domaines) : les nôtres (ns1/ns2.wintg.group) puis ceux qu'utilisent les domaines
+  (déclarés chez Hostinger, fiches lues en même temps par `Hostinger::ensemble`) : adresses IP (résolveur public, en parallèle),
+  état (chacun interrogé en direct sur une zone qu'il garde, `sonder` = SOA en UDP, toutes les questions en même temps), nombre
+  de domaines ; gardé 5 min. Changer les serveurs d'UN domaine se fait dans sa page d'Administration DNS (bouton « Serveurs de
+  noms », fenêtre `ns/fenetre.blade.php`, composant `serveursNoms` aux méthodes en « Ns » car `dns` est imbriqué dedans) :
+  « Ceux de Hostinger » / « Les nôtres » remplissent les champs ; PUT `/api/domains/v1/portfolio/{d}/nameservers`.
   PIÈGE : chez Hostinger chaque domaine n'est connu QUE de sa paire (tchin.tech = atlas/hyperion, kiakou.com = horizon/orbit,
-  esiba.group = ns1/ns2…) : mettre ns1/ns2.dns-parking.com à tchin.tech l'aurait coupé. Donc : la paire vue est retenue (réglage
-  `ns.hostinger.<domaine>`) pour « Remettre ceux de Hostinger », et chaque nouveau serveur est INTERROGÉ avant (`connaitZone` : SOA en
-  UDP, réponse faisant autorité) ; refus s'il ne connaît pas la zone ou s'il est injoignable. Pas de serveurs de noms à nous
-  (ns1.wintg.group) : pas de DNS sur ce serveur, et l'API Hostinger ne crée pas de serveurs « enfants ».
+  esiba.group = ns1/ns2…) : la paire vue est retenue (réglage `ns.hostinger.<domaine>`), et chaque nouveau serveur est INTERROGÉ
+  avant (`connaitZone`) ; refus s'il ne garde pas la zone ou s'il est injoignable.
+- **Nos serveurs de noms** (11 nov. 2026, `serveur/dns-serveur.sh`, `App\Support\Pdns`) : PowerDNS 5 (base SQLite
+  `/var/lib/powerdns/pdns.sqlite3`) sur 2.24.63.55 et l'IPv6, port 53 ouvert (ufw) avec au plus 20 questions/s par adresse
+  (hashlimit dans `/etc/ufw/before*.rules`), aucune récursion, transferts fermés, surveillé par wintg-sante. ns1/ns2.wintg.group =
+  A + AAAA dans la zone wintg.group chez Hostinger (pas de « serveurs enfants » chez le registre : inutile tant que wintg.group
+  reste sur les serveurs de Hostinger). Les zones de Hostinger restent les ORIGINAUX : `panneau:dns-copie` les recopie toutes les
+  15 min (seulement celles qui ont changé, empreinte `dns.copie.<domaine>`), `--forcer` chaque nuit à 4 h 40, et
+  `DnsController::alerter` recopie le domaine juste après chaque modification. NS de la racine = les nôtres, SOA à nous, TXT coupés
+  en morceaux de 255. Passer un domaine sur nos serveurs = le choisir dans sa page (la zone est recopiée juste avant). API locale
+  127.0.0.1:8081 (port interdit dans les sites Caddy), clé `PDNS_CLE` dans le .env seulement (hachée dans `pdns.d/wintg.conf`).
 - **Adresses IP** (`/ip`, bouton « signal » dans la barre, `IpController`, `App\Support\Adresses`) : l'équivalent du gestionnaire d'IP de
   DirectAdmin. Adresses du serveur (IPv4, IPv6 : réseau, passerelle, domaines qui pointent ici) et leur **nom inverse** (PTR) changé
   par l'API Hostinger (`/api/vps/v1/virtual-machines/{id}/ptr/{idAdresse}`), « confirmé » si le nom pointe vers l'adresse (résolveur

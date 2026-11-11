@@ -44,6 +44,7 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         Route::post('/dns/{domaine}/sauvegardes/{id}', [DnsController::class, 'restaurer'])->where(['domaine' => '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+', 'id' => '[0-9]+'])->name('dns.restaurer');
     });
     Route::get('/serveurs-de-noms', [ServeursNomsController::class, 'index'])->name('ns');
+    Route::post('/serveurs-de-noms/copier', [ServeursNomsController::class, 'copier'])->middleware('throttle:6,1,ns-copie')->name('ns.copier');
     Route::post('/serveurs-de-noms/{domaine}', [ServeursNomsController::class, 'modifier'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')
         ->middleware('throttle:20,1,ns')->name('ns.modifier');
     Route::get('/ip', [IpController::class, 'index'])->name('ip');

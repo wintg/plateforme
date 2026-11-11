@@ -78,9 +78,13 @@ class Dns
         });
     }
 
-    public static function chezHostinger(array $serveurs): bool
+    /**
+     * La zone modifiée ici sert-elle vraiment ? Oui si les serveurs du domaine sont ceux de Hostinger, ou les nôtres
+     * (ils gardent une copie de la zone de Hostinger, mise à jour après chaque modification).
+     */
+    public static function zoneActive(array $serveurs): bool
     {
-        return $serveurs !== [] && collect($serveurs)->every(fn ($s) => str_ends_with($s, '.dns-parking.com'));
+        return $serveurs !== [] && collect($serveurs)->every(fn ($s) => str_ends_with($s, '.dns-parking.com') || ServeursNoms::estNotre($s));
     }
 
     /** Les enregistrements, une ligne par valeur : [nom, type, valeur (telle que Hostinger la garde), ttl, désactivé]. */

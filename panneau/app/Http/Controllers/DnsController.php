@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\Alerte;
 use App\Support\Dns;
 use App\Support\Httpd;
+use App\Support\Pdns;
+use App\Support\ServeursNoms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -41,7 +43,12 @@ class DnsController extends Controller
             'erreurZone' => Dns::$erreur,
             'sauvegardes' => Dns::sauvegardes($domaine),
             'serveurs' => $serveurs,
-            'chezHostinger' => Dns::chezHostinger($serveurs),
+            'chezHostinger' => Dns::zoneActive($serveurs),
+            'nosServeurs' => $serveurs !== [] && collect($serveurs)->every(fn ($s) => ServeursNoms::estNotre($s)),
+            // Fenêtre « Serveurs de noms » : ceux déclarés chez Hostinger, la paire Hostinger du domaine, les nôtres
+            'nsDeclares' => ServeursNoms::declares($domaine),
+            'nsHostinger' => ServeursNoms::paireHostinger($domaine),
+            'nsNotres' => ServeursNoms::notres(),
             'ip' => ['A' => config('serveurs.nouveau.ip'), 'AAAA' => config('serveurs.nouveau.ipv6')],
             'plan' => $lignes === null ? [] : Dns::plan($domaine, $lignes, (string) config('serveurs.nouveau.ip'), config('serveurs.nouveau.ipv6')),
             'ailleurs' => collect($lignes ?? [])->where('nom', '@')->where('type', 'A')->pluck('valeur')->all(),
@@ -150,8 +157,8 @@ class DnsController extends Controller
     public function ceServeur(Request $request, string $domaine)
     {
         abort_unless(Dns::connu($domaine), 404);
-        if (! Dns::chezHostinger(Dns::serveurs($domaine))) {
-            return back()->with('toast_erreur', 'Les serveurs DNS de ce domaine ne sont pas chez Hostinger : rien n’est changé.');
+        if (! Dns::zoneActive(Dns::serveurs($domaine))) {
+            return back()->with('toast_erreur', 'Les serveurs DNS de ce domaine ne sont ni ceux de Hostinger ni les nôtres : rien n’est changé.');
         }
         $lignes = Dns::zone($domaine);
         if ($lignes === null) {
@@ -220,8 +227,10 @@ class DnsController extends Controller
         return back()->withInput()->withErrors(['dns' => $message], 'dns');
     }
 
+    /** Après chaque modification : alerte Telegram, et la copie de la zone sur nos serveurs de noms suit tout de suite. */
     private function alerter(Request $request, string $domaine, string $texte): void
     {
+        Pdns::suivre($domaine);
         Alerte::envoyer('🌍 <b>'.Alerte::e($request->user()->affiche()).'</b> '.Alerte::e(explode(' : ', $texte, 2)[0])
             .' sur le DNS de <b>'.Alerte::e($domaine).'</b>'.(str_contains($texte, ' : ') ? ' : '.Alerte::e(explode(' : ', $texte, 2)[1]) : '').'.');
     }

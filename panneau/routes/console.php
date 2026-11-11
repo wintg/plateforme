@@ -8,5 +8,8 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('panneau:sonder')->everyMinute()->withoutOverlapping(5);
 Schedule::command('panneau:claude-battement')->everyMinute()->withoutOverlapping(2);
 Schedule::command('panneau:hostinger')->everyThirtyMinutes()->withoutOverlapping(10);
+// Nos serveurs de noms : copie des zones de Hostinger (seules celles qui ont changé), tout renvoyé une fois par nuit
+Schedule::command('panneau:dns-copie')->everyFifteenMinutes()->withoutOverlapping(10);
+Schedule::command('panneau:dns-copie --forcer')->dailyAt('04:40')->withoutOverlapping(10);
 // L'historique des connexions est gardé le temps choisi dans Réglages du serveur (365 jours par défaut)
 Schedule::call(fn () => Reglages::purgerConnexions())->dailyAt('03:15')->name('purger-connexions')->withoutOverlapping();

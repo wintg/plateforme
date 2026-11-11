@@ -2,12 +2,12 @@
 
 namespace App\Support;
 
+use App\Models\Reglage;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Serveurs de noms : pour chaque domaine du compte Hostinger, les serveurs qui gardent sa zone DNS (déclarés chez
- * Hostinger, le bureau d'enregistrement). Tant que ce sont ceux de Hostinger (*.dns-parking.com), la page
- * Administration DNS commande le domaine ; sinon la zone est gérée ailleurs (Cloudflare…).
+ * Serveurs de noms : ceux qui gardent la zone DNS des domaines. Les nôtres (ns1/ns2.wintg.group, PowerDNS ici, voir Pdns)
+ * et ceux de Hostinger déclarés pour chaque domaine chez Hostinger (le bureau d'enregistrement).
  */
 class ServeursNoms
 {
@@ -19,6 +19,17 @@ class ServeursNoms
 
     /** Pour les tests : remplace l'interrogation réelle d'un serveur DNS (serveur, domaine) => ?bool. */
     public static ?\Closure $sonde = null;
+
+    /** Nos serveurs de noms (sans point final). */
+    public static function notres(): array
+    {
+        return array_map(fn ($s) => strtolower(rtrim($s, '.')), (array) config('panneau.dns.serveurs'));
+    }
+
+    public static function estNotre(string $serveur): bool
+    {
+        return in_array(strtolower(rtrim($serveur, '.')), self::notres(), true);
+    }
 
     /** [domaine => fiche Hostinger] de tous les domaines, lues en même temps et gardées 10 min. */
     public static function fiches(): array
@@ -35,80 +46,174 @@ class ServeursNoms
         return $fiches;
     }
 
-    /** Une ligne par domaine : serveurs de noms, qui s'en occupe, serveurs « enfants », verrou. */
+    /** La fiche Hostinger d'un seul domaine (celle de la liste si elle est déjà lue). */
+    public static function fiche(string $domaine): ?array
+    {
+        if (is_array($f = (Cache::get('ns-fiches') ?? [])[$domaine] ?? null)) {
+            return $f;
+        }
+
+        return Cache::remember('ns-fiche-'.$domaine, 600, function () use ($domaine) {
+            $r = Hostinger::client()?->get('/api/domains/v1/portfolio/'.$domaine);
+
+            return $r && $r->successful() ? (array) $r->json() : null;
+        });
+    }
+
+    /** Les serveurs de noms déclarés pour ce domaine chez Hostinger (la paire Hostinger est retenue au passage). */
+    public static function declares(string $domaine, ?array $fiche = null): array
+    {
+        $f = $fiche ?? self::fiche($domaine);
+        $ns = $f ? array_values(array_filter(array_map(fn ($x) => strtolower(rtrim(trim((string) $x), '.')), (array) ($f['name_servers'] ?? [])))) : [];
+        if ($ns && self::fournisseur($ns) === 'Hostinger' && self::paireHostinger($domaine) !== $ns) {
+            Reglage::updateOrCreate(['cle' => self::MEMOIRE.$domaine], ['valeur' => json_encode($ns)]);
+        }
+
+        return $ns;
+    }
+
+    /** Une ligne par domaine : serveurs de noms déclarés, verrou. */
     public static function liste(): array
     {
         $fiches = self::fiches();
 
-        return collect(Dns::domaines() ?? [])->map(function ($d) use ($fiches) {
-            $f = $fiches[$d['domaine']] ?? null;
-            $ns = $f ? array_values(array_filter(array_map(fn ($x) => strtolower(trim((string) $x)), (array) ($f['name_servers'] ?? [])))) : [];
-            if ($ns && self::fournisseur($ns) === 'Hostinger' && self::paireHostinger($d['domaine']) !== $ns) {
-                \App\Models\Reglage::updateOrCreate(['cle' => self::MEMOIRE.$d['domaine']], ['valeur' => json_encode($ns)]);
+        return collect(Dns::domaines() ?? [])->map(fn ($d) => [
+            'domaine' => $d['domaine'],
+            'lu' => isset($fiches[$d['domaine']]),
+            'serveurs' => isset($fiches[$d['domaine']]) ? self::declares($d['domaine'], $fiches[$d['domaine']]) : [],
+            'verrouille' => (bool) ($fiches[$d['domaine']]['is_locked'] ?? false),
+        ])->all();
+    }
+
+    /**
+     * Une ligne par serveur de noms : les nôtres d'abord, puis ceux qu'utilisent les domaines. Adresses vues par tout le
+     * monde, état (chacun est interrogé sur une zone qu'il garde) et domaines qui s'en servent. Gardé 5 min.
+     */
+    public static function serveurs(): ?array
+    {
+        if (Dns::domaines() === null) {
+            return null;
+        }
+
+        return Cache::remember('ns-serveurs', 300, function () {
+            $par = [];
+            foreach (self::liste() as $d) {
+                foreach ($d['serveurs'] as $s) {
+                    $par[$s][] = $d['domaine'];
+                }
+            }
+            $ici = (string) config('serveurs.nouveau.ip');
+            Adresses::resoutTous(array_merge(self::notres(), array_keys($par)));
+            $lignes = [];
+            $questions = [];
+            foreach (array_unique(array_merge(self::notres(), array_keys($par))) as $s) {
+                $notre = self::estNotre($s);
+                $ip4 = Adresses::resout($s, 4);
+                $lignes[$s] = ['nom' => $s, 'notre' => $notre, 'fournisseur' => $notre ? 'Wintg' : self::fournisseur([$s]),
+                    'domaines' => $par[$s] ?? [], 'ip4' => $ip4, 'ip6' => Adresses::resout($s, 6),
+                    'publie' => ! $notre || in_array($ici, $ip4, true)];
+                // Les nôtres : interrogés directement sur l'adresse du serveur (même avant que leur nom soit publié)
+                $questions[$s] = [$s, $notre ? $ici : ($ip4[0] ?? null), $notre ? 'wintg.group' : ($par[$s][0] ?? null)];
+            }
+            foreach (self::sonder($questions) as $s => $etat) {
+                $lignes[$s]['etat'] = $etat;
             }
 
-            return [
-                'domaine' => $d['domaine'],
-                'lu' => $f !== null,
-                'serveurs' => $ns,
-                'fournisseur' => self::fournisseur($ns),
-                'enfants' => (array) ($f['child_name_servers'] ?? []),
-                'verrouille' => (bool) ($f['is_locked'] ?? false),
-            ];
-        })->all();
+            return collect($lignes)->sortBy(fn ($l) => [$l['notre'] ? 0 : 1, -count($l['domaines']), $l['nom']])->values()->all();
+        });
     }
 
     /** La paire de serveurs Hostinger de ce domaine, vue la dernière fois qu'il était chez Hostinger ([] si jamais vue). */
     public static function paireHostinger(string $domaine): array
     {
-        $v = \App\Models\Reglage::where('cle', self::MEMOIRE.$domaine)->value('valeur');
+        $v = Reglage::where('cle', self::MEMOIRE.$domaine)->value('valeur');
 
         return $v ? (array) json_decode($v, true) : [];
     }
 
-    /**
-     * Le serveur connaît-il la zone du domaine ? On lui demande directement le SOA du domaine (UDP, sans récursion) :
-     * oui = réponse « faisant autorité » avec une réponse ; non = il ne la connaît pas ; null = injoignable.
-     */
+    /** Le serveur connaît-il la zone du domaine ? oui / non / null = injoignable (deux essais). */
     public static function connaitZone(string $serveur, string $domaine): ?bool
     {
-        if (self::$sonde) {
-            return (self::$sonde)($serveur, $domaine);
-        }
         $ip = Adresses::resout($serveur, 4)[0] ?? null;
-        if (! $ip) {
-            return null;
-        }
-        $id = random_int(1, 65535);
-        $q = pack('nnnnnn', $id, 0, 1, 0, 0, 0);
-        foreach (explode('.', rtrim($domaine, '.')) as $l) {
-            $q .= chr(strlen($l)).$l;
-        }
-        $q .= "\0".pack('nn', 6, 1);
         for ($essai = 0; $essai < 2; $essai++) {
-            $s = @stream_socket_client('udp://'.$ip.':53', $no, $msg, 3);
-            if (! $s) {
-                continue;
-            }
-            stream_set_timeout($s, 3);
-            fwrite($s, $q);
-            $r = (string) fread($s, 1024);
-            fclose($s);
-            if (strlen($r) >= 12) {
-                $h = unpack('nid/nflags/nqd/nan', substr($r, 0, 8));
-                if ($h['id'] === $id) {
-                    return ($h['flags'] & 0x0400) !== 0 && ($h['flags'] & 0x000F) === 0 && $h['an'] > 0;
-                }
+            $r = self::sonder(['q' => [$serveur, $ip, $domaine]], 3)['q'];
+            if ($r !== null) {
+                return $r;
             }
         }
 
         return null;
     }
 
+    /**
+     * Interroge plusieurs serveurs EN MÊME TEMPS : à chacun le SOA d'un domaine (UDP, sans récursion).
+     * [clé => [serveur, ip, domaine]] => [clé => true (réponse faisant autorité) | false (ne garde pas la zone) | null (injoignable)].
+     */
+    public static function sonder(array $questions, float $delai = 2.5): array
+    {
+        $res = array_fill_keys(array_keys($questions), null);
+        if (self::$sonde) {
+            foreach ($questions as $k => [$s, , $d]) {
+                $res[$k] = $d ? (self::$sonde)($s, $d) : null;
+            }
+
+            return $res;
+        }
+        $ouverts = [];
+        $ids = [];
+        foreach ($questions as $k => [, $ip, $d]) {
+            if (! $ip || ! $d) {
+                continue;
+            }
+            $sock = @stream_socket_client('udp://'.(str_contains($ip, ':') ? '['.$ip.']' : $ip).':53', $no, $msg, 2);
+            if (! $sock) {
+                continue;
+            }
+            $ids[$k] = random_int(1, 65535);
+            $q = pack('nnnnnn', $ids[$k], 0, 1, 0, 0, 0);
+            foreach (explode('.', rtrim($d, '.')) as $l) {
+                $q .= chr(strlen($l)).$l;
+            }
+            stream_set_blocking($sock, false);
+            @fwrite($sock, $q."\0".pack('nn', 6, 1));
+            $ouverts[$k] = $sock;
+        }
+        $fin = microtime(true) + $delai;
+        while ($ouverts && ($reste = $fin - microtime(true)) > 0) {
+            $lire = array_values($ouverts);
+            $rien = null;
+            $rien2 = null;
+            if (! @stream_select($lire, $rien, $rien2, (int) $reste, (int) (fmod($reste, 1) * 1e6))) {
+                break;
+            }
+            foreach ($lire as $sock) {
+                $k = array_search($sock, $ouverts, true);
+                $r = (string) @fread($sock, 2048);
+                if (strlen($r) >= 12) {
+                    $h = unpack('nid/nflags/nqd/nan', substr($r, 0, 8));
+                    if ($h['id'] !== $ids[$k]) {
+                        continue;
+                    }
+                    $res[$k] = ($h['flags'] & 0x0400) !== 0 && ($h['flags'] & 0x000F) === 0 && $h['an'] > 0;
+                }
+                fclose($sock);
+                unset($ouverts[$k]);
+            }
+        }
+        foreach ($ouverts as $sock) {
+            fclose($sock);
+        }
+
+        return $res;
+    }
+
     public static function fournisseur(array $ns): string
     {
         if ($ns === []) {
             return '?';
+        }
+        if (collect($ns)->every(fn ($s) => self::estNotre($s))) {
+            return 'Wintg';
         }
         foreach (['Hostinger' => '.dns-parking.com', 'Cloudflare' => '.ns.cloudflare.com'] as $nom => $fin) {
             if (collect($ns)->every(fn ($s) => str_ends_with($s, $fin))) {
@@ -127,8 +232,9 @@ class ServeursNoms
             $corps['ns'.($i + 1)] = $s;
         }
         $r = Hostinger::client()?->put('/api/domains/v1/portfolio/'.$domaine.'/nameservers', $corps);
-        Cache::forget('ns-fiches');
-        Cache::forget('dns-ns-'.$domaine);
+        foreach (['ns-fiches', 'ns-fiche-'.$domaine, 'ns-serveurs', 'dns-ns-'.$domaine] as $c) {
+            Cache::forget($c);
+        }
         if (! $r) {
             return 'Jeton Hostinger absent (volet Claude > Connecteurs).';
         }

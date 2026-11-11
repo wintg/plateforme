@@ -705,7 +705,7 @@ CERTIFICATS = '/var/lib/caddy/.local/share/caddy/certificates'
 SITE_NOM = re.compile(r'[a-z0-9][a-z0-9.-]{0,200}')
 TAILLE_MAX = 49152
 # Services internes : jamais derrière un site (Caddy admin, Claude, MariaDB, Redis, CrowdSec, Monarx)
-INTERNES = re.compile(r'(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)?:(?:2019|7801|3306|6379|8080|6060|65529)\b')
+INTERNES = re.compile(r'(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)?:(?:2019|7801|3306|6379|8080|6060|8081|65529)\b')
 
 
 def fichier_site(site):

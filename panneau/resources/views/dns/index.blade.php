@@ -44,7 +44,7 @@
         </div>
         @foreach ($domaines as $d)
             @php
-                $hostinger = Dns::chezHostinger($d['serveurs']);
+                $hostinger = Dns::zoneActive($d['serveurs']);
                 $fin = $d['expire'] ? Carbon::parse($d['expire']) : null;
                 $jours = $fin ? (int) floor(now()->diffInDays($fin, false)) : null;
             @endphp
@@ -68,7 +68,7 @@
                     </span>
                 </span>
                 <span class="min-w-0 truncate text-[0.8rem] {{ $hostinger ? 'text-gris' : 'text-[#e9a58c]' }}">
-                    {{ $hostinger ? 'Hostinger' : ($d['serveurs'] ? 'Ailleurs : '.implode(', ', $d['serveurs']) : 'Aucun') }}
+                    {{ $hostinger ? (str_ends_with($d['serveurs'][0], '.dns-parking.com') ? 'Hostinger' : 'Nos serveurs') : ($d['serveurs'] ? 'Ailleurs : '.implode(', ', $d['serveurs']) : 'Aucun') }}
                 </span>
                 <span class="flex min-w-0 items-center gap-1.5 text-[0.8rem]">
                     @if ($ici)

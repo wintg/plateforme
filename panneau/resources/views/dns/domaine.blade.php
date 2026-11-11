@@ -16,6 +16,7 @@
 @endphp
 
 <div x-data="actions">
+<div x-data="serveursNoms">
 <div x-data="dns" data-exemples="{{ json_encode(Dns::EXEMPLES, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}" class="flex flex-col gap-4">
 
     <div class="flex items-end justify-between gap-4">
@@ -31,6 +32,9 @@
             </div>
         </div>
         <div class="flex shrink-0 items-center gap-2 text-[0.72rem]">
+            <button type="button" class="bouton" x-on:click="ouvrirNs">
+                <x-heroicon-o-server class="size-4" /> Serveurs de noms
+            </button>
             @if ($lignes !== null && $plan)
                 {{-- « Mettre sur ce serveur » : @, www et * pointent ici ; les e-mails ne bougent pas. Le détail est dans la confirmation. --}}
                 @php $etapes = array_map(fn ($e) => Dns::decrirePlan($e), $plan); @endphp
@@ -44,7 +48,7 @@
             @endif
             <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 {{ $chezHostinger ? 'border-[#1d3a29] bg-[#0e1b13] text-[#c9f5da]' : 'border-[#d97757]/40 text-[#e9a58c]' }}">
                 <span class="size-[0.4rem] rounded-full {{ $chezHostinger ? 'bg-vert' : 'bg-[#e9a58c]' }}"></span>
-                {{ $chezHostinger ? 'Zone active chez Hostinger' : 'Serveurs DNS ailleurs' }}
+                {{ $chezHostinger ? ($nosServeurs ? 'Zone active sur nos serveurs' : 'Zone active chez Hostinger') : 'Serveurs DNS ailleurs' }}
             </span>
             @if ($lignes !== null && ! $plan)
                 <span class="inline-flex items-center gap-1.5 rounded-full border border-[#1d3a29] bg-[#0e1b13] px-2.5 py-1 text-[#c9f5da]">
@@ -60,7 +64,7 @@
     @unless ($chezHostinger)
         <div class="flex items-center gap-3 rounded-xl border border-[#d97757]/30 bg-[#1b130e] px-4 py-3 text-[0.82rem] text-[#f1c3b0]">
             <x-heroicon-o-exclamation-triangle class="size-5 shrink-0 text-[#e9a58c]" />
-            Les serveurs DNS de ce domaine ne sont pas ceux de Hostinger : cette zone ne sert pas tant qu’ils ne sont pas changés.
+            Les serveurs DNS de ce domaine ne sont ni ceux de Hostinger ni les nôtres : cette zone ne sert pas tant qu’ils ne sont pas changés.
         </div>
     @endunless
     @if ($lignes === null)
@@ -244,6 +248,8 @@
             </div>
         </form>
     </dialog>
+</div>
+@include('ns.fenetre')
 </div>
 </div>
 @endsection

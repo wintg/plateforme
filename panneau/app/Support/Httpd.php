@@ -16,7 +16,7 @@ class Httpd
     public const TAILLE_MAX = 49152;
 
     /** Services internes du serveur : jamais derrière un site (mêmes règles que wintg-reglages). */
-    private const INTERNES = '/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)?:(?:2019|7801|3306|6379|8080|6060|65529)\b/';
+    private const INTERNES = '/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)?:(?:2019|7801|3306|6379|8080|6060|8081|65529)\b/';
 
     public static function etat(): ?array
     {
