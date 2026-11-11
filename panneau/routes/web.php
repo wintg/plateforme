@@ -37,6 +37,7 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::get('/dns/{domaine}', [DnsController::class, 'afficher'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.domaine');
     Route::middleware('throttle:30,1,dns')->group(function () {
         Route::post('/dns/{domaine}/enregistrements', [DnsController::class, 'enregistrer'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.enregistrer');
+        Route::post('/dns/{domaine}/ce-serveur', [DnsController::class, 'ceServeur'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.ceServeur');
         Route::post('/dns/{domaine}/supprimer', [DnsController::class, 'supprimer'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.supprimer');
         Route::post('/dns/{domaine}/sauvegardes/{id}', [DnsController::class, 'restaurer'])->where(['domaine' => '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+', 'id' => '[0-9]+'])->name('dns.restaurer');
     });

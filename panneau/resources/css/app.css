@@ -322,7 +322,7 @@
   .jeton-code { @apply shrink-0 rounded-md border border-bord bg-fond px-2 py-1 font-mono text-[0.76rem] whitespace-nowrap text-texte; }
   .jeton:hover .jeton-code { @apply border-white/25; }
   /* Administration DNS */
-  .liste-dns { @apply grid grid-cols-[minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_minmax(0,1fr)_1.5rem] items-center gap-4 px-5; }
+  .liste-dns { @apply grid grid-cols-[minmax(0,1.9fr)_minmax(0,0.75fr)_minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,1fr)_7.5rem] items-center gap-4 px-5; }
   .liste-dns.tete, .liste-zone.tete { @apply border-b border-bord py-2.5 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase; }
   .liste-dns.ligne { @apply border-b border-bord py-3.5 transition last:border-b-0 hover:bg-carte; }
   .liste-zone { @apply grid grid-cols-[minmax(0,1.5fr)_minmax(0,0.6fr)_minmax(0,3.2fr)_minmax(0,0.6fr)_auto] items-center gap-4 px-5; }

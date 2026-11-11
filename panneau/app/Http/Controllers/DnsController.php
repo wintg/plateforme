@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Services\Alerte;
 use App\Support\Dns;
+use App\Support\Httpd;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Administration DNS : les domaines du compte Hostinger et leurs enregistrements (ajouter, modifier, supprimer),
@@ -18,9 +20,13 @@ class DnsController extends Controller
         $domaines = Dns::domaines();
         foreach ($domaines ?? [] as $i => $d) {
             $domaines[$i]['serveurs'] = Dns::serveurs($d['domaine']);
+            $domaines[$i]['adresses'] = Dns::adresses($d['domaine']);
         }
 
-        return view('dns.index', ['domaines' => $domaines]);
+        // Les domaines qui ont déjà un site dans Caddy ici (sinon « Mettre ici » enverrait les visiteurs vers une erreur)
+        $sitesIci = collect(Httpd::sites())->flatMap(fn ($s) => $s['adresses'] ?? [])->map(fn ($a) => strtolower($a))->all();
+
+        return view('dns.index', ['domaines' => $domaines, 'ip' => config('serveurs.nouveau.ip'), 'sitesIci' => $sitesIci]);
     }
 
     public function afficher(string $domaine)
@@ -31,12 +37,15 @@ class DnsController extends Controller
         return view('dns.domaine', [
             'domaine' => $domaine,
             'fiche' => collect(Dns::domaines())->firstWhere('domaine', $domaine),
-            'lignes' => Dns::zone($domaine),
+            'lignes' => $lignes = Dns::zone($domaine),
             'erreurZone' => Dns::$erreur,
             'sauvegardes' => Dns::sauvegardes($domaine),
             'serveurs' => $serveurs,
             'chezHostinger' => Dns::chezHostinger($serveurs),
             'ip' => ['A' => config('serveurs.nouveau.ip'), 'AAAA' => config('serveurs.nouveau.ipv6')],
+            'plan' => $lignes === null ? [] : Dns::plan($domaine, $lignes, (string) config('serveurs.nouveau.ip'), config('serveurs.nouveau.ipv6')),
+            'ailleurs' => collect($lignes ?? [])->where('nom', '@')->where('type', 'A')->pluck('valeur')->all(),
+            'siteCaddy' => collect(Httpd::sites())->contains(fn ($s) => in_array($domaine, $s['adresses'] ?? [], true)),
         ]);
     }
 
@@ -135,6 +144,45 @@ class DnsController extends Controller
         $this->alerter($request, $domaine, 'a supprimé : '.$ligne['type'].' '.$ligne['nom'].' → '.Dns::afficher($ligne['type'], $ligne['valeur']));
 
         return redirect()->route('dns.domaine', $domaine)->with('toast', 'Enregistrement supprimé.');
+    }
+
+    /** « Mettre sur ce serveur » : @, www et * pointent ici (TTL 5 min) ; les e-mails ne changent pas. */
+    public function ceServeur(Request $request, string $domaine)
+    {
+        abort_unless(Dns::connu($domaine), 404);
+        if (! Dns::chezHostinger(Dns::serveurs($domaine))) {
+            return back()->with('toast_erreur', 'Les serveurs DNS de ce domaine ne sont pas chez Hostinger : rien n’est changé.');
+        }
+        $lignes = Dns::zone($domaine);
+        if ($lignes === null) {
+            return back()->with('toast_erreur', Dns::$erreur ?? 'Zone illisible.');
+        }
+        $plan = Dns::plan($domaine, $lignes, (string) config('serveurs.nouveau.ip'), config('serveurs.nouveau.ipv6'));
+        if ($plan === []) {
+            return redirect()->route('dns.domaine', $domaine)->with('toast', 'Ce domaine est déjà sur ce serveur.');
+        }
+        // Tout est vérifié par Hostinger avant d'écrire quoi que ce soit
+        foreach ($plan as [$n, $t, , $apres]) {
+            if ($apres && ($e = Dns::validerGroupe($domaine, $n, $t, Dns::TTL_SERVEUR, $apres))) {
+                return back()->with('toast_erreur', $t.' '.$n.' : '.$e);
+            }
+        }
+        $faits = [];
+        foreach ($plan as $etape) {
+            [$n, $t, , $apres] = $etape;
+            if ($e = Dns::ecrireGroupe($domaine, $n, $t, Dns::TTL_SERVEUR, $apres)) {
+                $this->alerter($request, $domaine, 'a commencé à mettre le domaine sur ce serveur : '.implode(' ; ', $faits ?: ['rien']).' (arrêt : '.$t.' '.$n.')');
+
+                return redirect()->route('dns.domaine', $domaine)
+                    ->with('toast_erreur', 'Arrêt sur '.$t.' '.$n.' : '.$e.($faits ? ' (déjà fait : '.count($faits).' changement(s))' : ''));
+            }
+            $faits[] = Dns::decrirePlan($etape);
+        }
+        Cache::forget('dns-a-'.$domaine);
+        $this->alerter($request, $domaine, 'a mis le domaine sur ce serveur : '.implode(' ; ', $faits));
+
+        return redirect()->route('dns.domaine', $domaine)
+            ->with('toast', Dns::lisible($domaine).' pointe vers ce serveur : la plupart des visiteurs suivent en quelques minutes.');
     }
 
     public function restaurer(Request $request, string $domaine, int $id)

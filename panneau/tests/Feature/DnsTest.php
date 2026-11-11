@@ -30,6 +30,9 @@ class DnsTest extends TestCase
         foreach (['wintg.org', 'tchin.tech', 'xn--ltou-5oa.dev'] as $d) {
             Cache::put('dns-ns-'.$d, ['atlas.dns-parking.com', 'hyperion.dns-parking.com'], 3600);
         }
+        Cache::put('dns-a-wintg.org', ['2.24.63.55'], 300);
+        Cache::put('dns-a-tchin.tech', ['72.61.231.11'], 300);
+        Cache::put('dns-a-xn--ltou-5oa.dev', [], 300);
         Http::fake(function (RequeteHttp $r) {
             $u = $r->url();
 
@@ -177,6 +180,41 @@ class DnsTest extends TestCase
         $this->post('/dns/wintg.org/enregistrements', ['type' => 'CNAME', 'nom' => 'www', 'valeur' => 'ailleurs.com', 'ttl' => 300,
             'ancien' => $this->cle('www', 'CNAME', 'wintg.org.')])->assertSessionHasNoErrors('dns');
         $this->assertSame(['ailleurs.com.'], array_column(collect($this->ecritures())->firstWhere(0, 'PUT')[2]['zone'][0]['records'], 'content'));
+    }
+
+    public function test_liste_montre_ou_est_le_site_et_le_bouton(): void
+    {
+        $r = $this->get('/dns')->assertOk()->assertSee('Site hébergé')->assertSee('Ce serveur')->assertSee('72.61.231.11');
+        $r->assertSee('/dns/tchin.tech/ce-serveur')->assertDontSee('/dns/wintg.org/ce-serveur')
+            ->assertSee('Attention : aucun site n’existe encore pour ce domaine sur ce serveur');
+    }
+
+    public function test_mettre_sur_ce_serveur_sans_toucher_aux_e_mails(): void
+    {
+        $vieux = '72.61.231.11';
+        $this->zone = [
+            ['name' => '@', 'records' => [['content' => $vieux, 'is_disabled' => false]], 'ttl' => 14400, 'type' => 'A'],
+            ['name' => '*', 'records' => [['content' => $vieux, 'is_disabled' => false]], 'ttl' => 14400, 'type' => 'A'],
+            ['name' => 'mail', 'records' => [['content' => $vieux, 'is_disabled' => false]], 'ttl' => 14400, 'type' => 'A'],
+            ['name' => '@', 'records' => [['content' => '10 mail.wintg.org.', 'is_disabled' => false]], 'ttl' => 14400, 'type' => 'MX'],
+        ];
+        $this->get('/dns/wintg.org')->assertOk()->assertSee('n’est pas sur ce serveur')->assertSee('Mettre sur ce serveur')
+            ->assertSee('A @ : 72.61.231.11 → 2.24.63.55')->assertSee('CNAME www : rien → wintg.org.')->assertSee('A * : 72.61.231.11 → 2.24.63.55');
+
+        $this->post('/dns/wintg.org/ce-serveur')->assertRedirect('/dns/wintg.org')->assertSessionHas('toast');
+        $puts = collect($this->ecritures())->where(0, 'PUT')->map(fn ($e) => $e[2]['zone'][0])->values();
+        $this->assertSame([['@', 'A', ['2.24.63.55']], ['@', 'AAAA', ['2a02:4780:83:3c2b::1']], ['www', 'CNAME', ['wintg.org.']], ['*', 'A', ['2.24.63.55']]],
+            $puts->map(fn ($z) => [$z['name'], $z['type'], array_column($z['records'], 'content')])->all());
+        $this->assertSame([300], $puts->pluck('ttl')->unique()->values()->all());
+        $this->assertFalse(collect($this->ecritures())->contains(fn ($e) => str_contains(json_encode($e[2]), 'mail')));
+    }
+
+    public function test_deja_sur_ce_serveur(): void
+    {
+        $this->zone[] = ['name' => '@', 'records' => [['content' => '2a02:4780:83:3c2b::1', 'is_disabled' => false]], 'ttl' => 300, 'type' => 'AAAA'];
+        $this->get('/dns/wintg.org')->assertOk()->assertSee('Sur ce serveur')->assertDontSee('/dns/wintg.org/ce-serveur');
+        $this->post('/dns/wintg.org/ce-serveur')->assertSessionHas('toast', 'Ce domaine est déjà sur ce serveur.');
+        $this->assertSame([], $this->ecritures());
     }
 
     public function test_remettre_une_sauvegarde(): void

@@ -174,6 +174,66 @@ class Dns
         return preg_match('/^(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*$|^\*$/', $n) ? $n : null;
     }
 
+    // ------------------------------------------------------------------ mettre un domaine sur ce serveur
+
+    /** TTL des enregistrements posés par « Mettre sur ce serveur » : 5 min, pour que tout le monde suive vite. */
+    public const TTL_SERVEUR = 300;
+
+    /** Les adresses IPv4 vues par tout le monde pour le domaine (gardées 5 min), pour la liste des domaines. */
+    public static function adresses(string $domaine): array
+    {
+        return Cache::remember('dns-a-'.$domaine, 300, function () use ($domaine) {
+            return collect(@dns_get_record($domaine, DNS_A) ?: [])->pluck('ip')->filter()->sort()->values()->all();
+        });
+    }
+
+    /**
+     * Ce que « Mettre sur ce serveur » change : le site seulement (@, www, et * s'il existe), jamais les e-mails (MX, mail…).
+     * Renvoie [[nom, type, valeurs avant, valeurs après], …], seulement ce qui change ; « après » vide = groupe supprimé
+     * (un ALIAS sur @ gênerait l'enregistrement A). Les suppressions passent en premier.
+     */
+    public static function plan(string $domaine, array $lignes, string $ip4, ?string $ip6): array
+    {
+        $g = fn ($n, $t) => collect($lignes)->where('nom', $n)->where('type', $t)->pluck('valeur')->values()->all();
+        $plan = [];
+        $poser = function (string $n, string $t, array $apres) use (&$plan, $g) {
+            $avant = $g($n, $t);
+            if ($avant != $apres) {
+                $plan[] = [$n, $t, $avant, $apres];
+            }
+        };
+        $poser('@', 'ALIAS', []);
+        $poser('@', 'A', [$ip4]);
+        if ($ip6) {
+            $poser('@', 'AAAA', [$ip6]);
+        }
+        if ($g('www', 'CNAME') || (! $g('www', 'A') && ! $g('www', 'AAAA'))) {
+            $poser('www', 'CNAME', [$domaine.'.']);
+        } else {
+            $poser('www', 'A', [$ip4]);
+            if ($ip6) {
+                $poser('www', 'AAAA', [$ip6]);
+            }
+        }
+        if ($g('*', 'A')) {
+            $poser('*', 'A', [$ip4]);
+        }
+        if ($ip6 && $g('*', 'AAAA')) {
+            $poser('*', 'AAAA', [$ip6]);
+        }
+        usort($plan, fn ($a, $b) => ($a[3] === [] ? 0 : 1) <=> ($b[3] === [] ? 0 : 1));
+
+        return $plan;
+    }
+
+    /** « A @ : 72.61.231.11 → 2.24.63.55 » */
+    public static function decrirePlan(array $etape): string
+    {
+        [$n, $t, $avant, $apres] = $etape;
+
+        return $t.' '.$n.' : '.($avant ? implode(', ', $avant) : 'rien').' → '.($apres ? implode(', ', $apres) : 'supprimé');
+    }
+
     // ------------------------------------------------------------------ écriture
 
     /**
