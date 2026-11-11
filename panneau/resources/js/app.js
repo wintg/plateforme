@@ -298,6 +298,62 @@ Alpine.data('jetons', () => ({
     },
 }));
 
+// Administration DNS : filtre par type, fenêtre pour ajouter ou modifier un enregistrement
+Alpine.data('dns', () => ({
+    type: 'A',
+    exemples: {},
+    get exemple() { return this.exemples[this.type] || ''; },
+    get estA() { return this.type === 'A'; },
+    get estAAAA() { return this.type === 'AAAA'; },
+    fenetre() { return document.getElementById('dns-fenetre'); },
+    // Les champs sont dans le formulaire de la fenêtre (un autre composant) : on les cherche par leur nom
+    champ(nom) { return this.fenetre().querySelector(`[name=${nom}]`); },
+    init() {
+        try { this.exemples = JSON.parse(this.$el.dataset.exemples || '{}'); } catch { this.exemples = {}; }
+        const d = this.fenetre();
+        const coche = d.querySelector('input[name=type]:checked');
+        if (coche) this.type = coche.value;
+        d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+        if (d.dataset.ouvrirAuto) this.$nextTick(() => d.showModal());
+    },
+    cocher(nom, valeur) {
+        const r = this.fenetre().querySelector(`input[name=${nom}][value="${valeur}"]`);
+        if (r) r.checked = true;
+        return !!r;
+    },
+    ouvrirAjout() {
+        this.champ('ancien').value = '';
+        this.champ('nom').value = '@';
+        this.champ('valeur').value = '';
+        this.cocher('type', 'A');
+        this.cocher('ttl', '14400');
+        this.type = 'A';
+        this.fenetre().querySelector('[data-titre-fenetre]').textContent = 'Ajouter un enregistrement';
+        this.fenetre().showModal();
+        this.champ('nom').select();
+    },
+    ouvrirModif(e) {
+        const b = e.currentTarget.dataset;
+        this.champ('ancien').value = b.ancien;
+        this.champ('nom').value = b.nom;
+        this.champ('valeur').value = b.valeur;
+        this.cocher('type', b.type);
+        if (!this.cocher('ttl', b.ttl)) this.cocher('ttl', '14400');
+        this.type = b.type;
+        this.fenetre().querySelector('[data-titre-fenetre]').textContent = 'Modifier l’enregistrement';
+        this.fenetre().showModal();
+        this.champ('valeur').focus();
+    },
+    fermerFenetre() { this.fenetre().close(); },
+    choisirType(e) { if (e.target.name === 'type') this.type = e.target.value; },
+    remplirIp(e) { this.champ('valeur').value = e.currentTarget.dataset.ip; this.champ('valeur').focus(); },
+    filtrer(e) {
+        const t = e.currentTarget.dataset.type;
+        this.$el.querySelectorAll('.filtre-dns').forEach((b) => b.classList.toggle('actif', b.dataset.type === t));
+        this.$el.querySelectorAll('.liste-zone.ligne').forEach((l) => { l.style.display = !t || l.dataset.type === t ? '' : 'none'; });
+    },
+}));
+
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente
 Alpine.data('envoi', () => ({
     envoi: false,

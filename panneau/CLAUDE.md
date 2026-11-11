@@ -77,6 +77,14 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   précis, c'est une vérification (`essai` = 1) ; `trimStrings` exclut `contenu`. Le panneau attend 45 s au plus.
   Bouton « Jetons disponibles » : fenêtre (`Httpd::jetons`, composant `jetons`) avec les valeurs du site, les blocs communs,
   des lignes prêtes et les variables de Caddy ; un clic ajoute le jeton dans l'éditeur, à l'endroit du curseur.
+- **Administration DNS** (`/dns`, `/dns/{domaine}`, bouton globe Afrique dans la barre, `DnsController`, `App\Support\Dns`) : les zones
+  sont chez Hostinger (dns-parking.com), lues et modifiées par l'API Hostinger avec le jeton du volet Claude (`Hostinger::client()`).
+  Liste des domaines du compte (portfolio, gardée 10 min, serveurs DNS lus par `dns_get_record`), zone d'un domaine (une ligne par
+  valeur, filtre par type), fenêtre Ajouter / Modifier (composant `dns`, champs trouvés par leur nom car le formulaire est un autre
+  composant), Supprimer (confirmation), sauvegardes Hostinger à remettre, carte « Mettre un site sur ce serveur » (A, AAAA, CNAME www).
+  Chez Hostinger un groupe = nom + type : on renvoie toujours le groupe entier (`overwrite: true`, après `/validate`) ou DELETE
+  `{"filters":[{name,type}]}` s'il devient vide. TXT stockés entre guillemets (affichés sans), noms d'hôtes avec point final.
+  Règles en plus (Hostinger ne les vérifie pas) : un CNAME seul sur son nom, jamais à la racine (ALIAS), pas de NS sur @, pas de SOA.
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
   base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

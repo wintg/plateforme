@@ -4,6 +4,7 @@ use App\Http\Controllers\AdministrateurController;
 use App\Http\Controllers\ClaudeController;
 use App\Http\Controllers\CompteController;
 use App\Http\Controllers\ConnexionController;
+use App\Http\Controllers\DnsController;
 use App\Http\Controllers\HttpdController;
 use App\Http\Controllers\ReglagesController;
 use App\Http\Controllers\TableauController;
@@ -32,6 +33,13 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         ->middleware('throttle:20,1,httpd')->name('httpd.enregistrer');
     Route::post('/httpd/{site}/versions/{version}', [HttpdController::class, 'restaurer'])
         ->where(['site' => '[a-z0-9][a-z0-9.-]*', 'version' => '\d{8}-\d{6}'])->middleware('throttle:20,1,httpd')->name('httpd.restaurer');
+    Route::get('/dns', [DnsController::class, 'index'])->name('dns');
+    Route::get('/dns/{domaine}', [DnsController::class, 'afficher'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.domaine');
+    Route::middleware('throttle:30,1,dns')->group(function () {
+        Route::post('/dns/{domaine}/enregistrements', [DnsController::class, 'enregistrer'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.enregistrer');
+        Route::post('/dns/{domaine}/supprimer', [DnsController::class, 'supprimer'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.supprimer');
+        Route::post('/dns/{domaine}/sauvegardes/{id}', [DnsController::class, 'restaurer'])->where(['domaine' => '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+', 'id' => '[0-9]+'])->name('dns.restaurer');
+    });
     Route::get('/reglages/{page?}', [ReglagesController::class, 'afficher'])->where('page', '[a-z]+')->name('reglages');
     Route::post('/reglages/{groupe}', [ReglagesController::class, 'enregistrer'])->where('groupe', '[a-z-]+')
         ->middleware('throttle:20,1,reglages')->name('reglages.enregistrer');
