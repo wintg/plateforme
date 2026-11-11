@@ -31,6 +31,9 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <!-- Jamais de vrai message Telegram pendant les tests (ils tournent sur le serveur, avec son .env) -->
+        <env name="TELEGRAM_TOKEN" value=""/>
+        <env name="TELEGRAM_CHAT" value=""/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
 </phpunit>
