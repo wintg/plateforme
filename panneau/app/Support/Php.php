@@ -41,6 +41,24 @@ class Php
 
     public const ACTIONS = ['installer' => 'installer', 'mettre-a-jour' => 'mettre_a_jour', 'retirer' => 'retirer'];
 
+    /** Les deux php.ini de chaque version. */
+    public const SAPIS = ['fpm' => 'Sites', 'cli' => 'Ligne de commande'];
+
+    public const TAILLE_MAX = 300000;
+
+    /** Un php.ini : chemin, taille, date, clés imposées par les réglages, versions précédentes, contenu (copie lisible). */
+    public static function fichier(?array $etat, string $version, string $sapi): ?array
+    {
+        $f = $etat['versions'][$version]['fichiers'][$sapi] ?? null;
+        if (! is_array($f)) {
+            return null;
+        }
+        $copie = dirname((string) config('panneau.php.etat')).'/php-ini/'.$version.'-'.$sapi.'.ini';
+        $f['contenu'] = is_readable($copie) ? (string) file_get_contents($copie) : null;
+
+        return $f['contenu'] === null ? null : $f;
+    }
+
     public static function etat(): ?array
     {
         $f = (string) config('panneau.php.etat');

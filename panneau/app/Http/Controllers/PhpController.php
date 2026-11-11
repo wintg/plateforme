@@ -6,6 +6,7 @@ use App\Services\Alerte;
 use App\Support\Php;
 use App\Support\Reglages;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /** Configuration PHP : versions, réglages communs, extensions et réserves PHP-FPM (voir App\Support\Php). */
 class PhpController extends Controller
@@ -114,6 +115,60 @@ class PhpController extends Controller
 
         return $this->attendre($request, ['action' => 'reserve', 'version' => $version, 'nom' => $nom] + array_map(fn ($x) => $x ?? '', $d),
             'a modifié la réserve PHP '.$nom.' (PHP '.$version.')');
+    }
+
+    /** L'éditeur d'un php.ini (sites ou ligne de commande). */
+    public function fichier(Request $request, string $version, string $sapi)
+    {
+        $etat = Php::rafraichir(Php::etat(), $request->user());
+        $f = Php::fichier($etat, $version, $sapi);
+        abort_unless($f, 404);
+
+        return view('php.fichier', ['etat' => $etat, 'version' => $version, 'sapi' => $sapi, 'f' => $f, 'lu' => Carbon::parse($etat['date'])]);
+    }
+
+    /** « Vérifier » (essai sur une copie, rien n'est changé) ou « Enregistrer ». */
+    public function enregistrerFichier(Request $request, string $version, string $sapi)
+    {
+        abort_unless(Php::fichier(Php::etat(), $version, $sapi), 404);
+        $d = $request->validate(['contenu' => ['required', 'string', 'max:'.Php::TAILLE_MAX], 'essai' => ['nullable', 'boolean']], [
+            'contenu.required' => 'Le fichier est vide.', 'contenu.max' => 'Fichier trop long (300 Ko au plus).',
+        ]);
+        $contenu = str_replace(["\r\n", "\r"], "\n", $d['contenu']);
+        $essai = (string) $request->input('essai', '1') !== '0';
+
+        return $this->envoyerFichier($request, $version, $sapi, ['action' => 'fichier', 'version' => $version, 'sapi' => $sapi, 'contenu' => $contenu, 'essai' => $essai], $essai);
+    }
+
+    /** Remettre une version précédente (testée comme une modification). */
+    public function remettreFichier(Request $request, string $version, string $sapi, string $id)
+    {
+        $f = Php::fichier(Php::etat(), $version, $sapi);
+        abort_unless($f && collect($f['versions'] ?? [])->contains('id', $id), 404);
+
+        return $this->envoyerFichier($request, $version, $sapi, ['action' => 'remettre_fichier', 'version' => $version, 'sapi' => $sapi, 'id' => $id], false);
+    }
+
+    private function envoyerFichier(Request $request, string $version, string $sapi, array $php, bool $essai)
+    {
+        $id = Reglages::deposer(['php' => $php], $request->user());
+        if (! $id) {
+            return back()->withInput()->with('toast_erreur', 'Le panneau n’a pas pu déposer la demande au serveur.');
+        }
+        $r = Reglages::attendre($id, (float) config('panneau.php.attente', 25));
+        if (! $r) {
+            return back()->withInput()->with('toast', 'Demande envoyée : le serveur la traite dans un instant.');
+        }
+        $message = implode(' ', (array) ($r['messages'] ?? []));
+        if (empty($r['ok'])) {
+            return back()->withInput()->withErrors(['contenu' => $message]);
+        }
+        if ($essai) {
+            return back()->withInput()->with('toast', $message);
+        }
+        $this->alerter($request, (isset($php['id']) ? 'a remis une version précédente du' : 'a modifié le').' php.ini '.($sapi === 'fpm' ? 'des sites' : 'de la ligne de commande').' (PHP '.$version.')');
+
+        return redirect()->route('php.fichier', [$version, $sapi])->with('toast', $message);
     }
 
     /** Demande courte : le panneau attend la réponse du serveur. */

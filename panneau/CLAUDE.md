@@ -88,6 +88,12 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   pas devenir un bandeau. PHP 8.4 (panneau) ne se retire jamais, ni une version qui sert à un site. Service wintg-reglages : 20 min.
   Sécurité au 11 nov. 2026 : 8.4.27 / 8.3.36 = dernières versions (21 oct., failles RCE corrigées) ; CVE-2026-115560 sans correctif
   → session.upload_progress.enabled = Off (réglage « Suivi des envois »), à remettre quand PHP sortira la version corrigée.
+  **Éditeur php.ini** (`/php/{version}/ini/{fpm|cli}`, bouton « php.ini » de chaque version) : le vrai php.ini (sites ou ligne de
+  commande), copie lisible écrite par wintg-reglages dans `donnees/php-ini/{version}-{sapi}.ini` ; « Vérifier » = essai sur une copie
+  (`php -c copie` sans conf.d : erreur avec le numéro de ligne), « Enregistrer » garde la version d'avant (10, `/var/lib/wintg/php-ini-versions`),
+  recharge PHP-FPM et remet l'ancien s'il ne repart pas (`verifier_php_apres` + alerte). La carte « Imposés par les réglages » liste les
+  clés de wintg.ini / 99-wintg-web.ini qui passent par-dessus php.ini. Demandes jusqu'à 1 Mo (lire_demande).
+  PHP 8.5.12 installé le 11 nov. 2026 à sa demande (aucun site dessus).
   Piège Alpine (CSP) : dans une méthode appelée par x-on, `this.$el` est l'élément cliqué, pas le composant (partir de
   `e.currentTarget.closest('[x-data="…"]')`).
 - **Administration DNS** (`/dns`, `/dns/{domaine}`, bouton globe Afrique dans la barre, `DnsController`, `App\Support\Dns`) : les zones

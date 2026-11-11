@@ -27,6 +27,11 @@ class PhpTest extends TestCase
         parent::setUp();
         $this->dossier = sys_get_temp_dir().'/wintg-php-'.Str::random(8);
         mkdir($this->dossier.'/demandes', 0700, true);
+        mkdir($this->dossier.'/php-ini', 0700, true);
+        file_put_contents($this->dossier.'/php-ini/8.4-fpm.ini', "[PHP]
+engine = On
+memory_limit = 128M
+");
         config([
             'panneau.reglages.demandes' => $this->dossier.'/demandes',
             'panneau.reglages.etat' => $this->dossier.'/reglages.json',
@@ -42,10 +47,11 @@ class PhpTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (array_merge(glob($this->dossier.'/demandes/*') ?: [], glob($this->dossier.'/*.json') ?: []) as $f) {
+        foreach (array_merge(glob($this->dossier.'/demandes/*') ?: [], glob($this->dossier.'/*.json') ?: [], glob($this->dossier.'/php-ini/*') ?: []) as $f) {
             @unlink($f);
         }
         @rmdir($this->dossier.'/demandes');
+        @rmdir($this->dossier.'/php-ini');
         @rmdir($this->dossier);
         parent::tearDown();
     }
@@ -55,7 +61,9 @@ class PhpTest extends TestCase
         $version = fn ($v, $sites, $reserves) => ['installee' => true, 'version' => $v, 'candidate' => $v, 'fin_securite' => '2028-12-31', 'sites' => $sites,
             'actif' => true, 'ini' => $this->ini, 'paquets' => ['fpm', 'cli', 'redis'], 'installables' => ['imagick', 'pgsql'],
             'extensions' => [['nom' => 'redis', 'active' => true], ['nom' => 'xsl', 'active' => false]],
-            'reserves' => $reserves];
+            'reserves' => $reserves,
+            'fichiers' => ['fpm' => ['chemin' => '/etc/php/'.substr($v, 0, 3).'/fpm/php.ini', 'taille' => 40, 'modifie' => '2026-11-11T06:00:00+00:00',
+                'remplaces' => ['memory_limit', 'max_execution_time'], 'versions' => [['id' => '20261111-060000', 'date' => '2026-11-11T06:00:00+00:00', 'par' => 'Wintg', 'taille' => 38]]]]];
         $reserve = fn ($nom) => ['nom' => $nom, 'fichier' => $nom.'.conf', 'utilisateur' => 'panneau', 'socket' => '/run/php/'.$nom.'.sock', 'pm' => 'ondemand',
             'max_children' => '8', 'max_requests' => '500', 'timeout' => '120s', 'memoire' => null, 'envoi' => '20M', 'open_basedir' => null];
         file_put_contents($this->dossier.'/php.json', json_encode([
@@ -158,6 +166,29 @@ class PhpTest extends TestCase
         $this->post('/php/8.4/reserves/panneau', ['pm' => 'tout', 'max_children' => 0, 'max_requests' => 1, 'timeout' => 1])
             ->assertSessionHasErrors(['pm', 'max_children'], errorBag: 'reserve-8.4-panneau');
         $this->post('/php/8.4/reserves/inconnue', [])->assertNotFound();
+    }
+
+    public function test_editeur_php_ini(): void
+    {
+        $this->get('/php')->assertSee('/php/8.4/ini/fpm');
+        $this->get('/php/8.4/ini/fpm')->assertOk()->assertSee('php.ini des sites')->assertSee('memory_limit = 128M')
+            ->assertSee('Imposés par les réglages')->assertSee('max_execution_time')->assertSee('/php/8.4/ini/fpm/versions/20261111-060000');
+        $this->get('/php/8.4/ini/cli')->assertNotFound();   // pas de copie lue
+        $this->get('/php/7.4/ini/fpm')->assertNotFound();
+        $contenu = "[PHP]
+engine = On
+memory_limit = 256M
+";
+        $this->post('/php/8.4/ini/fpm', ['contenu' => $contenu, 'essai' => '1']);
+        $this->post('/php/8.4/ini/fpm', ['contenu' => $contenu, 'essai' => '0']);
+        $this->post('/php/8.4/ini/fpm/versions/20261111-060000');
+        $this->post('/php/8.4/ini/fpm/versions/20990101-000000')->assertNotFound();
+        $this->post('/php/8.4/ini/fpm', ['contenu' => ''])->assertSessionHasErrors('contenu');
+        $this->assertEqualsCanonicalizing([
+            ['action' => 'fichier', 'version' => '8.4', 'sapi' => 'fpm', 'contenu' => $contenu, 'essai' => true],
+            ['action' => 'fichier', 'version' => '8.4', 'sapi' => 'fpm', 'contenu' => $contenu, 'essai' => false],
+            ['action' => 'remettre_fichier', 'version' => '8.4', 'sapi' => 'fpm', 'id' => '20261111-060000'],
+        ], $this->demandes());
     }
 
     public function test_verdict_et_valeurs(): void

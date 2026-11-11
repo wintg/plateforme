@@ -1098,9 +1098,13 @@ def lire_demande(chemin):
     fd = os.open(chemin, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_size > 65536:
+        # 1 Mo au plus : un php.ini (300 Ko au plus) envoyé par la page Configuration PHP, une fois en JSON
+        if not stat.S_ISREG(st.st_mode) or st.st_size > 1048576:
             raise ValueError
-        return json.loads(os.read(fd, 65537).decode('utf-8'))
+        morceaux = []
+        while (m := os.read(fd, 65536)):
+            morceaux.append(m)
+        return json.loads(b''.join(morceaux).decode('utf-8'))
     finally:
         os.close(fd)
 
@@ -1287,6 +1291,8 @@ def ecrire_php():
                                        if p not in installes and p[len(f'php{v}-'):] not in PAQUETS_EXCLUS and p[len(f'php{v}-'):] not in dispo)
             d['reserves'] = [lire_reserve(f) for f in sorted(__import__('glob').glob(POOL_DIR.format(v) + '/*.conf'))]
         versions[v] = d
+    for v, f in copier_php_ini().items():
+        versions[v]['fichiers'] = f
     etat = {'date': maintenant(), 'versions': versions, 'tache': lire_tache(), 'panneau': PHP_PANNEAU}
     ecrire(PHP_ETAT, json.dumps(etat, ensure_ascii=False, indent=1), 0o640)
     try:
@@ -1549,7 +1555,155 @@ def appliquer_php_page(d, par, recharger):
         return php_reserve(d, recharger)
     if action == 'module':
         return php_extension(d, recharger)
+    if action in ('fichier', 'remettre_fichier'):
+        return php_fichier(d, par, recharger)
     return False, ['Action inconnue.']
+
+
+# --- php.ini de chaque version (éditeur de la page Configuration PHP)
+PHP_INI_COPIES = DONNEES + '/php-ini'                 # copies lisibles par le panneau ({version}-{sapi}.ini)
+PHP_INI_VERSIONS = '/var/lib/wintg/php-ini-versions'  # 10 versions précédentes de chaque fichier
+SAPIS = ('fpm', 'cli')
+TAILLE_PHP_INI = 300_000
+ID_VERSION = re.compile(r'\d{8}-\d{6}')
+VERIFS_PHP = []   # après le rechargement : PHP doit tourner, sinon l'ancien fichier revient
+
+
+def chemin_php_ini(v, sapi):
+    return f'/etc/php/{v}/{sapi}/php.ini'
+
+
+def cles_ini(texte):
+    return sorted({m.group(1) for m in re.finditer(r'^\s*([A-Za-z0-9_.]+)\s*=', texte or '', re.M)})
+
+
+def remplaces(v, sapi):
+    """Les clés que les réglages de la page imposent par-dessus php.ini (wintg.ini, et 99-wintg-web.ini pour les sites)."""
+    cles = set(cles_ini(lire(PHP_INI.format(v))))
+    if sapi == 'fpm':
+        cles |= set(cles_ini(lire(PHP_WEB.format(v))))
+    return sorted(cles)
+
+
+def versions_php_ini(v, sapi):
+    dossier = f'{PHP_INI_VERSIONS}/{v}-{sapi}'
+    out = []
+    for f in sorted(__import__('glob').glob(dossier + '/*.json'), reverse=True):
+        try:
+            m = json.loads(lire(f) or '{}')
+        except ValueError:
+            continue
+        out.append({'id': os.path.basename(f)[:-5], 'date': m.get('date'), 'par': m.get('par'), 'taille': m.get('taille')})
+    return out
+
+
+def garder_php_ini(v, sapi, ancien, par):
+    dossier = f'{PHP_INI_VERSIONS}/{v}-{sapi}'
+    os.makedirs(dossier, mode=0o700, exist_ok=True)
+    ident = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
+    ecrire(f'{dossier}/{ident}.ini', ancien, 0o600)
+    ecrire(f'{dossier}/{ident}.json', json.dumps({'date': maintenant(), 'par': par, 'taille': len(ancien.encode())}), 0o600)
+    for vieux in versions_php_ini(v, sapi)[10:]:
+        for ext in ('.ini', '.json'):
+            try:
+                os.unlink(f'{dossier}/{vieux["id"]}{ext}')
+            except OSError:
+                pass
+
+
+def tester_php_ini(v, contenu):
+    """None si PHP accepte le fichier, sinon le message (avec la ligne). Essai sur une copie, sans les autres fichiers."""
+    d = __import__('tempfile').mkdtemp(prefix='wintg-phpini-')
+    try:
+        f = os.path.join(d, 'php.ini')
+        ecrire(f, contenu, 0o644)
+        r = subprocess.run([f'php{v}', '-c', f, '-r', 'echo "ok";'], capture_output=True, text=True, timeout=30,
+                           env=dict(os.environ, PHP_INI_SCAN_DIR=''))
+        tout = (r.stdout or '') + (r.stderr or '')
+        m = re.search(r'(syntax error[^\n]*?) in \S+ on line (\d+)', tout)
+        if m:
+            return f'ligne {m.group(2)} : {m.group(1)}'
+        lignes = [l for l in tout.splitlines() if l.strip()]
+        if r.returncode != 0 or not lignes or lignes[-1].strip() != 'ok' or re.search(r'PHP (Warning|Fatal|Parse)', tout):
+            detail = next((l for l in lignes if 'PHP' in l), 'refusé par PHP')
+            return detail.replace(f, 'php.ini')[:200]
+        return None
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def php_fichier(d, par, recharger):
+    v, sapi = str(d.get('version', '')), d.get('sapi')
+    if v not in versions_php() or sapi not in SAPIS:
+        return False, ['Fichier inconnu.']
+    chemin = chemin_php_ini(v, sapi)
+    ancien = lire(chemin) or ''
+    if d.get('action') == 'remettre_fichier':
+        ident = str(d.get('id', ''))
+        if not ID_VERSION.fullmatch(ident) or not os.path.isfile(f'{PHP_INI_VERSIONS}/{v}-{sapi}/{ident}.ini'):
+            return False, ['Version introuvable.']
+        contenu, essai = lire(f'{PHP_INI_VERSIONS}/{v}-{sapi}/{ident}.ini'), False
+    else:
+        contenu, essai = d.get('contenu'), d.get('essai', True) is not False
+        if not isinstance(contenu, str) or not contenu.strip() or len(contenu.encode()) > TAILLE_PHP_INI or '\0' in contenu:
+            return False, ['Fichier vide ou trop long (300 Ko au plus).']
+    contenu = contenu.replace('\r\n', '\n')
+    if (refus := tester_php_ini(v, contenu)):
+        return False, [f'Refusé : {refus}']
+    if essai:
+        return True, [f'Fichier valide ({len(contenu.encode()) // 1024} Ko) : rien n’est changé.']
+    if contenu == ancien:
+        return True, ['Rien n’a changé.']
+    garder_php_ini(v, sapi, ancien, par)
+    ecrire(chemin, contenu, 0o644)
+    if sapi == 'fpm':
+        try:
+            lancer([f'php-fpm{v}', '-t'], f'PHP {v}')
+        except Erreur:
+            ecrire(chemin, ancien, 0o644)
+            raise
+        recharger.append(('reload', f'php{v}-fpm'))
+        VERIFS_PHP.append((v, chemin, ancien))
+        return True, [f'php.ini des sites (PHP {v}) enregistré : PHP {v} se recharge, l’ancien revient s’il ne repart pas.']
+    return True, [f'php.ini de la ligne de commande (PHP {v}) enregistré.']
+
+
+def verifier_php_apres():
+    """Après le rechargement : si PHP ne tourne plus, l'ancien php.ini revient (et une alerte part)."""
+    for v, chemin, ancien in VERIFS_PHP:
+        time.sleep(2)
+        if subprocess.run(['systemctl', 'is-active', '--quiet', f'php{v}-fpm']).returncode == 0:
+            continue
+        ecrire(chemin, ancien, 0o644)
+        subprocess.run(['systemctl', 'restart', f'php{v}-fpm'], capture_output=True, timeout=60)
+        subprocess.run(['/usr/local/bin/wintg-telegram', f'🔴 <b>{socket.gethostname()}</b>\n🐘 php.ini de PHP {v} : PHP ne repartait pas, '
+                        'l’ancien fichier a été remis.'], timeout=30, check=False)
+
+
+def copier_php_ini():
+    os.makedirs(PHP_INI_COPIES, mode=0o750, exist_ok=True)
+    try:
+        os.chown(PHP_INI_COPIES, 0, __import__('grp').getgrnam('panneau').gr_gid)
+    except (KeyError, OSError):
+        pass
+    fichiers = {}
+    for v in versions_php():
+        for sapi in SAPIS:
+            chemin = chemin_php_ini(v, sapi)
+            texte = lire(chemin)
+            if texte is None:
+                continue
+            copie = f'{PHP_INI_COPIES}/{v}-{sapi}.ini'
+            ecrire(copie, texte, 0o640)
+            try:
+                os.chown(copie, 0, __import__('grp').getgrnam('panneau').gr_gid)
+            except (KeyError, OSError):
+                pass
+            fichiers.setdefault(v, {})[sapi] = {
+                'chemin': chemin, 'taille': len(texte.encode()), 'copie': copie,
+                'modifie': datetime.fromtimestamp(os.path.getmtime(chemin), timezone.utc).isoformat(timespec='seconds'),
+                'remplaces': remplaces(v, sapi), 'versions': versions_php_ini(v, sapi)}
+    return fichiers
 
 
 PHP_VU = []
@@ -1669,12 +1823,13 @@ def main():
         resultats, recharger = traiter()
         ecrire_httpd()
         ecrire_ip()
-        ecrire_etat(resultats)
         if PHP_VU or not os.path.exists(PHP_ETAT) or os.path.getmtime(PHP_ETAT) < time.time() - 600:
             ecrire_php()
+        ecrire_etat(resultats)
         if recharger:
             rates = recharger_services(recharger)
             ecrire_etat([], rates)
+            verifier_php_apres()
             if PHP_VU:
                 ecrire_php()  # valeurs vues après le rechargement
             if rates:

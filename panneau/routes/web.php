@@ -51,11 +51,14 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         ->middleware('throttle:20,1,ns')->name('ns.modifier');
     Route::get('/php', [PhpController::class, 'index'])->name('php');
     Route::get('/php/tache', [PhpController::class, 'tache'])->name('php.tache');
+    Route::get('/php/{version}/ini/{sapi}', [PhpController::class, 'fichier'])->where(['version' => '\d\.\d', 'sapi' => 'fpm|cli'])->name('php.fichier');
     Route::middleware('throttle:30,1,php')->group(function () {
         Route::post('/php/reglages', [PhpController::class, 'reglages'])->name('php.reglages');
         Route::post('/php/{version}/{action}', [PhpController::class, 'version'])->where(['version' => '\d\.\d', 'action' => 'installer|mettre-a-jour|retirer'])->name('php.version');
         Route::post('/php/{version}/extensions', [PhpController::class, 'extension'])->where('version', '\d\.\d')->name('php.extension');
         Route::post('/php/{version}/modules/{nom}', [PhpController::class, 'module'])->where(['version' => '\d\.\d', 'nom' => '[a-z0-9_-]+'])->name('php.module');
+        Route::post('/php/{version}/ini/{sapi}', [PhpController::class, 'enregistrerFichier'])->where(['version' => '\d\.\d', 'sapi' => 'fpm|cli'])->name('php.fichier.enregistrer');
+        Route::post('/php/{version}/ini/{sapi}/versions/{id}', [PhpController::class, 'remettreFichier'])->where(['version' => '\d\.\d', 'sapi' => 'fpm|cli', 'id' => '\d{8}-\d{6}'])->name('php.fichier.remettre');
         Route::post('/php/{version}/reserves/{nom}', [PhpController::class, 'reserve'])->where(['version' => '\d\.\d', 'nom' => '[a-z0-9_.-]+'])->name('php.reserve');
     });
     Route::get('/multi-serveur', [MultiServeurController::class, 'index'])->name('multi');

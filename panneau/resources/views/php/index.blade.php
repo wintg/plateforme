@@ -100,6 +100,7 @@
                         <x-heroicon-o-arrow-down-tray class="size-4" /> Installer
                     </button>
                 @else
+                    <a href="{{ route('php.fichier', [$num, 'fpm']) }}" class="bouton bouton-petit"><x-heroicon-o-document-text class="size-4" /> php.ini</a>
                     <button type="button" class="bouton bouton-petit" x-on:click="confirmer" @disabled($enCours)
                             data-action="{{ route('php.version', [$num, 'mettre-a-jour']) }}" data-titre="Mettre à jour PHP {{ $num }} ?"
                             data-texte="Les paquets PHP {{ $num }} passent à la dernière version disponible, puis PHP {{ $num }} redémarre (quelques secondes de coupure{{ $num === $panneau ? ', panneau compris' : '' }})." data-bouton="Mettre à jour">
