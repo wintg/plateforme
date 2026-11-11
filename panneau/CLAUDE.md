@@ -77,6 +77,19 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   précis, c'est une vérification (`essai` = 1) ; `trimStrings` exclut `contenu`. Le panneau attend 45 s au plus.
   Bouton « Jetons disponibles » : fenêtre (`Httpd::jetons`, composant `jetons`) avec les valeurs du site, les blocs communs,
   des lignes prêtes et les variables de Caddy ; un clic ajoute le jeton dans l'éditeur, à l'endroit du curseur.
+- **Configuration PHP** (`/php`, bouton « code-bracket », `PhpController`, `App\Support\Php`) : versions 8.3 / 8.4 / 8.5 (dépôt ondrej,
+  comparées aux dernières de php.net, `Php::dernieres` gardé 6 h et préparé par panneau:prechauffer), réglages communs (`Php::INI`, mêmes
+  clés et bornes que `INI_PHP`/`INI_WEB` de wintg-reglages : wintg.ini de chaque version pour sites + ligne de commande, durée d'une page
+  dans 99-wintg-web.ini), extensions des sites (phpenmod/phpdismod -s fpm ; celles du panneau en 8.4 jamais coupées), ajout d'une
+  extension (paquet php8.x-nom) et réserves PHP-FPM (pm, processus, recyclage, durée, mémoire et envoi propres ; jamais l'utilisateur,
+  le dossier ni les fonctions interdites). Demandes `{"php": {action}}` ; état `donnees/php.json`. Actions LONGUES (installer,
+  mettre à jour, retirer une version, ajouter une extension = apt) : le panneau n'attend pas, `/var/lib/wintg/php-tache.json` dit
+  « en cours » et la page interroge `/php/tache` toutes les 3 s puis se recharge ; les refus sont vérifiés AVANT (`refus_long`) pour ne
+  pas devenir un bandeau. PHP 8.4 (panneau) ne se retire jamais, ni une version qui sert à un site. Service wintg-reglages : 20 min.
+  Sécurité au 11 nov. 2026 : 8.4.27 / 8.3.36 = dernières versions (21 oct., failles RCE corrigées) ; CVE-2026-115560 sans correctif
+  → session.upload_progress.enabled = Off (réglage « Suivi des envois »), à remettre quand PHP sortira la version corrigée.
+  Piège Alpine (CSP) : dans une méthode appelée par x-on, `this.$el` est l'élément cliqué, pas le composant (partir de
+  `e.currentTarget.closest('[x-data="…"]')`).
 - **Administration DNS** (`/dns`, `/dns/{domaine}`, bouton globe Afrique dans la barre, `DnsController`, `App\Support\Dns`) : les zones
   sont chez Hostinger (dns-parking.com), lues et modifiées par l'API Hostinger avec le jeton du volet Claude (`Hostinger::client()`).
   Liste des domaines du compte (portfolio, gardée 10 min, serveurs DNS lus par `dns_get_record`), zone d'un domaine (une ligne par

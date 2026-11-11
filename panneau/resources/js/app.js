@@ -348,9 +348,11 @@ Alpine.data('dns', () => ({
     choisirType(e) { if (e.target.name === 'type') this.type = e.target.value; },
     remplirIp(e) { this.champ('valeur').value = e.currentTarget.dataset.ip; this.champ('valeur').focus(); },
     filtrer(e) {
+        // Appelée par un bouton : this.$el serait le bouton, on part donc du composant
+        const racine = e.currentTarget.closest('[x-data="dns"]');
         const t = e.currentTarget.dataset.type;
-        this.$el.querySelectorAll('.filtre-dns').forEach((b) => b.classList.toggle('actif', b.dataset.type === t));
-        this.$el.querySelectorAll('.liste-zone.ligne').forEach((l) => { l.style.display = !t || l.dataset.type === t ? '' : 'none'; });
+        racine.querySelectorAll('.filtre-dns').forEach((b) => b.classList.toggle('actif', b.dataset.type === t));
+        racine.querySelectorAll('.liste-zone.ligne').forEach((l) => { l.style.display = !t || l.dataset.type === t ? '' : 'none'; });
     },
 }));
 
@@ -385,6 +387,28 @@ Alpine.data('serveursNoms', () => ({
         ['ns1', 'ns2', 'ns3', 'ns4'].forEach((n, i) => { this.nsFenetre().querySelector(`[name=${n}]`).value = liste[i] || ''; });
     },
     fermerNs() { this.nsFenetre().close(); },
+}));
+
+// Configuration PHP : pendant une action longue (installation…), la page demande toutes les 3 s si c'est fini
+Alpine.data('tachePhp', () => ({
+    init() { this.minuterie = setInterval(() => this.verifier(), 3000); },
+    destroy() { clearInterval(this.minuterie); },
+    async verifier() {
+        try {
+            const r = await fetch(this.$el.dataset.url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (r.status === 401 || r.redirected) { window.location.href = '/'; return; }
+            if (r.ok && !(await r.json()).en_cours) window.location.reload();
+        } catch (e) { /* réseau coupé (PHP redémarre) : on réessaie */ }
+    },
+}));
+
+// Une liste qu'on filtre en tapant (éléments [data-nom] du composant)
+Alpine.data('filtreListe', () => ({
+    filtrer(e) {
+        // Appelée depuis le champ : this.$el serait le champ, on part donc du composant
+        const t = e.target.value.trim().toLowerCase();
+        e.target.closest('[x-data="filtreListe"]').querySelectorAll('[data-nom]').forEach((x) => { x.style.display = !t || x.dataset.nom.includes(t) ? '' : 'none'; });
+    },
 }));
 
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente

@@ -24,6 +24,13 @@ return [
         'serveurs' => ['ns1.wintg.org', 'ns2.wintg.org'],
     ],
 
+    // Page « Configuration PHP » : versions, réglages, extensions, réserves (écrit par wintg-reglages)
+    'php' => [
+        'etat' => env('PANNEAU_PHP_ETAT', '/srv/sites/wintg.org/donnees/php.json'),
+        'attente' => (float) env('PANNEAU_PHP_ATTENTE', 25),
+        'lecture' => (float) env('PANNEAU_PHP_LECTURE', 8),
+    ],
+
     // Page « Configuration httpd » : les sites de Caddy, écrits par wintg-reglages (mêmes demandes que les réglages)
     'httpd' => [
         'etat' => env('PANNEAU_HTTPD_ETAT', '/srv/sites/wintg.org/donnees/httpd.json'),

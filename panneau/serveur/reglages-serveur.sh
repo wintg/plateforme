@@ -19,7 +19,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/wintg-reglages
-TimeoutStartSec=5min
+TimeoutStartSec=20min
 UNIT
 cat > /etc/systemd/system/wintg-reglages.path <<'UNIT'
 [Unit]

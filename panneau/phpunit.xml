@@ -35,6 +35,7 @@
         <env name="TELEGRAM_TOKEN" value=""/>
         <env name="TELEGRAM_CHAT" value=""/>
         <env name="PDNS_CLE" value=""/>
+        <env name="PANNEAU_PHP_ETAT" value="/dev/null/php.json"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
     </php>
 </phpunit>

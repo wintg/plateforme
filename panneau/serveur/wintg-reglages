@@ -1166,6 +1166,395 @@ def appliquer_multi(d, par):
     return True, [f'{len(ips)} adresse(s) reçoivent maintenant la copie des zones.']
 
 
+# ------------------------------------------------------------------ PHP (page « Configuration PHP » du panneau)
+PHP_ETAT = DONNEES + '/php.json'
+PHP_TACHE = '/var/lib/wintg/php-tache.json'      # dernière action longue (installer, mettre à jour, retirer, extension)
+PHP_CONNUES = ('8.3', '8.4', '8.5')              # versions proposées (dépôt ondrej/php)
+PHP_PANNEAU = '8.4'                              # la version du panneau : jamais retirée
+POOL_DIR = '/etc/php/{}/fpm/pool.d'
+NOM_EXT = re.compile(r'[a-z0-9][a-z0-9_-]{1,30}')
+NOM_RESERVE = re.compile(r'[a-z0-9][a-z0-9_.-]{0,40}')
+PAQUETS_EXCLUS = {'cgi', 'cli', 'common', 'dev', 'fpm', 'phpdbg', 'litespeed', 'xdebug', 'pcov', 'xhprof', 'json'}
+# Réglages communs à tous les sites et à la ligne de commande (fichier wintg.ini de chaque version)
+INI_PHP = {
+    'memory_limit': ('mo', 64, 4096),
+    'upload_max_filesize': ('mo', 2, 1024),
+    'post_max_size': ('mo', 2, 1024),
+    'max_input_time': ('entier', 10, 600),
+    'max_input_vars': ('entier', 1000, 100000),
+    'max_file_uploads': ('entier', 1, 200),
+    'session.gc_maxlifetime': ('entier', 600, 604800),
+    'display_errors': ('interrupteur',),
+    'session.upload_progress.enabled': ('interrupteur',),
+    'opcache.enable': ('interrupteur',),
+    'opcache.memory_consumption': ('entier', 64, 2048),
+    'opcache.validate_timestamps': ('interrupteur',),
+    'opcache.revalidate_freq': ('entier', 0, 300),
+    'opcache.jit': ('choix', ('off', 'tracing', 'function')),
+}
+# Sites seulement (99-wintg-web.ini) : la ligne de commande n'a pas de limite de durée
+INI_WEB = {'max_execution_time': ('entier', 10, 600)}
+
+
+def versions_php():
+    return [v for v in PHP_CONNUES if os.path.isdir(f'/etc/php/{v}/fpm')]
+
+
+def apt(args, quoi, delai=1200):
+    env = dict(os.environ, DEBIAN_FRONTEND='noninteractive', NEEDRESTART_MODE='a', NEEDRESTART_SUSPEND='1')
+    r = subprocess.run(['apt-get', '-y', '-q', '-o', 'Dpkg::Options::=--force-confold', '-o', 'Dpkg::Options::=--force-confdef'] + args,
+                       capture_output=True, text=True, timeout=delai, env=env)
+    if r.returncode != 0:
+        detail = (r.stderr or r.stdout).strip().splitlines()
+        raise Erreur(f'{quoi} : {detail[-1][:200] if detail else "échec"}')
+
+
+def paquets_installes(v):
+    lignes = sortie(['dpkg-query', '-W', '-f=${Package} ${db:Status-Abbrev}\n', f'php{v}-*']).splitlines()
+    return sorted(l.split()[0] for l in lignes if len(l.split()) > 1 and l.split()[1].startswith('ii'))
+
+
+def politique_apt(paquet):
+    t = sortie(['apt-cache', 'policy', paquet])
+    inst = re.search(r'Installed:\s*(\S+)', t)
+    cand = re.search(r'Candidate:\s*(\S+)', t)
+    propre = lambda m: None if not m or m.group(1) == '(none)' else re.match(r'(\d+\.\d+\.\d+)', m.group(1)).group(1) if re.match(r'\d+\.\d+\.\d+', m.group(1)) else m.group(1)
+    return propre(inst), propre(cand)
+
+
+def ini_effectif(v):
+    """Les valeurs vues par les sites (SAPI fpm) : {clé: valeur}."""
+    vals = {}
+    for l in sortie([f'php-fpm{v}', '-i']).splitlines():
+        m = re.match(r'^([a-z0-9_.]+) => (.*?) => (.*)$', l)
+        if m and (m.group(1) in INI_PHP or m.group(1) in INI_WEB):
+            vals[m.group(1)] = m.group(3).strip()
+    return vals
+
+
+def lire_reserve(chemin):
+    t = lire(chemin) or ''
+    nom = re.search(r'^\s*\[([^\]]+)\]', t, re.M)
+    val = lambda cle: (re.search(rf'^\s*{re.escape(cle)}\s*=\s*(.*?)\s*$', t, re.M) or [None, None])[1]
+    return {
+        'nom': nom.group(1) if nom else os.path.basename(chemin)[:-5],
+        'fichier': os.path.basename(chemin),
+        'utilisateur': val('user'), 'socket': val('listen'), 'pm': val('pm'),
+        'max_children': val('pm.max_children'), 'max_requests': val('pm.max_requests'),
+        'timeout': val('request_terminate_timeout'),
+        'memoire': val('php_admin_value[memory_limit]'), 'envoi': val('php_admin_value[upload_max_filesize]'),
+        'open_basedir': val('php_admin_value[open_basedir]'),
+    }
+
+
+def sites_par_version():
+    par = {}
+    for chemin in sorted(__import__('glob').glob(f'{SITES}/*.caddy')):
+        a = analyser_site(lire(chemin) or '')
+        if a['php']:
+            par.setdefault(a['php'], []).append(os.path.basename(chemin)[:-6])
+    return par
+
+
+def lire_tache():
+    try:
+        return json.loads(lire(PHP_TACHE) or 'null')
+    except ValueError:
+        return None
+
+
+def poser_tache(t):
+    ecrire(PHP_TACHE, json.dumps(t, ensure_ascii=False), 0o644)
+
+
+def ecrire_php():
+    sites = sites_par_version()
+    versions = {}
+    for v in PHP_CONNUES:
+        inst, cand = politique_apt(f'php{v}-fpm')
+        d = {'installee': v in versions_php() and inst is not None, 'version': inst, 'candidate': cand,
+             'fin_securite': {'8.3': '2027-12-31', '8.4': '2028-12-31', '8.5': '2029-12-31'}.get(v), 'sites': sites.get(v, [])}
+        if d['installee']:
+            d['actif'] = subprocess.run(['systemctl', 'is-active', '--quiet', f'php{v}-fpm']).returncode == 0
+            d['ini'] = ini_effectif(v)
+            dispo = sorted(os.path.basename(f)[:-4] for f in __import__('glob').glob(f'/etc/php/{v}/mods-available/*.ini'))
+            actives = {re.sub(r'^\d+-', '', os.path.basename(f)[:-4]) for f in __import__('glob').glob(f'/etc/php/{v}/fpm/conf.d/*.ini')}
+            d['extensions'] = [{'nom': m, 'active': m in actives} for m in dispo if m != 'wintg']
+            installes = paquets_installes(v)
+            d['paquets'] = [p[len(f'php{v}-'):] for p in installes]
+            # Pas les paquets déjà fournis par un autre (xsl vient de php-xml : son module existe déjà)
+            d['installables'] = sorted(p[len(f'php{v}-'):] for p in sortie(['apt-cache', 'pkgnames', f'php{v}-']).split()
+                                       if p not in installes and p[len(f'php{v}-'):] not in PAQUETS_EXCLUS and p[len(f'php{v}-'):] not in dispo)
+            d['reserves'] = [lire_reserve(f) for f in sorted(__import__('glob').glob(POOL_DIR.format(v) + '/*.conf'))]
+        versions[v] = d
+    etat = {'date': maintenant(), 'versions': versions, 'tache': lire_tache(), 'panneau': PHP_PANNEAU}
+    ecrire(PHP_ETAT, json.dumps(etat, ensure_ascii=False, indent=1), 0o640)
+    try:
+        os.chown(PHP_ETAT, 0, __import__('grp').getgrnam('panneau').gr_gid)
+    except (KeyError, OSError):
+        pass
+
+
+def valeur_php(cle, brut, regles):
+    r = regles[cle]
+    if r[0] == 'interrupteur':
+        if brut not in (True, False, 0, 1, '0', '1', 'On', 'Off'):
+            raise Erreur(f'{cle} : Oui ou Non.')
+        return 'On' if brut in (True, 1, '1', 'On') else 'Off'
+    if r[0] == 'choix':
+        if brut not in r[1]:
+            raise Erreur(f'{cle} : valeur refusée.')
+        return brut
+    try:
+        n = int(str(brut))
+    except ValueError:
+        raise Erreur(f'{cle} : un nombre entier.')
+    if not r[1] <= n <= r[2]:
+        raise Erreur(f'{cle} : entre {r[1]} et {r[2]}.')
+    return f'{n}M' if r[0] == 'mo' else str(n)
+
+
+def php_ini(d, recharger):
+    vals = d.get('valeurs')
+    if not isinstance(vals, dict) or not vals or any(k not in INI_PHP and k not in INI_WEB for k in vals):
+        return False, ['Réglage inconnu.']
+    propres = {k: valeur_php(k, b, INI_PHP if k in INI_PHP else INI_WEB) for k, b in vals.items()}
+    copies = Copies()
+    for v in versions_php():
+        t = lire(PHP_INI.format(v)) or '; Wintg\n'
+        tw = lire(PHP_WEB.format(v)) or ''
+        for k, val in propres.items():
+            motif = rf'^\s*{re.escape(k)}\s*=.*$'
+            if k in INI_WEB:
+                tw = poser_ligne(tw, motif, f'{k} = {val}')
+            else:
+                t = poser_ligne(t, motif, f'{k} = {val}')
+        copies.ecrire(PHP_INI.format(v), t)
+        copies.ecrire(PHP_WEB.format(v), tw)
+    # Envoi : post_max_size doit rester au moins égal à upload_max_filesize
+    for v in versions_php():
+        e = ini_effectif(v)
+        if en_mo(e.get('post_max_size'), 0) < en_mo(e.get('upload_max_filesize'), 0):
+            copies.remettre()
+            return False, ['La taille d’un formulaire doit être au moins celle d’un fichier envoyé.']
+    try:
+        for v in versions_php():
+            lancer([f'php-fpm{v}', '-t'], f'PHP {v}')
+            r = subprocess.run([f'php{v}', '-r', 'echo "ok";'], capture_output=True, text=True, timeout=30)
+            if r.returncode != 0 or r.stdout.strip() != 'ok' or 'Warning' in r.stderr:
+                raise Erreur(f'PHP {v} : fichier de réglages refusé')
+    except Erreur:
+        copies.remettre()
+        raise
+    for v in versions_php():
+        recharger.append(('reload', f'php{v}-fpm'))
+    return True, [f'{len(propres)} réglage(s) PHP enregistré(s) pour {", ".join(versions_php())}.']
+
+
+def poser_directive(t, directive, ligne):
+    # La ligne active d'abord ; sinon la ligne commentée d'exemple ; sinon à la fin (jamais deux lignes actives)
+    for motif in (rf'^\s*{re.escape(directive)}\s*=.*$', rf'^\s*;\s*{re.escape(directive)}\s*=.*$'):
+        if re.search(motif, t, re.M):
+            return re.sub(motif, lambda _: ligne, t, count=1, flags=re.M)
+    return t.rstrip('\n') + '\n' + ligne + '\n'
+
+
+def php_reserve(d, recharger):
+    v, nom = str(d.get('version', '')), str(d.get('nom', ''))
+    if v not in versions_php() or not NOM_RESERVE.fullmatch(nom):
+        return False, ['Réserve inconnue.']
+    chemin = None
+    for f in __import__('glob').glob(POOL_DIR.format(v) + '/*.conf'):
+        if lire_reserve(f)['nom'] == nom:
+            chemin = f
+    if not chemin:
+        return False, ['Réserve introuvable.']
+    t = lire(chemin)
+    champs = {
+        'pm': ('pm', lambda x: x if x in ('ondemand', 'dynamic', 'static') else None),
+        'max_children': ('pm.max_children', lambda x: str(int(x)) if str(x).isdigit() and 1 <= int(x) <= 200 else None),
+        'max_requests': ('pm.max_requests', lambda x: str(int(x)) if str(x).isdigit() and int(x) <= 100000 else None),
+        'timeout': ('request_terminate_timeout', lambda x: f'{int(x)}s' if str(x).isdigit() and int(x) <= 3600 else None),
+        'memoire': ('php_admin_value[memory_limit]', lambda x: '' if x in ('', None) else f'{int(x)}M' if str(x).isdigit() and 32 <= int(x) <= 4096 else None),
+        'envoi': ('php_admin_value[upload_max_filesize]', lambda x: '' if x in ('', None) else f'{int(x)}M' if str(x).isdigit() and 1 <= int(x) <= 1024 else None),
+    }
+    for cle, (directive, verifier) in champs.items():
+        if cle not in d:
+            continue
+        val = verifier(d[cle])
+        if val is None:
+            return False, [f'{cle} : valeur refusée.']
+        if val == '':
+            t = re.sub(rf'^\s*{re.escape(directive)}\s*=.*\n?', '', t, flags=re.M)
+        else:
+            t = poser_directive(t, directive, f'{directive} = {val}')
+            if cle == 'envoi':  # un formulaire peut porter le fichier
+                t = poser_directive(t, 'php_admin_value[post_max_size]', f'php_admin_value[post_max_size] = {max(int(d[cle]), 8)}M')
+    # dynamic : les nombres de départ doivent rester cohérents avec le maximum
+    if re.search(r'^\s*pm\s*=\s*dynamic\s*$', t, re.M):
+        mx = int((re.search(r'^\s*pm\.max_children\s*=\s*(\d+)', t, re.M) or [0, 5])[1])
+        for directive, val in (('pm.start_servers', max(1, mx // 4)), ('pm.min_spare_servers', 1), ('pm.max_spare_servers', max(1, mx // 2))):
+            t = poser_directive(t, directive, f'{directive} = {val}')
+    copies = Copies()
+    copies.ecrire(chemin, t)
+    try:
+        lancer([f'php-fpm{v}', '-t'], f'PHP {v}')
+    except Erreur:
+        copies.remettre()
+        raise
+    recharger.append(('reload', f'php{v}-fpm'))
+    return True, [f'Réserve {nom} (PHP {v}) enregistrée.']
+
+
+def php_extension(d, recharger):
+    v, nom, etat = str(d.get('version', '')), str(d.get('nom', '')), d.get('etat')
+    if v not in versions_php() or not NOM_EXT.fullmatch(nom) or etat not in ('on', 'off'):
+        return False, ['Demande mal formée.']
+    if not os.path.isfile(f'/etc/php/{v}/mods-available/{nom}.ini') or nom == 'wintg':
+        return False, ['Extension inconnue.']
+    if etat == 'off' and nom in ('opcache', 'pdo', 'mbstring', 'ctype', 'tokenizer', 'fileinfo', 'sqlite3', 'pdo_sqlite', 'intl', 'curl', 'xml', 'dom') and v == PHP_PANNEAU:
+        return False, [f'{nom} sert au panneau (PHP {v}) : elle reste active.']
+    lancer(['phpenmod' if etat == 'on' else 'phpdismod', '-v', v, '-s', 'fpm', nom], 'Extension')
+    try:
+        lancer([f'php-fpm{v}', '-t'], f'PHP {v}')
+    except Erreur:
+        lancer(['phpdismod' if etat == 'on' else 'phpenmod', '-v', v, '-s', 'fpm', nom], 'Extension')
+        raise
+    recharger.append(('reload', f'php{v}-fpm'))
+    return True, [f'{nom} {"activée" if etat == "on" else "coupée"} (PHP {v}, sites).']
+
+
+def refus_long(action, v, d):
+    """Ce qui empêche l'action, vérifié AVANT de la lancer (un refus ne devient pas une tâche affichée)."""
+    if v not in PHP_CONNUES:
+        return 'Version inconnue.'
+    installee = v in versions_php()
+    if action in ('mettre_a_jour', 'retirer', 'extension') and not installee:
+        return f'PHP {v} n’est pas installé.'
+    if action == 'installer' and installee:
+        return f'PHP {v} est déjà installé.'
+    if action == 'retirer':
+        if v == PHP_PANNEAU:
+            return f'PHP {v} fait marcher le panneau : il reste.'
+        sites = sites_par_version().get(v, [])
+        if sites:
+            return f'PHP {v} sert encore à : {", ".join(sites)}.'
+        autres = [r['nom'] for r in (lire_reserve(f) for f in __import__('glob').glob(POOL_DIR.format(v) + '/*.conf')) if r['nom'] != 'www']
+        if autres:
+            return f'PHP {v} a encore des réserves de sites : {", ".join(autres)}.'
+    if action == 'extension':
+        nom = str(d.get('nom', ''))
+        if not NOM_EXT.fullmatch(nom) or nom in PAQUETS_EXCLUS:
+            return 'Extension refusée.'
+        if f'php{v}-{nom}' not in sortie(['apt-cache', 'pkgnames', f'php{v}-{nom}']).split():
+            return f'php{v}-{nom} n’existe pas.'
+    return None
+
+
+def php_long(d, par):
+    """Actions longues (apt) : installer ou retirer une version, la mettre à jour, ajouter une extension."""
+    action, v = d.get('action'), str(d.get('version', ''))
+    if (refus := refus_long(action, v, d)):
+        return False, [refus]
+    tache = {'action': action, 'version': v, 'nom': d.get('nom'), 'etat': 'en_cours', 'debut': maintenant(), 'par': par}
+    poser_tache(tache)
+    ecrire_php()
+    try:
+        if action == 'mettre_a_jour':
+            if v not in versions_php():
+                raise Erreur(f'PHP {v} n’est pas installé.')
+            apt(['update'], 'Liste des paquets', 300)
+            avant = politique_apt(f'php{v}-fpm')[0]
+            apt(['install', '--only-upgrade'] + paquets_installes(v), f'Mise à jour de PHP {v}')
+            lancer(['systemctl', 'restart', f'php{v}-fpm'], f'PHP {v}')
+            apres = politique_apt(f'php{v}-fpm')[0]
+            messages = [f'PHP {v} : {avant} → {apres}.' if avant != apres else f'PHP {v} était déjà à jour ({apres}).']
+        elif action == 'installer':
+            if v in versions_php():
+                raise Erreur(f'PHP {v} est déjà installé.')
+            modele = PHP_PANNEAU if PHP_PANNEAU in versions_php() else (versions_php() or [None])[0]
+            apt(['update'], 'Liste des paquets', 300)
+            dispo = set(sortie(['apt-cache', 'pkgnames', f'php{v}-']).split())
+            # Les mêmes extensions que la version modèle, quand elles existent pour la nouvelle
+            du_modele = [x[len(f'php{modele}-'):] for x in paquets_installes(modele)] if modele else []
+            voulus = [f'php{v}-fpm', f'php{v}-cli'] + [f'php{v}-{x}' for x in du_modele if f'php{v}-{x}' in dispo and x not in ('fpm', 'cli')]
+            apt(['install'] + sorted(set(voulus)), f'Installation de PHP {v}')
+            # Mêmes réglages que les autres versions : wintg.ini, 99-wintg-web.ini, réserve www à la demande
+            if modele:
+                for src, dst in ((PHP_INI.format(modele), PHP_INI.format(v)), (PHP_WEB.format(modele), PHP_WEB.format(v))):
+                    if lire(src) is not None:
+                        ecrire(dst, lire(src))
+                lancer(['phpenmod', '-v', v, 'wintg'], 'Réglages Wintg')
+                www = lire(POOL_DIR.format(modele) + '/www.conf')
+                if www:
+                    ecrire(POOL_DIR.format(v) + '/www.conf', www.replace(f'php{modele}-fpm', f'php{v}-fpm'))
+            lancer([f'php-fpm{v}', '-t'], f'PHP {v}')
+            lancer(['systemctl', 'enable', '--now', f'php{v}-fpm'], f'PHP {v}')
+            lancer(['systemctl', 'restart', f'php{v}-fpm'], f'PHP {v}')
+            messages = [f'PHP {v} installé ({politique_apt(f"php{v}-fpm")[0]}), {len(voulus)} paquets, mêmes réglages que PHP {modele}.']
+        elif action == 'retirer':
+            if v == PHP_PANNEAU:
+                raise Erreur(f'PHP {v} fait marcher le panneau : il reste.')
+            if v not in versions_php():
+                raise Erreur(f'PHP {v} n’est pas installé.')
+            sites = sites_par_version().get(v, [])
+            if sites:
+                raise Erreur(f'PHP {v} sert encore à : {", ".join(sites)}.')
+            autres = [r['nom'] for r in (lire_reserve(f) for f in __import__('glob').glob(POOL_DIR.format(v) + '/*.conf')) if r['nom'] != 'www']
+            if autres:
+                raise Erreur(f'PHP {v} a encore des réserves de sites : {", ".join(autres)}.')
+            apt(['remove'] + paquets_installes(v), f'Retrait de PHP {v}')
+            messages = [f'PHP {v} retiré (ses réglages restent dans /etc/php/{v}).']
+        elif action == 'extension':
+            nom = str(d.get('nom', ''))
+            if v not in versions_php() or not NOM_EXT.fullmatch(nom) or nom in PAQUETS_EXCLUS:
+                raise Erreur('Extension refusée.')
+            if f'php{v}-{nom}' not in sortie(['apt-cache', 'pkgnames', f'php{v}-{nom}']).split():
+                raise Erreur(f'php{v}-{nom} n’existe pas.')
+            apt(['install', f'php{v}-{nom}'], f'Extension {nom}')
+            try:
+                lancer([f'php-fpm{v}', '-t'], f'PHP {v}')
+            except Erreur:
+                apt(['remove', f'php{v}-{nom}'], f'Extension {nom}')
+                raise
+            lancer(['systemctl', 'restart', f'php{v}-fpm'], f'PHP {v}')
+            messages = [f'Extension {nom} installée et active (PHP {v}).']
+        else:
+            raise Erreur('Action inconnue.')
+        tache.update(etat='ok', messages=messages, fin=maintenant())
+        return True, messages
+    except Erreur as e:
+        tache.update(etat='erreur', messages=[str(e)], fin=maintenant())
+        return False, [str(e)]
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        tache.update(etat='erreur', messages=[f'Erreur inattendue ({type(e).__name__})'], fin=maintenant())
+        return False, tache['messages']
+    finally:
+        poser_tache(tache)
+        ecrire_php()
+
+
+def appliquer_php_page(d, par, recharger):
+    if not isinstance(d, dict):
+        return False, ['Demande mal formée.']
+    action = d.get('action')
+    if action == 'lire':
+        return True, ['Lu.']
+    if action in ('mettre_a_jour', 'installer', 'retirer', 'extension'):
+        return php_long(d, par)
+    if action == 'ini':
+        return php_ini(d, recharger)
+    if action == 'reserve':
+        return php_reserve(d, recharger)
+    if action == 'module':
+        return php_extension(d, recharger)
+    return False, ['Action inconnue.']
+
+
+PHP_VU = []
+
+
 def traiter():
     resultats, recharger = [], []
     def arrivee(nom):
@@ -1200,10 +1589,16 @@ def traiter():
             continue
         if isinstance(demande.get('ip'), dict) and demande['ip'].get('action') == 'lire':
             continue  # simple relecture : ip.json est réécrit à la fin, pas de résultat à garder
-        if 'httpd' in demande or 'ip' in demande or 'multi' in demande:
+        if 'php' in demande:
+            PHP_VU.append(True)  # php.json réécrit à la fin
+            if isinstance(demande['php'], dict) and demande['php'].get('action') == 'lire':
+                continue
+        if 'httpd' in demande or 'ip' in demande or 'multi' in demande or 'php' in demande:
             try:
                 if 'httpd' in demande:
                     ok, messages = appliquer_httpd(demande.get('httpd'), demande.get('par'))
+                elif 'php' in demande:
+                    ok, messages = appliquer_php_page(demande.get('php'), demande.get('par'), recharger)
                 elif 'multi' in demande:
                     ok, messages = appliquer_multi(demande.get('multi'), demande.get('par'))
                 else:
@@ -1269,14 +1664,19 @@ def main():
             ecrire_etat([])
             ecrire_httpd()
             ecrire_ip()
+            ecrire_php()
             return
         resultats, recharger = traiter()
         ecrire_httpd()
         ecrire_ip()
         ecrire_etat(resultats)
+        if PHP_VU or not os.path.exists(PHP_ETAT) or os.path.getmtime(PHP_ETAT) < time.time() - 600:
+            ecrire_php()
         if recharger:
             rates = recharger_services(recharger)
             ecrire_etat([], rates)
+            if PHP_VU:
+                ecrire_php()  # valeurs vues après le rechargement
             if rates:
                 subprocess.run(['/usr/local/bin/wintg-telegram', f'🔴 <b>{socket.gethostname()}</b>\n'
                                 '⚙️ Réglages du serveur : rechargement raté (' + html.escape('; '.join(rates)[:300]) + ')'],

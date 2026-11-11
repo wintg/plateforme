@@ -8,6 +8,7 @@ use App\Http\Controllers\DnsController;
 use App\Http\Controllers\HttpdController;
 use App\Http\Controllers\IpController;
 use App\Http\Controllers\MultiServeurController;
+use App\Http\Controllers\PhpController;
 use App\Http\Controllers\ReglagesController;
 use App\Http\Controllers\ServeursNomsController;
 use App\Http\Controllers\TableauController;
@@ -48,6 +49,15 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::post('/serveurs-de-noms/copier', [ServeursNomsController::class, 'copier'])->middleware('throttle:6,1,ns-copie')->name('ns.copier');
     Route::post('/serveurs-de-noms/{domaine}', [ServeursNomsController::class, 'modifier'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')
         ->middleware('throttle:20,1,ns')->name('ns.modifier');
+    Route::get('/php', [PhpController::class, 'index'])->name('php');
+    Route::get('/php/tache', [PhpController::class, 'tache'])->name('php.tache');
+    Route::middleware('throttle:30,1,php')->group(function () {
+        Route::post('/php/reglages', [PhpController::class, 'reglages'])->name('php.reglages');
+        Route::post('/php/{version}/{action}', [PhpController::class, 'version'])->where(['version' => '\d\.\d', 'action' => 'installer|mettre-a-jour|retirer'])->name('php.version');
+        Route::post('/php/{version}/extensions', [PhpController::class, 'extension'])->where('version', '\d\.\d')->name('php.extension');
+        Route::post('/php/{version}/modules/{nom}', [PhpController::class, 'module'])->where(['version' => '\d\.\d', 'nom' => '[a-z0-9_-]+'])->name('php.module');
+        Route::post('/php/{version}/reserves/{nom}', [PhpController::class, 'reserve'])->where(['version' => '\d\.\d', 'nom' => '[a-z0-9_.-]+'])->name('php.reserve');
+    });
     Route::get('/multi-serveur', [MultiServeurController::class, 'index'])->name('multi');
     Route::middleware('throttle:20,1,multi')->group(function () {
         Route::post('/multi-serveur', [MultiServeurController::class, 'ajouter'])->name('multi.ajouter');

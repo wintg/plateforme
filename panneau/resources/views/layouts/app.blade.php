@@ -7,6 +7,7 @@
         ['route' => 'tableau', 'motif' => 'tableau', 'icone' => 'squares-2x2', 'nom' => "Vue d'ensemble"],
         ['route' => 'admins', 'motif' => 'admins*', 'icone' => 'users', 'nom' => 'Administrateurs'],
         ['route' => 'httpd', 'motif' => 'httpd*', 'icone' => 'globe-alt', 'nom' => 'Configuration httpd'],
+        ['route' => 'php', 'motif' => 'php*', 'icone' => 'code-bracket', 'nom' => 'Configuration PHP'],
         ['route' => 'dns', 'motif' => 'dns*', 'icone' => 'globe-europe-africa', 'nom' => 'Administration DNS'],
         ['route' => 'ns', 'motif' => 'ns*', 'icone' => 'server', 'nom' => 'Serveurs de noms'],
         ['route' => 'multi', 'motif' => 'multi*', 'icone' => 'link', 'nom' => 'Configuration multi-serveur'],

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Support\Adresses;
 use App\Support\Dns;
 use App\Support\Memoire;
+use App\Support\Php;
 use App\Support\ServeursNoms;
 use Illuminate\Console\Command;
 
@@ -23,6 +24,9 @@ class Prechauffer extends Command
         $t = microtime(true);
         $domaines = Dns::domaines(true);
         Memoire::calculer('ip-hostinger', fn () => Adresses::lireHostinger());
+        if ((Memoire::age('php-net') ?? PHP_INT_MAX) > 21600) {
+            Memoire::calculer('php-net', fn () => Php::lirePhpNet());
+        }
         if ($domaines !== null) {
             Adresses::resoutTous(array_column($domaines, 'domaine'));
             Memoire::calculer('ns-serveurs', fn () => ServeursNoms::calculerServeurs());

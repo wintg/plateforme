@@ -333,6 +333,10 @@
   .liste-ns { @apply grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.6fr)] items-center gap-4 px-5; }
   .liste-ns.tete { @apply border-b border-bord py-2.5 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase; }
   .liste-ns.ligne { @apply border-b border-bord py-3 transition last:border-b-0 hover:bg-carte; }
+  /* Configuration PHP : réserves PHP-FPM */
+  .liste-php { @apply grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.5fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_minmax(0,0.5fr)_auto] items-center gap-4 px-5; }
+  .liste-php.tete { @apply border-b border-bord py-2.5 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase; }
+  .liste-php.ligne { @apply border-b border-bord py-3 transition last:border-b-0 hover:bg-carte; }
   /* Configuration multi-serveur : Nom | Adresses IP | Copie des zones | État | actions */
   .liste-multi { @apply grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.6fr)] items-center gap-4 px-5; }
   .liste-multi.tete { @apply border-b border-bord py-2.5 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase; }
