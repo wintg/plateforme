@@ -75,7 +75,7 @@ class PdnsTest extends TestCase
             'valeur' => $e['content'], 'ttl' => $g['ttl'], 'desactive' => $e['is_disabled']]))->all();
         $v = Pdns::voulu('wintg.org', $lignes);
         $this->assertSame(['v6.wintg.org.|AAAA', 'wintg.org.|A', 'wintg.org.|MX', 'wintg.org.|NS', 'www.wintg.org.|CNAME', 'x._domainkey.wintg.org.|TXT'], array_keys($v));
-        $this->assertSame(['ns1.wintg.group.', 'ns2.wintg.group.'], $v['wintg.org.|NS']['records']); // jamais ceux de Hostinger
+        $this->assertSame(['ns1.wintg.org.', 'ns2.wintg.org.'], $v['wintg.org.|NS']['records']); // jamais ceux de Hostinger
         $this->assertSame(['10 mail.wintg.org.'], $v['wintg.org.|MX']['records']);
         $this->assertSame(['2a02:4780:83:3c2b::1'], $v['v6.wintg.org.|AAAA']['records']);
         $txt = $v['x._domainkey.wintg.org.|TXT']['records'][0];

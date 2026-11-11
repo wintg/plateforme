@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Serveurs de noms (l'équivalent de « Serveurs de noms » de DirectAdmin) : les nôtres (ns1/ns2.wintg.group, PowerDNS ici,
+ * Serveurs de noms (l'équivalent de « Serveurs de noms » de DirectAdmin) : les nôtres (ns1/ns2.wintg.org, PowerDNS ici,
  * zones copiées de Hostinger) et ceux de Hostinger qu'utilisent les domaines. Le changement des serveurs d'un domaine
  * se fait depuis sa page d'Administration DNS (route ns.modifier).
  */

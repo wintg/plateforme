@@ -21,7 +21,7 @@ return [
     'dns' => [
         'api' => env('PDNS_URL', 'http://127.0.0.1:8081'),
         'cle' => env('PDNS_CLE'),
-        'serveurs' => ['ns1.wintg.group', 'ns2.wintg.group'],
+        'serveurs' => ['ns1.wintg.org', 'ns2.wintg.org'],
     ],
 
     // Page « Configuration httpd » : les sites de Caddy, écrits par wintg-reglages (mêmes demandes que les réglages)

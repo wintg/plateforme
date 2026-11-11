@@ -90,7 +90,7 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   validé par Hostinger avant la 1re écriture. Colonne « Site hébergé » = adresses vues par tout le monde (`dns_get_record`, 5 min).
   Si aucun site Caddy n'a ce domaine, la confirmation prévient (bouton rouge) : les visiteurs verraient une erreur.
 - **Serveurs de noms** (`/serveurs-de-noms`, bouton « server » dans la barre, `ServeursNomsController`, `App\Support\ServeursNoms`) :
-  la page liste les SERVEURS DE NOMS (pas les domaines) : les nôtres (ns1/ns2.wintg.group) puis ceux qu'utilisent les domaines
+  la page liste les SERVEURS DE NOMS (pas les domaines) : les nôtres (ns1/ns2.wintg.org) puis ceux qu'utilisent les domaines
   (déclarés chez Hostinger, fiches lues en même temps par `Hostinger::ensemble`) : adresses IP (résolveur public, en parallèle),
   état (chacun interrogé en direct sur une zone qu'il garde, `sonder` = SOA en UDP, toutes les questions en même temps), nombre
   de domaines ; gardé 5 min. Changer les serveurs d'UN domaine se fait dans sa page d'Administration DNS (bouton « Serveurs de
@@ -101,9 +101,9 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   avant (`connaitZone`) ; refus s'il ne garde pas la zone ou s'il est injoignable.
 - **Nos serveurs de noms** (11 nov. 2026, `serveur/dns-serveur.sh`, `App\Support\Pdns`) : PowerDNS 5 (base SQLite
   `/var/lib/powerdns/pdns.sqlite3`) sur 2.24.63.55 et l'IPv6, port 53 ouvert (ufw) avec au plus 20 questions/s par adresse
-  (hashlimit dans `/etc/ufw/before*.rules`), aucune récursion, transferts fermés, surveillé par wintg-sante. ns1/ns2.wintg.group =
-  A + AAAA dans la zone wintg.group chez Hostinger (pas de « serveurs enfants » chez le registre : inutile tant que wintg.group
-  reste sur les serveurs de Hostinger). Les zones de Hostinger restent les ORIGINAUX : `panneau:dns-copie` les recopie toutes les
+  (hashlimit dans `/etc/ufw/before*.rules`), aucune récursion, transferts fermés, surveillé par wintg-sante. ns1/ns2.wintg.org =
+  A + AAAA dans la zone wintg.org chez Hostinger (le domaine du serveur et du panneau ; pas de « serveurs enfants » chez le
+  registre : inutile tant que wintg.org reste sur les serveurs de Hostinger). Les zones de Hostinger restent les ORIGINAUX : `panneau:dns-copie` les recopie toutes les
   15 min (seulement celles qui ont changé, empreinte `dns.copie.<domaine>`), `--forcer` chaque nuit à 4 h 40, et
   `DnsController::alerter` recopie le domaine juste après chaque modification. NS de la racine = les nôtres, SOA à nous, TXT coupés
   en morceaux de 255. Passer un domaine sur nos serveurs = le choisir dans sa page (la zone est recopiée juste avant). API locale

@@ -6,7 +6,7 @@ use App\Models\Reglage;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Serveurs de noms : ceux qui gardent la zone DNS des domaines. Les nôtres (ns1/ns2.wintg.group, PowerDNS ici, voir Pdns)
+ * Serveurs de noms : ceux qui gardent la zone DNS des domaines. Les nôtres (ns1/ns2.wintg.org, PowerDNS ici, voir Pdns)
  * et ceux de Hostinger déclarés pour chaque domaine chez Hostinger (le bureau d'enregistrement).
  */
 class ServeursNoms
@@ -24,6 +24,12 @@ class ServeursNoms
     public static function notres(): array
     {
         return array_map(fn ($s) => strtolower(rtrim($s, '.')), (array) config('panneau.dns.serveurs'));
+    }
+
+    /** Le domaine qui porte nos serveurs de noms (wintg.org) : sa zone sert à vérifier qu'ils répondent. */
+    public static function domaineDesNotres(): string
+    {
+        return explode('.', self::notres()[0] ?? 'ns1.wintg.org', 2)[1];
     }
 
     public static function estNotre(string $serveur): bool
@@ -113,7 +119,7 @@ class ServeursNoms
                     'domaines' => $par[$s] ?? [], 'ip4' => $ip4, 'ip6' => Adresses::resout($s, 6),
                     'publie' => ! $notre || in_array($ici, $ip4, true)];
                 // Les nôtres : interrogés directement sur l'adresse du serveur (même avant que leur nom soit publié)
-                $questions[$s] = [$s, $notre ? $ici : ($ip4[0] ?? null), $notre ? 'wintg.group' : ($par[$s][0] ?? null)];
+                $questions[$s] = [$s, $notre ? $ici : ($ip4[0] ?? null), $notre ? self::domaineDesNotres() : ($par[$s][0] ?? null)];
             }
             foreach (self::sonder($questions) as $s => $etat) {
                 $lignes[$s]['etat'] = $etat;

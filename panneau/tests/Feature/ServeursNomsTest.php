@@ -17,7 +17,7 @@ class ServeursNomsTest extends TestCase
 
     /** Les noms qui existent pour le faux résolveur public. */
     private array $existent = ['ns1.dns-parking.com', 'ns2.dns-parking.com', 'atlas.dns-parking.com', 'hyperion.dns-parking.com',
-        'ana.ns.cloudflare.com', 'bob.ns.cloudflare.com', 'ns1.wintg.group', 'ns2.wintg.group'];
+        'ana.ns.cloudflare.com', 'bob.ns.cloudflare.com', 'ns1.wintg.org', 'ns2.wintg.org'];
 
     /** Qui connaît quelle zone (faux serveurs DNS) : chez Hostinger, chaque domaine n'est connu que de sa paire. */
     private array $connaissent = [
@@ -48,7 +48,7 @@ class ServeursNomsTest extends TestCase
             if (str_contains($u, 'cloudflare-dns.com')) {
                 parse_str((string) parse_url($u, PHP_URL_QUERY), $q);
                 $nom = $q['name'] ?? '';
-                $ip = str_ends_with($nom, '.wintg.group') ? '2.24.63.55' : '162.159.24.1';
+                $ip = str_ends_with($nom, '.wintg.org') ? '2.24.63.55' : '162.159.24.1';
 
                 return Http::response(['Answer' => in_array($nom, $this->existent, true) && ($q['type'] ?? '') === 'A' ? [['type' => 1, 'data' => $ip]] : []]);
             }
@@ -90,7 +90,7 @@ class ServeursNomsTest extends TestCase
     public function test_la_page_liste_les_serveurs_pas_les_domaines(): void
     {
         $this->get('/serveurs-de-noms')->assertOk()->assertSee('Serveurs de noms')
-            ->assertSee('Nos serveurs de noms')->assertSee('ns1.wintg.group')->assertSee('ns2.wintg.group')->assertSee('2.24.63.55')
+            ->assertSee('Nos serveurs de noms')->assertSee('ns1.wintg.org')->assertSee('ns2.wintg.org')->assertSee('2.24.63.55')
             ->assertSee('Utilisés par nos domaines')->assertSee('atlas.dns-parking.com')->assertSee('ana.ns.cloudflare.com')
             ->assertSee('1 domaine')->assertSee('Répond')->assertSee('Pas installés')
             ->assertDontSee('/serveurs-de-noms/wintg.org');
@@ -100,7 +100,7 @@ class ServeursNomsTest extends TestCase
     public function test_le_changement_se_fait_dans_la_page_du_domaine(): void
     {
         $this->get('/dns/wintg.org')->assertOk()->assertSee('ns-fenetre')->assertSee('/serveurs-de-noms/wintg.org')
-            ->assertSee('value="atlas.dns-parking.com"', false)->assertSee('Ceux de Hostinger')->assertSee('Les nôtres')->assertSee('ns1.wintg.group');
+            ->assertSee('value="atlas.dns-parking.com"', false)->assertSee('Ceux de Hostinger')->assertSee('Les nôtres')->assertSee('ns1.wintg.org');
         // Domaine jamais vu chez Hostinger : pas de bouton « Ceux de Hostinger »
         $this->get('/dns/autre.com')->assertOk()->assertDontSee('Ceux de Hostinger')->assertSee('Les nôtres');
     }
@@ -143,22 +143,22 @@ class ServeursNomsTest extends TestCase
     public function test_vers_nos_serveurs_la_zone_est_copiee_avant(): void
     {
         config(['panneau.dns.cle' => 'essai']);
-        $this->connaissent['wintg.org'][] = 'ns1.wintg.group';
-        $this->connaissent['wintg.org'][] = 'ns2.wintg.group';
-        $this->post('/serveurs-de-noms/wintg.org', ['ns1' => 'ns1.wintg.group', 'ns2' => 'ns2.wintg.group'])->assertRedirect('/dns/wintg.org')->assertSessionHas('toast');
+        $this->connaissent['wintg.org'][] = 'ns1.wintg.org';
+        $this->connaissent['wintg.org'][] = 'ns2.wintg.org';
+        $this->post('/serveurs-de-noms/wintg.org', ['ns1' => 'ns1.wintg.org', 'ns2' => 'ns2.wintg.org'])->assertRedirect('/dns/wintg.org')->assertSessionHas('toast');
         $e = $this->ecritures();
         $this->assertSame(['POST', '/zones'], [$e[0][0], $e[0][1]]);
         $this->assertSame('wintg.org.', $e[0][2]['name']);
         $this->assertContains(['name' => 'wintg.org.', 'type' => 'NS', 'ttl' => 3600, 'changetype' => 'REPLACE',
-            'records' => [['content' => 'ns1.wintg.group.', 'disabled' => false], ['content' => 'ns2.wintg.group.', 'disabled' => false]]], $e[0][2]['rrsets']);
-        $this->assertSame(['PUT', '/api/domains/v1/portfolio/wintg.org/nameservers', ['ns1' => 'ns1.wintg.group', 'ns2' => 'ns2.wintg.group']], $e[1]);
+            'records' => [['content' => 'ns1.wintg.org.', 'disabled' => false], ['content' => 'ns2.wintg.org.', 'disabled' => false]]], $e[0][2]['rrsets']);
+        $this->assertSame(['PUT', '/api/domains/v1/portfolio/wintg.org/nameservers', ['ns1' => 'ns1.wintg.org', 'ns2' => 'ns2.wintg.org']], $e[1]);
     }
 
     public function test_copie_ratee_rien_n_est_change(): void
     {
         config(['panneau.dns.cle' => 'essai']);
         $this->pdnsEcriture = 422;
-        $this->post('/serveurs-de-noms/wintg.org', ['ns1' => 'ns1.wintg.group', 'ns2' => 'ns2.wintg.group'])->assertSessionHasErrors(errorBag: 'ns');
+        $this->post('/serveurs-de-noms/wintg.org', ['ns1' => 'ns1.wintg.org', 'ns2' => 'ns2.wintg.org'])->assertSessionHasErrors(errorBag: 'ns');
         $this->assertStringContainsString('copie de la zone', session('errors')->getBag('ns')->first());
         $this->assertSame([], collect($this->ecritures())->where(0, 'PUT')->values()->all());
     }

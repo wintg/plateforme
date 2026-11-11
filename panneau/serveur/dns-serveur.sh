@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nos serveurs de noms : ns1.wintg.group et ns2.wintg.group (PowerDNS sur ce serveur).
+# Nos serveurs de noms : ns1.wintg.org et ns2.wintg.org (PowerDNS sur ce serveur).
 # Faisant autorité seulement (jamais résolveur pour les autres), transferts de zone fermés.
 # Les zones sont une COPIE de celles de Hostinger, tenue à jour par le panneau (php artisan panneau:dns-copie,
 # toutes les 15 min et après chaque modification dans Administration DNS) par l'API locale 127.0.0.1:8081.
@@ -39,7 +39,7 @@ local-address=$IP4, $IP6
 local-port=53
 version-string=anonymous
 disable-axfr=yes
-default-soa-content=ns1.wintg.group. hostmaster.wintg.group. 0 10800 3600 604800 300
+default-soa-content=ns1.wintg.org. hostmaster.wintg.org. 0 10800 3600 604800 300
 default-ttl=3600
 # ALIAS (racine d'un domaine vers un autre nom) : résolu par le résolveur local du serveur
 expand-alias=yes
@@ -70,7 +70,7 @@ sleep 2
 systemctl is-active --quiet pdns || { journalctl -u pdns -n 20 --no-pager; exit 1; }
 
 # Pare-feu : port 53 ouvert, mais au plus 20 questions par seconde et par adresse (jamais « amplificateur »)
-ufw allow 53 comment 'DNS ns1/ns2.wintg.group' >/dev/null
+ufw allow 53 comment 'DNS ns1/ns2.wintg.org' >/dev/null
 for v in 4 6; do
   if [ $v = 4 ]; then f=/etc/ufw/before.rules; c=ufw-before-input; ipt=iptables; m=""
   else f=/etc/ufw/before6.rules; c=ufw6-before-input; ipt=ip6tables; m="--hashlimit-srcmask 64"; fi

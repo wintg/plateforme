@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Nos serveurs de noms (ns1/ns2.wintg.group) : PowerDNS sur ce serveur, installé par serveur/dns-serveur.sh.
+ * Nos serveurs de noms (ns1/ns2.wintg.org) : PowerDNS sur ce serveur, installé par serveur/dns-serveur.sh.
  * Ses zones sont une COPIE de celles de Hostinger, qui restent les originaux (modifiées par Administration DNS) :
  * copie toutes les 15 min (panneau:dns-copie) et juste après chaque modification. Un domaine peut donc passer sur nos
  * serveurs à tout moment sans rien perdre. API locale 127.0.0.1:8081, clé PDNS_CLE dans le .env (jamais affichée).
