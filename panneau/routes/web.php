@@ -74,11 +74,10 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::get('/security-txt', [SslController::class, 'securite'])->name('ssl.securite');
     Route::middleware('throttle:20,1,ssl')->group(function () {
         Route::post('/ssl/renouveler', [SslController::class, 'renouveler'])->name('ssl.renouveler');
-        Route::post('/ssl/email', [SslController::class, 'email'])->name('ssl.email');
+        Route::post('/ssl/demander', [SslController::class, 'demander'])->name('ssl.demander');
         Route::post('/ssl/sites/{site}/perso', [SslController::class, 'perso'])->where('site', '[a-z0-9][a-z0-9.-]*')->name('ssl.perso');
         Route::post('/ssl/sites/{site}/automatique', [SslController::class, 'automatique'])->where('site', '[a-z0-9][a-z0-9.-]*')->name('ssl.automatique');
-        Route::post('/tls/nom', [SslController::class, 'nom'])->name('ssl.serveur.nom');
-        Route::post('/tls/postfix', [SslController::class, 'postfix'])->name('ssl.serveur.postfix');
+        Route::post('/tls/unifier', [SslController::class, 'unifier'])->name('ssl.serveur.unifier');
         Route::post('/tls/protocoles', [SslController::class, 'protocoles'])->name('ssl.serveur.protocoles');
         Route::post('/security-txt', [SslController::class, 'enregistrerSecurite'])->name('ssl.securite.enregistrer');
         Route::post('/security-txt/retirer', [SslController::class, 'retirerSecurite'])->name('ssl.securite.retirer');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Alerte;
+use App\Support\Adresses;
 use App\Support\Dns;
 use App\Support\Memoire;
 use App\Support\Ssl;
@@ -40,6 +41,23 @@ class SslController extends Controller
             'a posé un certificat personnalisé sur '.$site, 'ssl', 45, 'perso-'.$site);
     }
 
+    /** Certificat pour un nouveau domaine : le site « en préparation » est créé, Caddy obtient le certificat (renouvelé tout seul). */
+    public function demander(Request $request)
+    {
+        $request->merge(['domaine' => strtolower(rtrim(trim((string) $request->input('domaine')), '.'))]);
+        $d = $request->validateWithBag('demande', [
+            'domaine' => ['required', 'string', 'max:253', 'regex:/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', 'not_regex:/^www\./'],
+            'www' => ['required', 'in:0,1'],
+        ], ['domaine.regex' => 'Un nom de domaine, comme exemple.com.', 'domaine.not_regex' => 'Sans www : cochez « avec www » à la place.']);
+        $ici = (string) config('serveurs.nouveau.ip');
+        if (! in_array($ici, Dns::adresses($d['domaine']), true)) {
+            return back()->withInput()->withErrors(['domaine' => $d['domaine'].' ne pointe pas vers ce serveur : faites-le d’abord dans Administration DNS (bouton « Mettre sur ce serveur »).'], 'demande');
+        }
+
+        return $this->resultat($request, ['action' => 'demander', 'domaine' => $d['domaine'], 'www' => $d['www'] === '1'],
+            'a demandé un certificat pour '.$d['domaine'], 'ssl', 90, 'demande');
+    }
+
     public function automatique(Request $request, string $site)
     {
         abort_unless(collect(Ssl::etat()['sites'] ?? [])->contains('site', $site), 404);
@@ -47,51 +65,38 @@ class SslController extends Controller
         return $this->resultat($request, ['action' => 'automatique', 'site' => $site], 'a remis le certificat automatique sur '.$site, 'ssl', 45);
     }
 
-    public function email(Request $request)
-    {
-        $d = $request->validateWithBag('email', ['email' => ['required', 'email:rfc', 'max:120']], ['email' => 'Une adresse e-mail.']);
-
-        return $this->resultat($request, ['action' => 'email', 'email' => $d['email']], 'a changé l’adresse des avis Let’s Encrypt', 'ssl');
-    }
 
     // ------------------------------------------------------------------ Certificat TLS du serveur
 
     public function serveur(Request $request)
     {
-        $etat = Ssl::rafraichir(Ssl::etat(), $request->user());
-        $domaines = collect(Dns::domaines() ?? [])->pluck('domaine');
-        $suggestion = $etat['serveur']['nom'] ?? (($etat['serveur']['hote'] ?? 'wintg').'.wintg.org');
-
-        return view('ssl.serveur', ['etat' => $etat, 'suggestion' => $suggestion, 'domaines' => $domaines]);
+        return view('ssl.serveur', [
+            'etat' => Ssl::rafraichir(Ssl::etat(), $request->user()),
+            'nom' => (string) config('serveurs.nouveau.internet', 'wintg.org'),
+            'adresses' => Adresses::hostinger(),
+        ]);
     }
 
-    /** Nom complet du serveur : l'enregistrement DNS est créé chez Hostinger s'il manque, puis le certificat est demandé. */
-    public function nom(Request $request)
+    /**
+     * Un seul nom : le serveur s'appelle wintg et répond sur Internet à wintg.org (le domaine du panneau). Les e-mails
+     * s'annoncent wintg.org avec son certificat, et le nom inverse des adresses IP devient wintg.org (Hostinger).
+     */
+    public function unifier(Request $request)
     {
-        $request->merge(['nom' => strtolower(rtrim(trim((string) $request->input('nom')), '.'))]);
-        $d = $request->validateWithBag('nom', ['nom' => ['required', 'string', 'max:253', 'regex:/^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/']],
-            ['nom.regex' => 'Un nom complet, comme wintg.wintg.org.']);
-        $nom = strtolower($d['nom']);
-        // Sous un de nos domaines : A et AAAA posés chez Hostinger s'ils ne pointent pas déjà ici
-        $parent = Dns::connu($nom) ? $nom : collect(Dns::domaines() ?? [])->pluck('domaine')->first(fn ($p) => str_ends_with($nom, '.'.$p));
-        $ip4 = (string) config('serveurs.nouveau.ip');
-        if ($parent && ! in_array($ip4, \App\Support\Adresses::resout($nom, 4), true)) {
-            $sous = $nom === $parent ? '@' : substr($nom, 0, -strlen('.'.$parent));
-            foreach (['A' => $ip4, 'AAAA' => config('serveurs.nouveau.ipv6')] as $type => $ip) {
-                if ($ip && ($e = Dns::ecrireGroupe($parent, $sous, $type, 300, [$ip]))) {
-                    return back()->withInput()->withErrors(['nom' => 'DNS : '.$e], 'nom');
-                }
-            }
-            \Illuminate\Support\Facades\Cache::forget('ip-resout-4-'.$nom);
-            sleep((int) config('panneau.ssl.pause_dns', 3)); // le temps que Hostinger publie le nom
+        $nom = (string) config('serveurs.nouveau.internet', 'wintg.org');
+        [$ok, $message] = Ssl::demander(['action' => 'unifier', 'nom' => $nom], $request->user(), 45);
+        if ($ok === false) {
+            return back()->with('toast_erreur', $message);
         }
+        $rates = [];
+        foreach (Adresses::hostinger() as $adresse => $h) {
+            if (($h['ptr'] ?? null) !== $nom && ! empty($h['id']) && ($e = Adresses::changerNomInverse((int) $h['id'], $nom))) {
+                $rates[] = $adresse.' : '.$e;
+            }
+        }
+        Alerte::envoyer('🔒 <b>'.Alerte::e($request->user()->affiche()).'</b> a mis le serveur à un seul nom : <b>'.Alerte::e($nom).'</b> (e-mails, certificat, nom inverse).');
 
-        return $this->resultat($request, ['action' => 'nom', 'nom' => $nom], 'a donné le nom '.$nom.' au serveur (certificat TLS)', 'ssl.serveur', 90, 'nom');
-    }
-
-    public function postfix(Request $request)
-    {
-        return $this->resultat($request, ['action' => 'postfix'], 'a branché le certificat du serveur sur les e-mails', 'ssl.serveur');
+        return redirect()->route('ssl.serveur')->with($rates ? 'toast_erreur' : 'toast', $rates ? 'Nom inverse non changé : '.implode(' · ', $rates) : $message.' Nom inverse des adresses IP : '.$nom.'.');
     }
 
     public function protocoles(Request $request)

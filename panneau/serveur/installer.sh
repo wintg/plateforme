@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installation du panneau sur wintg-fr1 (une seule fois, en root) : réserve PHP-FPM, .env, droits, site Caddy.
+# Installation du panneau sur le serveur wintg (une seule fois, en root) : réserve PHP-FPM, .env, droits, site Caddy.
 # Le .env et la base restent sur le serveur. Les accès Telegram sont copiés depuis /etc/wintg/telegram.env.
 set -euo pipefail
 D=/srv/sites/wintg.org/app

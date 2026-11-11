@@ -44,7 +44,7 @@ class SslTest extends TestCase
                 return Http::response(['Answer' => []]);
             }
 
-            return Http::response([], str_contains($u, '/api/dns/v1/zones/wintg.org') ? 200 : 404);
+            return Http::response([], str_contains($u, '/api/dns/v1/zones/wintg.org') || str_contains($u, '/ptr/') ? 200 : 404);
         });
         $this->actingAs(User::factory()->create(['username' => 'Wintg', 'name' => 'Wintg']))->withSession(['connecte_le' => now()->timestamp]);
     }
@@ -85,10 +85,11 @@ class SslTest extends TestCase
 
     public function test_les_trois_pages_et_la_barre(): void
     {
-        $this->get('/ssl')->assertOk()->assertSee('Certificats SSL')->assertSee('wintg.org')->assertSee('88 jours')->assertSee('contact@wintg.group')
-            ->assertSee('Certificat personnalisé')->assertSee('(en attente)')->assertDontSee('2.24.63.55');
+        $this->get('/ssl')->assertOk()->assertSee('Certificats SSL')->assertSee('wintg.org')->assertSee('88 jours')->assertSee('Automatique')
+            ->assertSee('Demander un certificat')->assertSee('Certificat personnalisé')->assertSee('(en attente)')->assertDontSee('2.24.63.55')
+            ->assertDontSee('Let’s Encrypt :');
         $this->get('/tls')->assertOk()->assertSee('Certificat TLS du serveur')->assertSee('auto-signé')->assertSee('wintg-fr1')
-            ->assertSee('TLSv1.3')->assertSee('Obtenir le certificat')->assertSee('wintg.wintg.org');
+            ->assertSee('TLSv1.3')->assertSee('Tout mettre au nom wintg.org')->assertDontSee('wintg.wintg.org')->assertDontSee('Tchin');
         $this->get('/security-txt')->assertOk()->assertSee('Pas publié')->assertSee('tchin.tech')->assertSee('Expire bientôt')->assertSee('Absent (404)');
         $this->assertSame([], $this->demandes(), 'état récent : pas de relecture');
         $this->get('/tableau')->assertSee('/ssl')->assertSee('/tls')->assertSee('/security-txt');
@@ -103,32 +104,37 @@ class SslTest extends TestCase
         $this->post('/ssl/sites/wintg.org/perso', ['certificat' => ''])->assertSessionHasErrors(['certificat', 'cle'], errorBag: 'perso-wintg.org');
         $this->post('/ssl/sites/autre/perso', [])->assertNotFound();
         $this->post('/ssl/sites/wintg.org/automatique')->assertRedirect('/ssl');
-        $this->post('/ssl/email', ['email' => 'pas une adresse'])->assertSessionHasErrors(errorBag: 'email');
-        $this->post('/ssl/email', ['email' => 'tech@wintg.group'])->assertRedirect('/ssl');
+        Cache::put('dns-a-nouveau.com', ['2.24.63.55'], 300);
+        Cache::put('dns-a-loin.com', ['1.2.3.4'], 300);
+        $this->post('/ssl/demander', ['domaine' => 'loin.com', 'www' => '1'])->assertSessionHasErrors(['domaine'], errorBag: 'demande');
+        $this->post('/ssl/demander', ['domaine' => 'www.nouveau.com', 'www' => '1'])->assertSessionHasErrors(['domaine'], errorBag: 'demande');
+        $this->post('/ssl/demander', ['domaine' => ' Nouveau.com ', 'www' => '1'])->assertRedirect('/ssl');
         $this->assertEqualsCanonicalizing([
             ['action' => 'renouveler', 'domaine' => 'wintg.org'],
             ['action' => 'perso', 'site' => 'wintg.org', 'certificat' => '-----BEGIN CERTIFICATE-----x', 'cle' => '-----BEGIN PRIVATE KEY-----y'],
             ['action' => 'automatique', 'site' => 'wintg.org'],
-            ['action' => 'email', 'email' => 'tech@wintg.group'],
+            ['action' => 'demander', 'domaine' => 'nouveau.com', 'www' => true],
         ], $this->demandes());
     }
 
-    public function test_nom_du_serveur_avec_le_dns_cree_chez_hostinger(): void
+    public function test_un_seul_nom_et_les_versions_de_tls(): void
     {
-        $this->post('/tls/nom', ['nom' => 'pas un nom'])->assertSessionHasErrors(errorBag: 'nom');
-        $this->post('/tls/nom', ['nom' => 'Wintg.Wintg.org'])->assertRedirect('/tls');
-        $ecrits = collect(Http::recorded())->map(fn ($p) => $p[0])->filter(fn ($r) => $r->method() === 'PUT')
-            ->map(fn ($r) => [$r['zone'][0]['name'], $r['zone'][0]['type'], $r['zone'][0]['records'][0]['content']])->values()->all();
-        $this->assertSame([['wintg', 'A', '2.24.63.55'], ['wintg', 'AAAA', '2a02:4780:83:3c2b::1']], $ecrits);
-        $this->assertSame([['action' => 'nom', 'nom' => 'wintg.wintg.org']], $this->demandes());
-    }
-
-    public function test_postfix_et_versions_de_tls(): void
-    {
+        Cache::put('ip-hostinger', ['le' => time(), 'v' => ['2.24.63.55' => ['id' => 1833050, 'ptr' => 'srv2142638.hstgr.cloud'],
+            '2a02:4780:83:3c2b::1' => ['id' => 2295614, 'ptr' => 'wintg.org']]], 3600);
+        $this->get('/tls')->assertSee('srv2142638.hstgr.cloud');
+        $this->post('/tls/unifier')->assertRedirect('/tls');
+        $ptr = collect(Http::recorded())->map(fn ($p) => $p[0])->filter(fn ($r) => str_contains($r->url(), '/ptr/'))
+            ->map(fn ($r) => [str_replace('https://developers.hostinger.com', '', $r->url()), $r['domain']])->values()->all();
+        $this->assertSame([['/api/vps/v1/virtual-machines/2142638/ptr/1833050', 'wintg.org']], $ptr); // l'IPv6 l'avait déjà
         $this->post('/tls/protocoles', ['minimum' => '1.1'])->assertSessionHasErrors('minimum');
         $this->post('/tls/protocoles', ['minimum' => '1.3'])->assertRedirect('/tls');
-        $this->post('/tls/postfix')->assertRedirect('/tls');
-        $this->assertEqualsCanonicalizing([['action' => 'protocoles', 'minimum' => '1.3'], ['action' => 'postfix']], $this->demandes());
+        $this->assertEqualsCanonicalizing([['action' => 'unifier', 'nom' => 'wintg.org'], ['action' => 'protocoles', 'minimum' => '1.3']], $this->demandes());
+    }
+
+    public function test_veille_des_certificats(): void
+    {
+        $this->artisan('panneau:ssl-veille')->assertSuccessful();
+        $this->assertSame([['action' => 'lire']], $this->demandes());
     }
 
     public function test_security_txt(): void

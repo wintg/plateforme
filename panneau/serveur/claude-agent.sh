@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installation du service Claude du panneau sur wintg-fr1 (une seule fois, en root ; relancer sans risque).
+# Installation du service Claude du panneau sur le serveur wintg (une seule fois, en root ; relancer sans risque).
 # - Code dans /opt/wintg-claude (root), le service tourne sous l'utilisateur wintg, dossier de travail /home/wintg/projets.
 # - Secret partagé panneau <-> service : créé ici, jamais affiché (/etc/wintg/claude-agent.env + .env du panneau).
 # - La clé API Claude n'est PAS ici : elle est collée dans le panneau, gardée chiffrée dans sa base.

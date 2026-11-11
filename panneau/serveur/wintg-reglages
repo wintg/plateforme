@@ -1710,7 +1710,7 @@ def copier_php_ini():
 SSL_ETAT = DONNEES + '/ssl.json'
 CERTS_PERSO = '/etc/caddy/certs'                    # certificats posés à la main : /etc/caddy/certs/<site>/{cert,cle}.pem
 SSL_ANCIENS = '/var/lib/wintg/ssl-anciens'          # certificats mis de côté pendant un renouvellement
-TLS_CONF = '/etc/wintg/tls.conf'                    # NOM=<nom complet du serveur>
+TLS_CONF = '/etc/wintg/tls.conf'                    # NOM=<nom du serveur sur Internet : wintg.org>
 SECU_DOSSIER = '/srv/sites/_commun/.well-known'      # security.txt servi par le bloc (commun) de Caddy
 SECU_FICHIER = SECU_DOSSIER + '/security.txt'
 SECU_CONF = '/etc/wintg/security-txt.json'
@@ -1951,36 +1951,71 @@ def ssl_perso(d, par):
     return True, [f'Certificat posé sur {site} : {i["emetteur"]}, valable jusqu’au {i["fin"][:10]}.']
 
 
-def tls_nom(d, par):
-    """Un nom complet pour le serveur (ex. wintg.wintg.org) : Caddy obtient son certificat, Postfix l'utilise."""
-    nom = str(d.get('nom', '')).lower().rstrip('.')
-    if not NOM_HOTE.fullmatch(nom):
-        return False, ['Un nom complet, comme wintg.wintg.org.']
-    if not pointe_ici(nom):
-        return False, [f'{nom} ne pointe pas encore vers ce serveur (A {ICI[0]}).']
-    site = nom
-    fichier = fichier_site(site)
-    messages = []
-    if not os.path.isfile(fichier) and not any(nom in domaines_de(lire(fichier_site(s)) or '') for s in sites_presents()):
-        contenu = (f'# Nom du serveur (page Certificat TLS du serveur) : un certificat pour les e-mails\n{nom} {{\n'
-                   '\timport commun\n\tredir https://wintg.group{uri} 302\n}\n')
-        erreur = valider_caddy(site, contenu)
-        if erreur:
-            return False, [f'Caddy refuse : {erreur}']
-        ecrire(fichier, contenu)
+def demander_certificat(d, par):
+    """Certificat pour un nouveau domaine : un site « en préparation » est créé (à régler ensuite dans Configuration
+    httpd) ; Caddy obtient le certificat et le renouvellera tout seul."""
+    dom = str(d.get('domaine', '')).lower().rstrip('.')
+    www = d.get('www') is True
+    if not NOM_HOTE.fullmatch(dom) or dom.startswith('www.'):
+        return False, ['Un nom de domaine, comme exemple.com (sans www).']
+    noms = [dom] + ([f'www.{dom}'] if www else [])
+    for s_ in sites_presents():
+        deja = [n for n in noms if n in domaines_de(lire(fichier_site(s_)) or '')]
+        if deja:
+            return True, [f'{", ".join(deja)} a déjà un site ({s_}) : son certificat est automatique.']
+    loin = [n for n in noms if not pointe_ici(n)]
+    if loin:
+        return False, [f'{", ".join(loin)} ne pointe pas vers ce serveur : faites-le d’abord dans Administration DNS.']
+    if os.path.exists(fichier_site(dom)):
+        return False, ['Un fichier de site porte déjà ce nom.']
+    dossier = f'/srv/sites/{dom}/public'
+    contenu = f'# {dom} : site en préparation (créé par la page Certificats SSL)\n'
+    if www:
+        contenu += f'www.{dom} {{\n\tredir https://{dom}{{uri}} permanent\n}}\n\n'
+    contenu += f'{dom} {{\n\timport commun\n\troot * {dossier}\n\tfile_server\n}}\n'
+    if (refus := gardes(contenu)):
+        return False, refus
+    if (erreur := valider_caddy(dom, contenu)):
+        return False, [f'Caddy refuse : {erreur}']
+    os.makedirs(dossier, mode=0o755, exist_ok=True)
+    if not os.path.exists(f'{dossier}/index.html'):
+        ecrire(f'{dossier}/index.html', '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+               f'<title>{dom}</title></head><body style="font-family:sans-serif;display:grid;place-items:center;min-height:90vh;margin:0">'
+               f'<p>{dom}<br>Bientôt en ligne.</p></body></html>\n', 0o644)
+    ecrire(fichier_site(dom), contenu)
+    try:
         lancer(['systemctl', 'reload', 'caddy'], 'Caddy')
-        messages.append(f'Site {nom} créé pour son certificat.')
-    ecrire(TLS_CONF, f'# Nom complet du serveur (page Certificat TLS du serveur)\nNOM={nom}\n', 0o644)
-    crt = None
+        time.sleep(1)
+        if not repond(code_http('wintg.org')):
+            raise Erreur('le panneau ne répond plus')
+    except Erreur as e:
+        os.unlink(fichier_site(dom))
+        subprocess.run(['systemctl', 'reload', 'caddy'], capture_output=True, timeout=120, check=False)
+        return False, [f'{e} - rien n’est changé.']
     for _ in range(30):
-        crt = next((c for c in certificats_caddy() if c['domaine'] == nom and c['dossier'] != 'local'), None)
-        if crt:
-            break
         time.sleep(2)
-    if not crt:
-        return True, messages + ['Le certificat est demandé : il arrive dans quelques minutes, puis cliquez sur « Utiliser pour les e-mails ».']
+        if all(any(c['domaine'] == n and c['dossier'] != 'local' for c in certificats_caddy()) for n in noms):
+            return True, [f'Certificat obtenu pour {", ".join(noms)} : renouvelé tout seul. Le site est « en préparation » : réglez-le dans Configuration httpd.']
+    return True, [f'Site {dom} créé ; le certificat arrive dans quelques minutes et sera renouvelé tout seul.']
+
+
+def unifier_nom(d, par):
+    """Un seul nom pour le serveur sur Internet (wintg.org) : nom annoncé par les e-mails et certificat des e-mails."""
+    nom = str(d.get('nom', '')).lower()
+    crt = next((c for c in certificats_caddy() if c['domaine'] == nom and c['dossier'] != 'local'), None)
+    if not NOM_HOTE.fullmatch(nom) or not crt or not pointe_ici(nom):
+        return False, [f'{nom} doit pointer vers ce serveur et avoir son certificat.']
+    ecrire(TLS_CONF, f'# Nom du serveur sur Internet (page Certificat TLS du serveur)\nNOM={nom}\n', 0o644)
+    avant = {k: sortie(['postconf', '-h', k]) for k in ('myhostname',)}
+    lancer(['postconf', '-e', f'myhostname={nom}'], 'Postfix')
+    try:
+        lancer(['postfix', 'check'], 'Postfix')
+        lancer(['postfix', 'reload'], 'Postfix')
+    except Erreur:
+        lancer(['postconf', '-e'] + [f'{k}={v}' for k, v in avant.items()], 'Postfix')
+        raise
     ok, m = tls_postfix({}, par)
-    return ok, messages + m
+    return ok, [f'Les e-mails s’annoncent maintenant {nom}.'] + m
 
 
 def tls_postfix(d, par):
@@ -2094,17 +2129,10 @@ def appliquer_ssl(d, par):
         return ssl_renouveler(d, par)
     if a in ('perso', 'automatique'):
         return ssl_perso(d, par)
-    if a == 'email':
-        e = str(d.get('email', ''))
-        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[a-z]{2,}', e):
-            return False, ['Une adresse e-mail.']
-        caddy = lire(CADDYFILE) or ''
-        appliquer_caddyfile(re.sub(r'^(\s*)email\s+\S+\s*$', lambda m: f'{m.group(1)}email {e}', caddy, count=1, flags=re.M), 'Adresse des avis')
-        return True, [f'Les avis de Let’s Encrypt iront à {e}.']
-    if a == 'nom':
-        return tls_nom(d, par)
-    if a == 'postfix':
-        return tls_postfix(d, par)
+    if a == 'demander':
+        return demander_certificat(d, par)
+    if a == 'unifier':
+        return unifier_nom(d, par)
     if a == 'protocoles':
         return tls_protocoles(d, par)
     if a in ('securite_txt', 'retirer_securite_txt'):

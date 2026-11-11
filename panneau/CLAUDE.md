@@ -141,13 +141,17 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   « Caddy (local) » pour l'IP sont cachés), « Renouveler » (dossier du certificat mis de côté, Caddy REDÉMARRÉ, 80 s au plus pour le
   nouveau, sinon l'ancien revient ; le panneau attend 100 s, PHP coupe à 120 s ; 5 par semaine chez Let's Encrypt), certificat
   personnalisé (`/etc/caddy/certs/<site>/{cert,cle}.pem` + ligne `tls` dans chaque bloc du site via appliquer_httpd ; vérifié : clé,
-  dates, noms couverts), adresse des avis (`email` du Caddyfile via `appliquer_caddyfile`). TLS du serveur : nom complet (le panneau
-  crée A/AAAA chez Hostinger s'ils manquent, puis site Caddy « redir wintg.group » pour le certificat, `/etc/wintg/tls.conf`), Postfix
-  branché sur ce certificat (relu chaque nuit, `wintg-tls-postfix.timer`), TLS minimum des e-mails, essais `openssl s_client` (443 et 25).
+  dates, noms couverts). « Demander un certificat » (nouveau domaine qui pointe ici) : site « en préparation » créé
+  (`/srv/sites/<domaine>/public`, www en option), Caddy obtient le certificat. TOUS les certificats se renouvellent seuls (30 j avant) ;
+  `panneau:ssl-veille` (6 h 10) alerte si l'un passe sous 20 jours. L'« adresse des avis » a été RETIRÉE de la page (il ne la comprenait pas).
+  TLS du serveur : UN SEUL NOM. La machine s'appelle wintg, sur Internet wintg.org (`serveurs.nouveau.internet`) : « Tout mettre au nom
+  wintg.org » = Postfix myhostname + certificat de wintg.org (relu chaque nuit, `wintg-tls-postfix.timer`) + nom inverse IPv4 (Hostinger ;
+  l'API refuse l'IPv6, qui garde srv2142638.hstgr.cloud). Jamais d'autre nom inventé (wintg-fr1 et wintg.wintg.org supprimés le 11 nov.).
+  /etc/hosts = 127.0.1.1 wintg (cloud-init ne le gère plus). TLS minimum des e-mails, essais `openssl s_client` (443 et 25).
   security.txt (RFC 9116) : fichier `/srv/sites/_commun/.well-known/security.txt` servi par un `handle` ajouté au bloc (commun) du
   Caddyfile, Canonical = tous les domaines d'ici, réglages `/etc/wintg/security-txt.json`, prolongé tout seul (panneau:securite-txt,
   5 h 25) ; rapport = chaque domaine du compte lu comme un visiteur (Memoire, 10 min). 11 nov. 2026 : www.wintg.org renouvelé pour
-  essai, e-mails passés en TLS 1.2 minimum ; PAS publié de security.txt ni de nom de serveur (à faire par l'utilisateur).
+  essai, e-mails passés en TLS 1.2 minimum, nom unique wintg.org appliqué ; security.txt PAS publié (à faire par l'utilisateur).
 - **Adresses IP** (`/ip`, bouton « signal » dans la barre, `IpController`, `App\Support\Adresses`) : l'équivalent du gestionnaire d'IP de
   DirectAdmin. Adresses du serveur (IPv4, IPv6 : réseau, passerelle, domaines qui pointent ici) et leur **nom inverse** (PTR) changé
   par l'API Hostinger (`/api/vps/v1/virtual-machines/{id}/ptr/{idAdresse}`), « confirmé » si le nom pointe vers l'adresse (résolveur

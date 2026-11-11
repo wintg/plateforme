@@ -334,7 +334,7 @@
   .liste-ns.tete { @apply border-b border-bord py-2.5 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase; }
   .liste-ns.ligne { @apply border-b border-bord py-3 transition last:border-b-0 hover:bg-carte; }
   /* Certificats SSL, TLS du serveur, rapport security.txt */
-  .liste-ssl { @apply grid grid-cols-[minmax(0,1.5fr)_minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.7fr)_auto] items-center gap-4 px-5; }
+  .liste-ssl { @apply grid grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.8fr)_auto] items-center gap-4 px-5; }
   .liste-ssl-site { @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_auto] items-center gap-4 px-5; }
   .liste-tls { @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,1.8fr)] items-center gap-4 px-5; }
   .liste-secu { @apply grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.6fr)_minmax(0,0.8fr)_minmax(0,1.6fr)_minmax(0,0.7fr)] items-center gap-4 px-5; }

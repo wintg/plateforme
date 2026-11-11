@@ -1,5 +1,5 @@
 #!/bin/bash
-# Outils de Claude sur wintg-fr1 (une fois, en root ; relancer sans risque), le 10 nov. 2026 :
+# Outils de Claude sur le serveur wintg (une fois, en root ; relancer sans risque), le 10 nov. 2026 :
 # - tests de sécurité (nmap, nikto, testssl.sh, sslscan) et Python pour créer fichiers et graphiques ;
 # - navigateur Chromium pour le connecteur Playwright (utilisateur wintg) ;
 # - compétences officielles d'Anthropic (github.com/anthropics/skills, Apache 2.0, version d'au moins deux semaines) ;

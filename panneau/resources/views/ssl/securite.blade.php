@@ -127,7 +127,7 @@
         <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-bord bg-carte text-gris"><x-heroicon-o-clipboard-document-list class="size-[1.1rem]" /></span>
         <div class="min-w-0 flex-1">
             <h2 class="text-[0.95rem] font-semibold">Rapport</h2>
-            <p class="mt-0.5 truncate text-[0.78rem] text-gris">Chaque domaine du compte, lu comme un visiteur (toutes les 10 min au plus). Ceux de l’ancien serveur auront le fichier après la bascule.</p>
+            <p class="mt-0.5 truncate text-[0.78rem] text-gris">Chaque domaine du compte, lu comme un visiteur (toutes les 10 min au plus). Le fichier est servi par les sites de ce serveur.</p>
         </div>
     </div>
     <div class="liste-secu tete"><span>Domaine</span><span>Serveur</span><span>État</span><span>Contact</span><span>Expire</span></div>
