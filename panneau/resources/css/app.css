@@ -295,7 +295,7 @@
 
 /* Bulle des Réglages du serveur : sort de la roue dentée de la barre, comme une bulle de discussion (pointe vers l'icône) */
 @layer components {
-  .bulle-reglages { @apply absolute top-[-0.6rem] left-[calc(100%+0.95rem)] z-40 w-[27rem] rounded-2xl border border-bord-fort bg-carte-2 p-2.5 shadow-2xl; }
+  .bulle-reglages { @apply absolute top-[-0.6rem] left-[calc(100%+0.95rem)] z-40 w-[18rem] rounded-2xl border border-bord-fort bg-carte-2 p-2.5 shadow-2xl; }
   .bulle-reglages::before, .bulle-reglages::after { content: ""; position: absolute; top: 1.15rem; width: 0.65rem; height: 1.3rem; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
   .bulle-reglages::before { left: -0.65rem; background: var(--color-bord-fort); }
   .bulle-reglages::after { left: -0.5875rem; background: var(--color-carte-2); }

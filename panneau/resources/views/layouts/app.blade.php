@@ -32,7 +32,7 @@
             </button>
             <div id="bulle-reglages" x-show="ouvert" x-cloak x-transition.opacity.duration.150ms class="bulle-reglages" role="menu">
                 <p class="px-1.5 pb-2.5 text-[0.72rem] font-medium tracking-wide text-gris uppercase">Réglages du serveur</p>
-                <div class="grid grid-cols-2 gap-1.5">
+                <div class="flex flex-col gap-0.5">
                     @foreach (App\Support\Reglages::PAGES as $id => $pg)
                         <a href="{{ route('reglages', $id) }}" role="menuitem" class="tuile-reglages {{ $pageReglages === $id ? 'actif' : '' }}" @if ($pageReglages === $id) aria-current="page" @endif>
                             <span class="tuile-icone"><x-dynamic-component :component="'heroicon-o-'.$pg['icone']" class="size-[1.1rem]" /></span>

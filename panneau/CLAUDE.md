@@ -52,7 +52,7 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   - Consommation : `conso.jsonl` (coût et jetons par tour, par modèle, par administrateur), feuille « Utilisation ».
   - Les discussions de l'application Claude (environnement SSH) ne sont PAS dans ce volet.
 - **Réglages du serveur** (`/reglages/{page}`, `ReglagesController`, catalogue `App\Support\Reglages`) : l'équivalent des réglages
-  d'administration de DirectAdmin, sans revente. Une seule icône dans la barre (roue dentée) : elle ouvre une BULLE sur le côté
+  d'administration de DirectAdmin, sans revente. Une seule icône dans la barre (roue dentée) : elle ouvre une BULLE sur le côté, en LISTE (une page par ligne)
   (pointe vers l'icône, composant Alpine `bulle`, classes `.bulle-reglages`/`.tuile-reglages`) avec les 6 pages (`Reglages::PAGES`) :
   Général (identité, sessions, alertes Telegram, journaux), Serveur (sites PHP, mises à jour), Sécurité (connexion au panneau =
   limites de `ConnexionController`, SSH = fail2ban `jail.d/zz-wintg-reglages.local`, blocage CrowdSec = `profiles.yaml` durée +
