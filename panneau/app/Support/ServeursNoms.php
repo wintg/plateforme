@@ -157,14 +157,77 @@ class ServeursNoms
      */
     public static function sonder(array $questions, float $delai = 2.5): array
     {
-        $res = array_fill_keys(array_keys($questions), null);
         if (self::$sonde) {
+            $res = [];
             foreach ($questions as $k => [$s, , $d]) {
                 $res[$k] = $d ? (self::$sonde)($s, $d) : null;
             }
 
             return $res;
         }
+
+        return array_map(fn ($r) => $r === null ? null : self::faitAutorite($r), self::interroger($questions, $delai));
+    }
+
+    /** Réponse « faisant autorité », sans erreur et avec au moins une réponse : le serveur garde la zone. */
+    public static function faitAutorite(string $r): bool
+    {
+        $h = unpack('nid/nflags/nqd/nan', substr($r, 0, 8));
+
+        return ($h['flags'] & 0x0400) !== 0 && ($h['flags'] & 0x000F) === 0 && $h['an'] > 0;
+    }
+
+    /** Le numéro de série du SOA dans une réponse (null s'il n'y en a pas). */
+    public static function serie(string $r): ?int
+    {
+        if (strlen($r) < 12) {
+            return null;
+        }
+        $h = unpack('nid/nflags/nqd/nan', substr($r, 0, 8));
+        if (($h['flags'] & 0x000F) !== 0) {
+            return null;
+        }
+        $sauter = function (int $i) use ($r): int {
+            while ($i < strlen($r)) {
+                $l = ord($r[$i]);
+                if ($l === 0) {
+                    return $i + 1;
+                }
+                if (($l & 0xC0) === 0xC0) {
+                    return $i + 2;
+                }
+                $i += $l + 1;
+            }
+
+            return $i;
+        };
+        $i = 12;
+        for ($q = 0; $q < $h['qd']; $q++) {
+            $i = $sauter($i) + 4;
+        }
+        for ($a = 0; $a < $h['an']; $a++) {
+            $i = $sauter($i);
+            if ($i + 10 > strlen($r)) {
+                return null;
+            }
+            $t = unpack('ntype/nclasse/Nttl/nlong', substr($r, $i, 10));
+            $i += 10;
+            if ($t['type'] === 6 && $t['long'] >= 22 && $i + $t['long'] <= strlen($r)) {
+                return unpack('N', substr($r, $i + $t['long'] - 20, 4))[1];
+            }
+            $i += $t['long'];
+        }
+
+        return null;
+    }
+
+    /**
+     * Pose plusieurs questions SOA EN MÊME TEMPS (UDP, sans récursion) : [clé => [serveur, ip, domaine]] =>
+     * [clé => réponse brute, ou null si pas de réponse].
+     */
+    public static function interroger(array $questions, float $delai = 2.5): array
+    {
+        $res = array_fill_keys(array_keys($questions), null);
         $ouverts = [];
         $ids = [];
         foreach ($questions as $k => [, $ip, $d]) {
@@ -200,7 +263,7 @@ class ServeursNoms
                     if ($h['id'] !== $ids[$k]) {
                         continue;
                     }
-                    $res[$k] = ($h['flags'] & 0x0400) !== 0 && ($h['flags'] & 0x000F) === 0 && $h['an'] > 0;
+                    $res[$k] = $r;
                 }
                 fclose($sock);
                 unset($ouverts[$k]);

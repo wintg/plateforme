@@ -59,6 +59,21 @@ class Pdns
         ];
     }
 
+    /** [zone => numéro de série] de toutes nos zones ([] si PowerDNS ne répond pas). */
+    public static function series(): array
+    {
+        try {
+            $r = self::client()?->get('/zones');
+        } catch (\Throwable) {
+            return [];
+        }
+        if (! $r || ! $r->successful()) {
+            return [];
+        }
+
+        return collect((array) $r->json())->mapWithKeys(fn ($z) => [rtrim(strtolower((string) $z['name']), '.') => (int) ($z['serial'] ?? 0)])->sortKeys()->all();
+    }
+
     /** La dernière copie complète : ['le' => timestamp, 'zones' => n, 'erreurs' => [domaine => message]]. */
     public static function derniereCopie(): ?array
     {
@@ -161,9 +176,13 @@ class Pdns
                 return 'PowerDNS refuse : '.self::message($actuelle);
             }
             if (! $actuelle->successful()) {
-                $r = $c->post('/zones', ['name' => $zone, 'kind' => 'Native', 'nameservers' => [], 'soa_edit_api' => 'DEFAULT',
+                $r = $c->post('/zones', ['name' => $zone, 'kind' => 'Master', 'nameservers' => [], 'soa_edit_api' => 'DEFAULT',
                     'rrsets' => array_values(array_map(fn ($g) => self::rrset($g, 'REPLACE'), $voulu))]);
             } else {
+                // « Master » : la zone part vers les serveurs liés (Configuration multi-serveur) quand elle change
+                if ($actuelle->json('kind') !== 'Master') {
+                    $c->put('/zones/'.$zone, ['kind' => 'Master']);
+                }
                 if (! $forcer && Reglage::where('cle', self::COPIE.'.'.$domaine)->value('valeur') === $empreinte) {
                     return null;
                 }

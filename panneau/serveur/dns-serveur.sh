@@ -38,7 +38,6 @@ gsqlite3-database=$DB
 local-address=$IP4, $IP6
 local-port=53
 version-string=anonymous
-disable-axfr=yes
 default-soa-content=ns1.wintg.org. hostmaster.wintg.org. 0 10800 3600 604800 300
 default-ttl=3600
 # ALIAS (racine d'un domaine vers un autre nom) : résolu par le résolveur local du serveur
@@ -54,6 +53,10 @@ webserver-allow-from=127.0.0.1,::1
 loglevel=4
 EOF
 chown root:pdns "$CONF"; chmod 640 "$CONF"
+# Transferts de zone : réglés par la page Configuration multi-serveur (wintg-reglages) ; fermés au départ
+MULTI=/etc/powerdns/pdns.d/wintg-multi.conf
+[ -f "$MULTI" ] || printf '# Serveurs liés (page Configuration multi-serveur du panneau) : aucun, transferts de zone fermés\nprimary=no\ndisable-axfr=yes\n' > "$MULTI"
+chown root:pdns "$MULTI"; chmod 640 "$MULTI"
 
 install -d /etc/systemd/system/pdns.service.d
 cat > /etc/systemd/system/pdns.service.d/wintg.conf <<'EOF'

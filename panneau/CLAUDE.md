@@ -108,6 +108,15 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   `DnsController::alerter` recopie le domaine juste après chaque modification. NS de la racine = les nôtres, SOA à nous, TXT coupés
   en morceaux de 255. Passer un domaine sur nos serveurs = le choisir dans sa page (la zone est recopiée juste avant). API locale
   127.0.0.1:8081 (port interdit dans les sites Caddy), clé `PDNS_CLE` dans le .env seulement (hachée dans `pdns.d/wintg.conf`).
+- **Configuration multi-serveur** (`/multi-serveur`, bouton « link », `MultiServeurController`, `App\Support\MultiServeur`) : l'équivalent
+  de « Multi Server Setup » de DirectAdmin : des serveurs LIÉS reçoivent la copie de nos zones (pour répondre si celui-ci tombe).
+  Liste dans le réglage `multi.serveurs` (nom, IPv4/IPv6 publiques, jamais les nôtres, 10 au plus, copie activée ou coupée) ;
+  wintg-reglages (demande `{"multi": {"ips": [...]}}`) écrit `/etc/powerdns/pdns.d/wintg-multi.conf` (primary, allow-axfr-ips,
+  also-notify, only-notify, outgoing-axfr-expand-alias ; vide = transferts fermés), redémarre pdns, vérifie `pdns_control
+  current-config`, sinon remet l'ancien (fichier root:pdns 640, sinon pdns ne démarre plus). Zones en « Master » (Pdns::copier).
+  État : chaque zone demandée au serveur lié (SOA, `ServeursNoms::interroger` + `serie`) et comparée à notre numéro de série.
+  L'autre serveur : PowerDNS `secondary=yes`, `autosecondary=yes`, `pdnsutil autoprimary add 2.24.63.55 ns1.wintg.org`, port 53.
+  Aucun serveur lié au 11 nov. 2026 (un seul serveur) ; essai fait avec notre propre adresse (AXFR accepté puis refusé).
 - **Adresses IP** (`/ip`, bouton « signal » dans la barre, `IpController`, `App\Support\Adresses`) : l'équivalent du gestionnaire d'IP de
   DirectAdmin. Adresses du serveur (IPv4, IPv6 : réseau, passerelle, domaines qui pointent ici) et leur **nom inverse** (PTR) changé
   par l'API Hostinger (`/api/vps/v1/virtual-machines/{id}/ptr/{idAdresse}`), « confirmé » si le nom pointe vers l'adresse (résolveur

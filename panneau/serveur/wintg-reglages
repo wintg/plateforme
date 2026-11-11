@@ -1105,6 +1105,67 @@ def lire_demande(chemin):
         os.close(fd)
 
 
+# ------------------------------------------------------------------ multi-serveur (copie des zones DNS)
+# Page « Configuration multi-serveur » : les serveurs liés reçoivent la copie de nos zones (transfert AXFR permis pour eux
+# seuls, NOTIFY envoyé à chaque changement). PowerDNS lit ce fichier en plus de wintg.conf.
+PDNS_MULTI = '/etc/powerdns/pdns.d/wintg-multi.conf'
+
+
+def texte_multi(ips):
+    if not ips:
+        return ('# Serveurs liés (page Configuration multi-serveur du panneau) : aucun, transferts de zone fermés\n'
+                'primary=no\ndisable-axfr=yes\n')
+    reseaux = ','.join(f'{a}/{32 if ":" not in a else 128}' for a in ips)
+    return ('# Serveurs liés (page Configuration multi-serveur du panneau) : ils reçoivent la copie des zones\n'
+            'primary=yes\ndisable-axfr=no\noutgoing-axfr-expand-alias=yes\n'
+            f'allow-axfr-ips={reseaux}\nalso-notify={",".join(ips)}\nonly-notify={reseaux}\n')
+
+
+def appliquer_multi(d, par):
+    """Remplace la liste des serveurs qui reçoivent la copie des zones. Renvoie (ok, messages)."""
+    if not isinstance(d, dict) or not isinstance(d.get('ips'), list) or len(d['ips']) > 20:
+        return False, ['Demande mal formée.']
+    ips = []
+    for t in d['ips']:
+        try:
+            a = ipaddress.ip_address(str(t).strip())
+        except ValueError:
+            return False, [f'Adresse refusée : {str(t)[:60]}']
+        if a.is_loopback or a.is_private or a.is_multicast or a.is_unspecified or a.is_reserved or a.is_link_local:
+            return False, [f'Adresse refusée (privée ou réservée) : {a}']
+        if str(a) not in ips:
+            ips.append(str(a))
+    texte = texte_multi(ips)
+    avant = lire(PDNS_MULTI)
+    if avant == texte:
+        return True, ['Rien à changer.']
+    def poser(t):
+        # Lisible par PowerDNS (groupe pdns), sinon il ne démarre plus
+        ecrire(PDNS_MULTI, t, 0o640)
+        os.chown(PDNS_MULTI, 0, __import__('grp').getgrnam('pdns').gr_gid)
+
+    poser(texte)
+    try:
+        lancer(['systemctl', 'restart', 'pdns'], 'PowerDNS')
+        time.sleep(1.5)
+        lancer(['systemctl', 'is-active', '--quiet', 'pdns'], 'PowerDNS')
+        # Les réglages pris par PowerDNS (lignes non commentées de current-config)
+        actifs = sortie(['pdns_control', 'current-config']).splitlines()
+        attendu = 'allow-axfr-ips=' + ','.join(f'{a}/{128 if ":" in a else 32}' for a in ips) if ips else 'disable-axfr=yes'
+        if attendu not in actifs:
+            raise Erreur('PowerDNS : le réglage n’a pas été pris')
+    except Erreur as e:
+        if avant is None:
+            os.unlink(PDNS_MULTI)
+        else:
+            poser(avant)
+        subprocess.run(['systemctl', 'restart', 'pdns'], capture_output=True, timeout=60)
+        return False, [f'{e} : ancien réglage remis.']
+    if not ips:
+        return True, ['Plus aucun serveur lié : transferts de zone fermés.']
+    return True, [f'{len(ips)} adresse(s) reçoivent maintenant la copie des zones.']
+
+
 def traiter():
     resultats, recharger = [], []
     def arrivee(nom):
@@ -1139,10 +1200,12 @@ def traiter():
             continue
         if isinstance(demande.get('ip'), dict) and demande['ip'].get('action') == 'lire':
             continue  # simple relecture : ip.json est réécrit à la fin, pas de résultat à garder
-        if 'httpd' in demande or 'ip' in demande:
+        if 'httpd' in demande or 'ip' in demande or 'multi' in demande:
             try:
                 if 'httpd' in demande:
                     ok, messages = appliquer_httpd(demande.get('httpd'), demande.get('par'))
+                elif 'multi' in demande:
+                    ok, messages = appliquer_multi(demande.get('multi'), demande.get('par'))
                 else:
                     ok, messages = appliquer_ip(demande.get('ip'), demande.get('par'))
             except Erreur as e:

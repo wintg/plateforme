@@ -7,6 +7,7 @@ use App\Http\Controllers\ConnexionController;
 use App\Http\Controllers\DnsController;
 use App\Http\Controllers\HttpdController;
 use App\Http\Controllers\IpController;
+use App\Http\Controllers\MultiServeurController;
 use App\Http\Controllers\ReglagesController;
 use App\Http\Controllers\ServeursNomsController;
 use App\Http\Controllers\TableauController;
@@ -47,6 +48,12 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::post('/serveurs-de-noms/copier', [ServeursNomsController::class, 'copier'])->middleware('throttle:6,1,ns-copie')->name('ns.copier');
     Route::post('/serveurs-de-noms/{domaine}', [ServeursNomsController::class, 'modifier'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')
         ->middleware('throttle:20,1,ns')->name('ns.modifier');
+    Route::get('/multi-serveur', [MultiServeurController::class, 'index'])->name('multi');
+    Route::middleware('throttle:20,1,multi')->group(function () {
+        Route::post('/multi-serveur', [MultiServeurController::class, 'ajouter'])->name('multi.ajouter');
+        Route::post('/multi-serveur/{id}/zones', [MultiServeurController::class, 'basculer'])->where('id', '[a-z0-9]{10}')->name('multi.basculer');
+        Route::delete('/multi-serveur/{id}', [MultiServeurController::class, 'retirer'])->where('id', '[a-z0-9]{10}')->name('multi.retirer');
+    });
     Route::get('/ip', [IpController::class, 'index'])->name('ip');
     Route::middleware('throttle:30,1,ip')->group(function () {
         Route::post('/ip/nom-inverse/{version}', [IpController::class, 'nomInverse'])->where('version', '4|6')->name('ip.nomInverse');
