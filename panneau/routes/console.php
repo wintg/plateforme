@@ -10,6 +10,8 @@ Schedule::command('panneau:claude-battement')->everyMinute()->withoutOverlapping
 Schedule::command('panneau:hostinger')->everyThirtyMinutes()->withoutOverlapping(10);
 // Les données lentes (Hostinger, résolveurs, serveurs DNS) préparées d'avance : les pages ne les attendent plus
 Schedule::command('panneau:prechauffer')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
+// security.txt : prolongé d'un an quand il lui reste moins de 30 jours (si « Prolonger tout seul »)
+Schedule::command('panneau:securite-txt')->dailyAt('05:25')->withoutOverlapping(10);
 Schedule::command('panneau:prechauffer --domaines')->everyThirtyMinutes()->withoutOverlapping(10)->runInBackground();
 // Nos serveurs de noms : copie des zones de Hostinger (seules celles qui ont changé), tout renvoyé une fois par nuit
 Schedule::command('panneau:dns-copie')->everyFifteenMinutes()->withoutOverlapping(10);

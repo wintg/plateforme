@@ -136,6 +136,18 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   État : chaque zone demandée au serveur lié (SOA, `ServeursNoms::interroger` + `serie`) et comparée à notre numéro de série.
   L'autre serveur : PowerDNS `secondary=yes`, `autosecondary=yes`, `pdnsutil autoprimary add 2.24.63.55 ns1.wintg.org`, port 53.
   Aucun serveur lié au 11 nov. 2026 (un seul serveur) ; essai fait avec notre propre adresse (AXFR accepté puis refusé).
+- **Certificats SSL / Certificat TLS du serveur / security.txt** (`/ssl`, `/tls`, `/security-txt`, `SslController`, `App\Support\Ssl`) :
+  état `donnees/ssl.json` écrit par wintg-reglages (demandes `{"ssl": {action}}`). SSL : certificats de Caddy (Let's Encrypt, les locaux
+  « Caddy (local) » pour l'IP sont cachés), « Renouveler » (dossier du certificat mis de côté, Caddy REDÉMARRÉ, 80 s au plus pour le
+  nouveau, sinon l'ancien revient ; le panneau attend 100 s, PHP coupe à 120 s ; 5 par semaine chez Let's Encrypt), certificat
+  personnalisé (`/etc/caddy/certs/<site>/{cert,cle}.pem` + ligne `tls` dans chaque bloc du site via appliquer_httpd ; vérifié : clé,
+  dates, noms couverts), adresse des avis (`email` du Caddyfile via `appliquer_caddyfile`). TLS du serveur : nom complet (le panneau
+  crée A/AAAA chez Hostinger s'ils manquent, puis site Caddy « redir wintg.group » pour le certificat, `/etc/wintg/tls.conf`), Postfix
+  branché sur ce certificat (relu chaque nuit, `wintg-tls-postfix.timer`), TLS minimum des e-mails, essais `openssl s_client` (443 et 25).
+  security.txt (RFC 9116) : fichier `/srv/sites/_commun/.well-known/security.txt` servi par un `handle` ajouté au bloc (commun) du
+  Caddyfile, Canonical = tous les domaines d'ici, réglages `/etc/wintg/security-txt.json`, prolongé tout seul (panneau:securite-txt,
+  5 h 25) ; rapport = chaque domaine du compte lu comme un visiteur (Memoire, 10 min). 11 nov. 2026 : www.wintg.org renouvelé pour
+  essai, e-mails passés en TLS 1.2 minimum ; PAS publié de security.txt ni de nom de serveur (à faire par l'utilisateur).
 - **Adresses IP** (`/ip`, bouton « signal » dans la barre, `IpController`, `App\Support\Adresses`) : l'équivalent du gestionnaire d'IP de
   DirectAdmin. Adresses du serveur (IPv4, IPv6 : réseau, passerelle, domaines qui pointent ici) et leur **nom inverse** (PTR) changé
   par l'API Hostinger (`/api/vps/v1/virtual-machines/{id}/ptr/{idAdresse}`), « confirmé » si le nom pointe vers l'adresse (résolveur

@@ -9,6 +9,7 @@ use App\Http\Controllers\HttpdController;
 use App\Http\Controllers\IpController;
 use App\Http\Controllers\MultiServeurController;
 use App\Http\Controllers\PhpController;
+use App\Http\Controllers\SslController;
 use App\Http\Controllers\ReglagesController;
 use App\Http\Controllers\ServeursNomsController;
 use App\Http\Controllers\TableauController;
@@ -66,6 +67,21 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         Route::post('/multi-serveur', [MultiServeurController::class, 'ajouter'])->name('multi.ajouter');
         Route::post('/multi-serveur/{id}/zones', [MultiServeurController::class, 'basculer'])->where('id', '[a-z0-9]{10}')->name('multi.basculer');
         Route::delete('/multi-serveur/{id}', [MultiServeurController::class, 'retirer'])->where('id', '[a-z0-9]{10}')->name('multi.retirer');
+    });
+    // Certificats SSL (sites), certificat TLS du serveur, security.txt
+    Route::get('/ssl', [SslController::class, 'index'])->name('ssl');
+    Route::get('/tls', [SslController::class, 'serveur'])->name('ssl.serveur');
+    Route::get('/security-txt', [SslController::class, 'securite'])->name('ssl.securite');
+    Route::middleware('throttle:20,1,ssl')->group(function () {
+        Route::post('/ssl/renouveler', [SslController::class, 'renouveler'])->name('ssl.renouveler');
+        Route::post('/ssl/email', [SslController::class, 'email'])->name('ssl.email');
+        Route::post('/ssl/sites/{site}/perso', [SslController::class, 'perso'])->where('site', '[a-z0-9][a-z0-9.-]*')->name('ssl.perso');
+        Route::post('/ssl/sites/{site}/automatique', [SslController::class, 'automatique'])->where('site', '[a-z0-9][a-z0-9.-]*')->name('ssl.automatique');
+        Route::post('/tls/nom', [SslController::class, 'nom'])->name('ssl.serveur.nom');
+        Route::post('/tls/postfix', [SslController::class, 'postfix'])->name('ssl.serveur.postfix');
+        Route::post('/tls/protocoles', [SslController::class, 'protocoles'])->name('ssl.serveur.protocoles');
+        Route::post('/security-txt', [SslController::class, 'enregistrerSecurite'])->name('ssl.securite.enregistrer');
+        Route::post('/security-txt/retirer', [SslController::class, 'retirerSecurite'])->name('ssl.securite.retirer');
     });
     Route::get('/ip', [IpController::class, 'index'])->name('ip');
     Route::middleware('throttle:30,1,ip')->group(function () {

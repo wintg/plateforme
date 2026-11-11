@@ -1706,7 +1706,414 @@ def copier_php_ini():
     return fichiers
 
 
+# ------------------------------------------------------------------ SSL, TLS du serveur, security.txt (pages du panneau)
+SSL_ETAT = DONNEES + '/ssl.json'
+CERTS_PERSO = '/etc/caddy/certs'                    # certificats posés à la main : /etc/caddy/certs/<site>/{cert,cle}.pem
+SSL_ANCIENS = '/var/lib/wintg/ssl-anciens'          # certificats mis de côté pendant un renouvellement
+TLS_CONF = '/etc/wintg/tls.conf'                    # NOM=<nom complet du serveur>
+SECU_DOSSIER = '/srv/sites/_commun/.well-known'      # security.txt servi par le bloc (commun) de Caddy
+SECU_FICHIER = SECU_DOSSIER + '/security.txt'
+SECU_CONF = '/etc/wintg/security-txt.json'
+NOM_HOTE = re.compile(r'(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}')
+ICI = ('2.24.63.55', '2a02:4780:83:3c2b::1')
+EMETTEURS = {'acme-v02.api.letsencrypt.org-directory': 'Let’s Encrypt', 'acme.zerossl.com-v2-dv90': 'ZeroSSL', 'local': 'Caddy (local)'}
+
+
+def infos_cert(chemin=None, pem=None):
+    """Ce que dit un certificat (fichier ou texte PEM) : noms, émetteur, dates, clé. None s'il est illisible."""
+    r = subprocess.run(['openssl', 'x509', '-noout', '-subject', '-issuer', '-startdate', '-enddate', '-ext', 'subjectAltName', '-text']
+                       + (['-in', chemin] if chemin else []), input=pem, capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        return None
+    t = r.stdout
+
+    def date(cle):
+        m = re.search(rf'^{cle}=(.*)$', t, re.M)
+        return datetime.strptime(re.sub(r'\s+', ' ', m.group(1).strip()), '%b %d %H:%M:%S %Y %Z').replace(tzinfo=timezone.utc)
+    try:
+        debut, fin = date('notBefore'), date('notAfter')
+    except (AttributeError, ValueError):
+        return None
+    emetteur = (re.search(r'^issuer=(.*)$', t, re.M) or [None, ''])[1]
+    org = re.search(r'O\s*=\s*([^,/]+)', emetteur)
+    cn = re.search(r'CN\s*=\s*([^,/]+)', emetteur)
+    sujet = re.search(r'CN\s*=\s*([^,/]+)', (re.search(r'^subject=(.*)$', t, re.M) or [None, ''])[1])
+    bits = re.search(r'Public-Key: \((\d+) bit\)', t)
+    algo = 'ECDSA' if 'id-ecPublicKey' in t else 'RSA' if 'rsaEncryption' in t else 'Ed25519' if 'ED25519' in t else '?'
+    return {
+        'sujet': sujet.group(1).strip() if sujet else '',
+        'noms': list(dict.fromkeys(re.findall(r'(?:DNS|IP Address):([^,\s]+)', t))),
+        'emetteur': (org or cn).group(1).strip() if (org or cn) else '?',
+        'autorite': cn.group(1).strip() if cn else '',
+        'debut': debut.isoformat(timespec='seconds'), 'fin': fin.isoformat(timespec='seconds'),
+        'jours': (fin - datetime.now(timezone.utc)).days,
+        'cle': f'{algo} {bits.group(1)} bits' if bits else algo,
+    }
+
+
+def pointe_ici(nom):
+    """Le nom pointe-t-il vers ce serveur, vu du monde (résolveur public) ?"""
+    vus = set()
+    for t in ('A', 'AAAA'):
+        vus |= set(sortie(['dig', '+short', '+time=3', '+tries=1', t, nom, '@1.1.1.1']).split())
+    return bool(vus & set(ICI))
+
+
+def couvre(noms, domaine):
+    for n in noms:
+        if n == domaine or (n.startswith('*.') and domaine.count('.') == n.count('.') and domaine.endswith(n[1:])):
+            return True
+    return False
+
+
+def certificats_caddy():
+    out = []
+    for f in sorted(__import__('glob').glob(f'{CERTIFICATS}/*/*/*.crt')):
+        emetteur_dir = f.split('/')[-3]
+        i = infos_cert(f)
+        if not i:
+            continue
+        i.update(domaine=os.path.basename(f)[:-4].replace('wildcard_', '*'), origine=EMETTEURS.get(emetteur_dir, emetteur_dir), dossier=emetteur_dir)
+        out.append(i)
+    return out
+
+
+def perso_de(site):
+    c, k = f'{CERTS_PERSO}/{site}/cert.pem', f'{CERTS_PERSO}/{site}/cle.pem'
+    contenu = lire(fichier_site(site)) or ''
+    if os.path.isfile(c) and os.path.isfile(k) and f'tls {c} {k}' in contenu:
+        return infos_cert(c)
+    return None
+
+
+def ecrire_ssl():
+    certs = certificats_caddy()
+    sites = []
+    for s in sites_presents():
+        contenu = lire(fichier_site(s)) or ''
+        domaines = [d for d in domaines_de(contenu) if not re.fullmatch(r'[\d.:]+', d)]
+        sites.append({'site': s, 'domaines': domaines, 'perso': perso_de(s),
+                      'sans_certificat': [d for d in domaines if not any(c['domaine'] == d or couvre(c['noms'], d) for c in certs)]})
+    caddy = lire(CADDYFILE) or ''
+    email = re.search(r'^\s*email\s+(\S+)\s*$', caddy, re.M)
+    conf_tls = dict(re.findall(r'^(\w+)=(.*)$', lire(TLS_CONF) or '', re.M))
+    nom = conf_tls.get('NOM')
+    pf = {k: sortie(['postconf', '-h', k]) for k in ('myhostname', 'inet_interfaces', 'smtpd_tls_cert_file', 'smtpd_tls_key_file',
+                                                       'smtpd_tls_security_level', 'smtp_tls_security_level', 'smtpd_tls_mandatory_protocols',
+                                                       'smtp_tls_mandatory_protocols', 'smtpd_tls_protocols', 'smtp_tls_protocols')}
+    tests = {}
+    for cle, cmd in (('https', ['openssl', 's_client', '-connect', '127.0.0.1:443', '-servername', 'wintg.org', '-brief']),
+                     ('smtp', ['openssl', 's_client', '-connect', '127.0.0.1:25', '-starttls', 'smtp', '-brief'])):
+        try:
+            r = subprocess.run(cmd, input='', capture_output=True, text=True, timeout=12)
+            t = (r.stdout or '') + (r.stderr or '')
+        except subprocess.TimeoutExpired:
+            t = ''
+        tests[cle] = {'protocole': (re.search(r'Protocol version:\s*(\S+)', t) or [None, None])[1],
+                      'chiffre': (re.search(r'Ciphersuite:\s*(\S+)', t) or [None, None])[1],
+                      'verifie': 'Verification: OK' in t}
+    secu = {}
+    try:
+        secu = json.loads(lire(SECU_CONF) or '{}')
+    except ValueError:
+        pass
+    etat = {
+        'date': maintenant(), 'email': email.group(1) if email else None, 'certificats': certs, 'sites': sites,
+        'serveur': {'hote': socket.gethostname(), 'nom': nom, 'nom_certificat': next((c for c in certs if c['domaine'] == nom), None) if nom else None,
+                    'postfix': pf, 'postfix_certificat': infos_cert(pf['smtpd_tls_cert_file']) if pf.get('smtpd_tls_cert_file') else None,
+                    'ip_certificat': next((c for c in certs if c['domaine'] == ICI[0]), None), 'tests': tests},
+        'securite_txt': {'config': secu, 'contenu': lire(SECU_FICHIER), 'servi': '/.well-known/security.txt' in caddy},
+    }
+    ecrire(SSL_ETAT, json.dumps(etat, ensure_ascii=False, indent=1), 0o640)
+    try:
+        os.chown(SSL_ETAT, 0, __import__('grp').getgrnam('panneau').gr_gid)
+    except (KeyError, OSError):
+        pass
+
+
+def appliquer_caddyfile(nouveau, quoi):
+    """Remplace le Caddyfile commun : validé sur une copie, rechargé, sites vérifiés, sinon l'ancien revient."""
+    ancien = lire(CADDYFILE) or ''
+    if nouveau == ancien:
+        return
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='wintg-caddy-') as tmp:
+        shutil.copytree(SITES, f'{tmp}/sites')
+        ecrire(f'{tmp}/Caddyfile', nouveau.replace(f'{SITES}/', f'{tmp}/sites/'))
+        r = subprocess.run(['caddy', 'validate', '--config', f'{tmp}/Caddyfile', '--adapter', 'caddyfile'], capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            raise Erreur(f'{quoi} : Caddy refuse la configuration')
+    a_verifier = [x for s in sites_presents() for x in domaines_de(lire(fichier_site(s)) or '')][:8]
+    a_verifier = [x for x in dict.fromkeys(a_verifier + ['wintg.org']) if repond(code_http(x))]
+    ecrire(CADDYFILE, nouveau)
+    try:
+        lancer(['systemctl', 'reload', 'caddy'], 'Caddy')
+        time.sleep(1)
+        muets = [x for x in a_verifier if not repond(code_http(x))]
+        if muets:
+            raise Erreur('ne répond plus : ' + ', '.join(muets[:3]))
+    except Erreur as e:
+        ecrire(CADDYFILE, ancien)
+        subprocess.run(['systemctl', 'reload', 'caddy'], capture_output=True, timeout=120, check=False)
+        raise Erreur(f'{quoi} : {e} - l’ancienne configuration est remise.')
+
+
+def ssl_renouveler(d, par):
+    dom = str(d.get('domaine', ''))
+    cert = next((c for c in certificats_caddy() if c['domaine'] == dom), None)
+    if not cert or cert['dossier'] == 'local':
+        return False, ['Certificat inconnu (seuls ceux de Let’s Encrypt ou ZeroSSL se renouvellent ici).']
+    if not any(dom in domaines_de(lire(fichier_site(s)) or '') for s in sites_presents()):
+        return False, ['Aucun site n’utilise ce domaine ici.']
+    if not pointe_ici(dom):
+        return False, [f'{dom} ne pointe pas vers ce serveur : l’autorité ne pourrait pas le vérifier.']
+    dossier = f'{CERTIFICATS}/{cert["dossier"]}/{dom}'
+    cote = f'{SSL_ANCIENS}/{dom}-{datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")}'
+    os.makedirs(SSL_ANCIENS, mode=0o700, exist_ok=True)
+    shutil.move(dossier, cote)
+    lancer(['systemctl', 'restart', 'caddy'], 'Caddy')
+    for _ in range(40):  # 80 s au plus : le panneau attend 100 s (PHP coupe une page à 120 s)
+        time.sleep(2)
+        nouveau = f'{dossier}/{dom}.crt'
+        if os.path.isfile(nouveau) and (i := infos_cert(nouveau)) and i['debut'] > cert['debut']:
+            shutil.rmtree(cote, ignore_errors=True)
+            return True, [f'Nouveau certificat pour {dom} : valable jusqu’au {i["fin"][:10]} ({i["emetteur"]}).']
+    # Rien reçu : l'ancien certificat revient
+    shutil.rmtree(dossier, ignore_errors=True)
+    shutil.move(cote, dossier)
+    subprocess.run(['systemctl', 'restart', 'caddy'], capture_output=True, timeout=120, check=False)
+    return False, [f'Pas de nouveau certificat pour {dom} après 80 s : l’ancien est remis (il reste valable {cert["jours"]} jours).']
+
+
+def avec_tls_perso(contenu, site, ligne):
+    """Ajoute (ou retire si ligne est None) « tls <cert> <clé> » dans chaque bloc de site du fichier."""
+    contenu = re.sub(rf'^\s*tls\s+{re.escape(CERTS_PERSO)}/\S+\s+\S+\s*\n', '', contenu, flags=re.M)
+    if ligne is None:
+        return contenu
+    sortie_ = []
+    for l in contenu.split('\n'):
+        sortie_.append(l)
+        if re.match(r'^[^\s#(][^{]*\{\s*$', l):  # ouverture d'un bloc de site (pas d'un bloc commun « (nom) {»)
+            sortie_.append('\t' + ligne)
+    return '\n'.join(sortie_)
+
+
+def ssl_perso(d, par):
+    site = str(d.get('site', ''))
+    if not SITE_NOM.fullmatch(site) or site not in sites_presents():
+        return False, ['Site inconnu.']
+    contenu = lire(fichier_site(site)) or ''
+    if d.get('action') == 'automatique':
+        if not perso_de(site):
+            return True, ['Ce site a déjà un certificat automatique.']
+        ok, messages = appliquer_httpd({'site': site, 'contenu': avec_tls_perso(contenu, site, None), 'essai': False}, par)
+        if ok:
+            shutil.rmtree(f'{CERTS_PERSO}/{site}', ignore_errors=True)
+            messages = [f'{site} revient au certificat automatique : il arrive dans quelques minutes.']
+        return ok, messages
+    cert, cle = d.get('certificat'), d.get('cle')
+    if not isinstance(cert, str) or not isinstance(cle, str) or len(cert) > 20000 or len(cle) > 10000 \
+            or '-----BEGIN CERTIFICATE-----' not in cert or 'PRIVATE KEY-----' not in cle:
+        return False, ['Collez le certificat (avec sa chaîne) et la clé privée, au format PEM.']
+    i = infos_cert(pem=cert)
+    if not i:
+        return False, ['Certificat illisible.']
+    if i['jours'] < 1:
+        return False, [f'Ce certificat est expiré (le {i["fin"][:10]}).']
+    pub_cert = subprocess.run(['openssl', 'x509', '-pubkey', '-noout'], input=cert, capture_output=True, text=True, timeout=20).stdout
+    pub_cle = subprocess.run(['openssl', 'pkey', '-pubout'], input=cle, capture_output=True, text=True, timeout=20).stdout
+    if not pub_cle or pub_cle.strip() != pub_cert.strip():
+        return False, ['La clé privée ne correspond pas à ce certificat.']
+    manquants = [x for x in domaines_de(contenu) if not re.fullmatch(r'[\d.:]+', x) and not couvre(i['noms'], x)]
+    if manquants:
+        return False, ['Le certificat ne couvre pas : ' + ', '.join(manquants[:4]) + '.']
+    dossier = f'{CERTS_PERSO}/{site}'
+    avant = {n: lire(f'{dossier}/{n}') for n in ('cert.pem', 'cle.pem')}
+    os.makedirs(dossier, exist_ok=True)
+    os.chmod(dossier, 0o750)
+    gid = __import__('grp').getgrnam('caddy').gr_gid
+    os.chown(dossier, 0, gid)
+    for n, t in (('cert.pem', cert.strip() + '\n'), ('cle.pem', cle.strip() + '\n')):
+        ecrire(f'{dossier}/{n}', t, 0o640)
+        os.chown(f'{dossier}/{n}', 0, gid)
+    ok, messages = appliquer_httpd({'site': site, 'contenu': avec_tls_perso(contenu, site, f'tls {dossier}/cert.pem {dossier}/cle.pem'),
+                                    'essai': False}, par)
+    if not ok:
+        for n, t in avant.items():
+            if t is None:
+                try:
+                    os.unlink(f'{dossier}/{n}')
+                except OSError:
+                    pass
+            else:
+                ecrire(f'{dossier}/{n}', t, 0o640)
+        return False, messages
+    return True, [f'Certificat posé sur {site} : {i["emetteur"]}, valable jusqu’au {i["fin"][:10]}.']
+
+
+def tls_nom(d, par):
+    """Un nom complet pour le serveur (ex. wintg.wintg.org) : Caddy obtient son certificat, Postfix l'utilise."""
+    nom = str(d.get('nom', '')).lower().rstrip('.')
+    if not NOM_HOTE.fullmatch(nom):
+        return False, ['Un nom complet, comme wintg.wintg.org.']
+    if not pointe_ici(nom):
+        return False, [f'{nom} ne pointe pas encore vers ce serveur (A {ICI[0]}).']
+    site = nom
+    fichier = fichier_site(site)
+    messages = []
+    if not os.path.isfile(fichier) and not any(nom in domaines_de(lire(fichier_site(s)) or '') for s in sites_presents()):
+        contenu = (f'# Nom du serveur (page Certificat TLS du serveur) : un certificat pour les e-mails\n{nom} {{\n'
+                   '\timport commun\n\tredir https://wintg.group{uri} 302\n}\n')
+        erreur = valider_caddy(site, contenu)
+        if erreur:
+            return False, [f'Caddy refuse : {erreur}']
+        ecrire(fichier, contenu)
+        lancer(['systemctl', 'reload', 'caddy'], 'Caddy')
+        messages.append(f'Site {nom} créé pour son certificat.')
+    ecrire(TLS_CONF, f'# Nom complet du serveur (page Certificat TLS du serveur)\nNOM={nom}\n', 0o644)
+    crt = None
+    for _ in range(30):
+        crt = next((c for c in certificats_caddy() if c['domaine'] == nom and c['dossier'] != 'local'), None)
+        if crt:
+            break
+        time.sleep(2)
+    if not crt:
+        return True, messages + ['Le certificat est demandé : il arrive dans quelques minutes, puis cliquez sur « Utiliser pour les e-mails ».']
+    ok, m = tls_postfix({}, par)
+    return ok, messages + m
+
+
+def tls_postfix(d, par):
+    """Postfix utilise le certificat du nom du serveur (rechargé chaque nuit : Caddy le renouvelle tout seul)."""
+    nom = dict(re.findall(r'^(\w+)=(.*)$', lire(TLS_CONF) or '', re.M)).get('NOM')
+    crt = next((c for c in certificats_caddy() if nom and c['domaine'] == nom and c['dossier'] != 'local'), None)
+    if not crt:
+        return False, ['Pas encore de certificat pour le nom du serveur.']
+    base = f'{CERTIFICATS}/{crt["dossier"]}/{nom}/{nom}'
+    avant = {k: sortie(['postconf', '-h', k]) for k in ('smtpd_tls_cert_file', 'smtpd_tls_key_file')}
+    lancer(['postconf', '-e', f'smtpd_tls_cert_file={base}.crt', f'smtpd_tls_key_file={base}.key'], 'Postfix')
+    try:
+        lancer(['postfix', 'check'], 'Postfix')
+        lancer(['postfix', 'reload'], 'Postfix')
+    except Erreur:
+        lancer(['postconf', '-e'] + [f'{k}={v}' for k, v in avant.items()], 'Postfix')
+        subprocess.run(['postfix', 'reload'], capture_output=True, timeout=60)
+        raise
+    # Chaque nuit : Postfix relit le certificat (Caddy le renouvelle tout seul)
+    ecrire('/etc/systemd/system/wintg-tls-postfix.service', '[Unit]\nDescription=Postfix relit le certificat du serveur\n\n'
+           '[Service]\nType=oneshot\nExecStart=/usr/sbin/postfix reload\n')
+    ecrire('/etc/systemd/system/wintg-tls-postfix.timer', '[Unit]\nDescription=Postfix relit le certificat du serveur chaque nuit\n\n'
+           '[Timer]\nOnCalendar=*-*-* 05:15\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n')
+    subprocess.run(['systemctl', 'daemon-reload'], capture_output=True, timeout=60)
+    subprocess.run(['systemctl', 'enable', '--now', 'wintg-tls-postfix.timer'], capture_output=True, timeout=60)
+    return True, [f'Les e-mails utilisent le certificat de {nom} (jusqu’au {crt["fin"][:10]}, relu chaque nuit).']
+
+
+def tls_protocoles(d, par):
+    mini = d.get('minimum')
+    if mini not in ('1.2', '1.3'):
+        return False, ['TLS 1.2 ou TLS 1.3.']
+    v = f'>=TLSv{mini}'
+    avant = {k: sortie(['postconf', '-h', k]) for k in ('smtpd_tls_mandatory_protocols', 'smtpd_tls_protocols', 'smtp_tls_mandatory_protocols')}
+    lancer(['postconf', '-e', f'smtpd_tls_mandatory_protocols={v}', f'smtpd_tls_protocols={v}', f'smtp_tls_mandatory_protocols={v}'], 'Postfix')
+    try:
+        lancer(['postfix', 'check'], 'Postfix')
+        lancer(['postfix', 'reload'], 'Postfix')
+    except Erreur:
+        lancer(['postconf', '-e'] + [f'{k}={x}' for k, x in avant.items()], 'Postfix')
+        raise
+    return True, [f'E-mails : TLS {mini} au moins (les sites restent en TLS 1.2 et 1.3, réglage de Caddy).']
+
+
+def securite_txt(d, par):
+    if d.get('action') == 'retirer':
+        try:
+            os.unlink(SECU_FICHIER)
+        except OSError:
+            pass
+        c = {}
+        try:
+            c = json.loads(lire(SECU_CONF) or '{}')
+        except ValueError:
+            pass
+        c['actif'] = False
+        ecrire(SECU_CONF, json.dumps(c, ensure_ascii=False, indent=1), 0o644)
+        return True, ['security.txt retiré : les sites répondent 404.']
+    ch = d.get('champs')
+    if not isinstance(ch, dict):
+        return False, ['Demande mal formée.']
+    url = re.compile(r'https://[^\s<>"]{3,300}')
+    contacts = [c for c in (ch.get('contact') or []) if isinstance(c, str) and c.strip()]
+    if not contacts or len(contacts) > 4 or not all(re.fullmatch(r'(mailto:[^\s@]+@[^\s@]+\.[a-z]{2,}|tel:\+?[0-9 ]{6,20}|https://[^\s<>"]{3,300})', c.strip()) for c in contacts):
+        return False, ['Contact : une adresse e-mail (mailto:), un numéro (tel:) ou une page https://.']
+    try:
+        expire = datetime.fromisoformat(str(ch.get('expire'))).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return False, ['Date d’expiration illisible.']
+    if not datetime.now(timezone.utc) < expire <= datetime.now(timezone.utc).replace(microsecond=0) + __import__('datetime').timedelta(days=366):
+        return False, ['La date d’expiration doit être dans moins d’un an (RFC 9116).']
+    lignes = [f'# security.txt de Wintg (RFC 9116), géré par le panneau wintg.org - {datetime.now(timezone.utc).date().isoformat()}']
+    lignes += [f'Contact: {c.strip()}' for c in contacts]
+    lignes.append(f'Expires: {expire.strftime("%Y-%m-%dT%H:%M:%S.000Z")}')
+    for cle, nom in (('chiffrement', 'Encryption'), ('remerciements', 'Acknowledgments'), ('politique', 'Policy'), ('recrutement', 'Hiring')):
+        v = str(ch.get(cle) or '').strip()
+        if v:
+            if not url.fullmatch(v):
+                return False, [f'{nom} : une adresse https://.']
+            lignes.append(f'{nom}: {v}')
+    langues = str(ch.get('langues') or '').strip()
+    if langues:
+        if not re.fullmatch(r'[a-z]{2,3}(-[A-Za-z]{2,4})?(\s*,\s*[a-z]{2,3}(-[A-Za-z]{2,4})?){0,5}', langues):
+            return False, ['Langues : des codes comme fr, en.']
+        lignes.append(f'Preferred-Languages: {", ".join(x.strip() for x in langues.split(","))}')
+    domaines = sorted({x for s in sites_presents() for x in domaines_de(lire(fichier_site(s)) or '') if not re.fullmatch(r'[\d.:]+', x)})
+    lignes += [f'Canonical: https://{x}/.well-known/security.txt' for x in domaines]
+    os.makedirs(SECU_DOSSIER, mode=0o755, exist_ok=True)
+    ecrire(SECU_FICHIER, '\n'.join(lignes) + '\n', 0o644)
+    ecrire(SECU_CONF, json.dumps({'actif': True, 'auto': bool(ch.get('auto')), 'champs': {**ch, 'contact': contacts}, 'par': par,
+                                  'date': maintenant()}, ensure_ascii=False, indent=1), 0o644)
+    # Le bloc (commun) le sert sur chaque site (une seule fois)
+    caddy = lire(CADDYFILE) or ''
+    if '/.well-known/security.txt' not in caddy:
+        nouveau = caddy.replace('(commun) {\n', '(commun) {\n\t# security.txt (RFC 9116) pour chaque site, page security.txt du panneau\n'
+                                f'\thandle /.well-known/security.txt {{\n\t\troot * /srv/sites/_commun\n\t\tfile_server\n\t}}\n'
+                                '\tredir /security.txt /.well-known/security.txt 301\n', 1)
+        if nouveau == caddy:
+            return False, ['Bloc (commun) introuvable dans le Caddyfile.']
+        appliquer_caddyfile(nouveau, 'security.txt')
+    return True, [f'security.txt publié sur {len(domaines)} domaine(s), valable jusqu’au {expire.date().isoformat()}.']
+
+
+def appliquer_ssl(d, par):
+    if not isinstance(d, dict):
+        return False, ['Demande mal formée.']
+    a = d.get('action')
+    if a == 'lire':
+        return True, ['Lu.']
+    if a == 'renouveler':
+        return ssl_renouveler(d, par)
+    if a in ('perso', 'automatique'):
+        return ssl_perso(d, par)
+    if a == 'email':
+        e = str(d.get('email', ''))
+        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[a-z]{2,}', e):
+            return False, ['Une adresse e-mail.']
+        caddy = lire(CADDYFILE) or ''
+        appliquer_caddyfile(re.sub(r'^(\s*)email\s+\S+\s*$', lambda m: f'{m.group(1)}email {e}', caddy, count=1, flags=re.M), 'Adresse des avis')
+        return True, [f'Les avis de Let’s Encrypt iront à {e}.']
+    if a == 'nom':
+        return tls_nom(d, par)
+    if a == 'postfix':
+        return tls_postfix(d, par)
+    if a == 'protocoles':
+        return tls_protocoles(d, par)
+    if a in ('securite_txt', 'retirer_securite_txt'):
+        return securite_txt({'action': 'retirer'} if a == 'retirer_securite_txt' else d, par)
+    return False, ['Action inconnue.']
+
+
 PHP_VU = []
+SSL_VU = []
 
 
 def traiter():
@@ -1743,14 +2150,20 @@ def traiter():
             continue
         if isinstance(demande.get('ip'), dict) and demande['ip'].get('action') == 'lire':
             continue  # simple relecture : ip.json est réécrit à la fin, pas de résultat à garder
+        if 'ssl' in demande:
+            SSL_VU.append(True)  # ssl.json réécrit à la fin
+            if isinstance(demande['ssl'], dict) and demande['ssl'].get('action') == 'lire':
+                continue
         if 'php' in demande:
             PHP_VU.append(True)  # php.json réécrit à la fin
             if isinstance(demande['php'], dict) and demande['php'].get('action') == 'lire':
                 continue
-        if 'httpd' in demande or 'ip' in demande or 'multi' in demande or 'php' in demande:
+        if 'httpd' in demande or 'ip' in demande or 'multi' in demande or 'php' in demande or 'ssl' in demande:
             try:
                 if 'httpd' in demande:
                     ok, messages = appliquer_httpd(demande.get('httpd'), demande.get('par'))
+                elif 'ssl' in demande:
+                    ok, messages = appliquer_ssl(demande.get('ssl'), demande.get('par'))
                 elif 'php' in demande:
                     ok, messages = appliquer_php_page(demande.get('php'), demande.get('par'), recharger)
                 elif 'multi' in demande:
@@ -1819,12 +2232,15 @@ def main():
             ecrire_httpd()
             ecrire_ip()
             ecrire_php()
+            ecrire_ssl()
             return
         resultats, recharger = traiter()
         ecrire_httpd()
         ecrire_ip()
         if PHP_VU or not os.path.exists(PHP_ETAT) or os.path.getmtime(PHP_ETAT) < time.time() - 600:
             ecrire_php()
+        if SSL_VU or not os.path.exists(SSL_ETAT) or os.path.getmtime(SSL_ETAT) < time.time() - 600:
+            ecrire_ssl()
         ecrire_etat(resultats)
         if recharger:
             rates = recharger_services(recharger)

@@ -12,6 +12,9 @@
         ['route' => 'ns', 'motif' => 'ns*', 'icone' => 'server', 'nom' => 'Serveurs de noms'],
         ['route' => 'multi', 'motif' => 'multi*', 'icone' => 'link', 'nom' => 'Configuration multi-serveur'],
         ['route' => 'ip', 'motif' => 'ip*', 'icone' => 'signal', 'nom' => 'Adresses IP'],
+        ['route' => 'ssl', 'motif' => 'ssl', 'icone' => 'lock-closed', 'nom' => 'Certificats SSL'],
+        ['route' => 'ssl.serveur', 'motif' => 'ssl.serveur*', 'icone' => 'shield-check', 'nom' => 'Certificat TLS du serveur'],
+        ['route' => 'ssl.securite', 'motif' => 'ssl.securite*', 'icone' => 'document-check', 'nom' => 'security.txt'],
     ];
     $pageReglages = request()->routeIs('reglages') ? (request()->route('page') ?? 'general') : null;
 @endphp

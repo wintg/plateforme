@@ -83,7 +83,7 @@ class MultiServeurTest extends TestCase
         $this->assertSame(['wintg-2', '51.15.20.30', '2001:4860:4860::8888', true], [$l[0]['nom'], $l[0]['ip4'], $l[0]['ip6'], $l[0]['zones']]);
         // « Pas encore » : lié, mais rien ne lui est envoyé
         $this->post('/multi-serveur', ['nom' => 'wintg-3', 'ip4' => '51.15.20.31', 'zones' => '0'])->assertRedirect('/multi-serveur');
-        $this->assertSame(['51.15.20.30', '2001:4860:4860::8888'], $this->demandes()[1]);
+        $this->assertEqualsCanonicalizing([['51.15.20.30', '2001:4860:4860::8888'], ['51.15.20.30', '2001:4860:4860::8888']], $this->demandes());
     }
 
     public function test_refus(): void

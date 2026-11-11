@@ -31,6 +31,13 @@ return [
         'lecture' => (float) env('PANNEAU_PHP_LECTURE', 8),
     ],
 
+    // Pages Certificats SSL, Certificat TLS du serveur et security.txt (écrit par wintg-reglages)
+    'ssl' => [
+        'etat' => env('PANNEAU_SSL_ETAT', '/srv/sites/wintg.org/donnees/ssl.json'),
+        'attente' => (float) env('PANNEAU_SSL_ATTENTE', 25),
+        'lecture' => (float) env('PANNEAU_SSL_LECTURE', 8),
+    ],
+
     // Page « Configuration httpd » : les sites de Caddy, écrits par wintg-reglages (mêmes demandes que les réglages)
     'httpd' => [
         'etat' => env('PANNEAU_HTTPD_ETAT', '/srv/sites/wintg.org/donnees/httpd.json'),
