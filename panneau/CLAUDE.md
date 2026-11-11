@@ -149,9 +149,11 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   l'API refuse l'IPv6, qui garde srv2142638.hstgr.cloud). Jamais d'autre nom inventé (wintg-fr1 et wintg.wintg.org supprimés le 11 nov.).
   /etc/hosts = 127.0.1.1 wintg (cloud-init ne le gère plus). TLS minimum des e-mails, essais `openssl s_client` (443 et 25).
   security.txt (RFC 9116) : fichier `/srv/sites/_commun/.well-known/security.txt` servi par un `handle` ajouté au bloc (commun) du
-  Caddyfile, Canonical = tous les domaines d'ici, réglages `/etc/wintg/security-txt.json`, prolongé tout seul (panneau:securite-txt,
-  5 h 25) ; rapport = chaque domaine du compte lu comme un visiteur (Memoire, 10 min). 11 nov. 2026 : www.wintg.org renouvelé pour
-  essai, e-mails passés en TLS 1.2 minimum, nom unique wintg.org appliqué ; security.txt PAS publié (à faire par l'utilisateur).
+  Caddyfile, PAS de Canonical (une seule fiche valable pour tous les sites, présents et futurs), première ligne sans rien d'interne,
+  réglages `/etc/wintg/security-txt.json`, prolongé tout seul (panneau:securite-txt, 5 h 25) ; vérification = seulement les sites de CE
+  serveur, lus comme un visiteur (Memoire, 10 min). « Demander un certificat » accepte les sous-domaines : un sous-domaine d'un de nos
+  domaines est créé tout seul dans le DNS (A + AAAA, jamais par-dessus un enregistrement existant), sans www. 11 nov. 2026 : www.wintg.org renouvelé pour
+  essai, e-mails passés en TLS 1.2 minimum, nom unique wintg.org appliqué ; security.txt publié à sa demande (contact@wintg.group, jusqu'au 10 nov. 2027).
 - **Adresses IP** (`/ip`, bouton « signal » dans la barre, `IpController`, `App\Support\Adresses`) : l'équivalent du gestionnaire d'IP de
   DirectAdmin. Adresses du serveur (IPv4, IPv6 : réseau, passerelle, domaines qui pointent ici) et leur **nom inverse** (PTR) changé
   par l'API Hostinger (`/api/vps/v1/virtual-machines/{id}/ptr/{idAdresse}`), « confirmé » si le nom pointe vers l'adresse (résolveur
