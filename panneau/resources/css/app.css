@@ -308,6 +308,19 @@
   .tuile-reglages.actif .tuile-resume { @apply text-black/55; }
 }
 
+/* Configuration httpd : liste des sites, code en lecture, éditeur avec numéros de ligne */
+@layer components {
+  .liste-httpd { @apply grid grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_1.5rem] items-center gap-4 px-5; }
+  .liste-httpd.tete { @apply border-b border-bord py-2.5 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase; }
+  .liste-httpd.ligne { @apply border-b border-bord py-3.5 transition last:border-b-0 hover:bg-carte; }
+  .badge-httpd { @apply inline-flex rounded-full border border-bord px-2.5 py-1 text-[0.72rem] whitespace-nowrap text-gris; }
+  .code-httpd { @apply max-h-[24rem] overflow-auto rounded-lg border border-bord bg-fond p-4 font-mono text-[0.78rem] leading-[1.35rem] text-gris; tab-size: 4; }
+  .editeur { @apply grid h-[34rem] grid-cols-[auto_minmax(0,1fr)] overflow-hidden rounded-lg border border-bord bg-fond transition focus-within:border-white/25; }
+  .editeur.faux { @apply border-rouge/50; }
+  .editeur-numeros { @apply overflow-hidden border-r border-bord py-3 pr-2.5 pl-3 text-right font-mono text-[0.78rem] leading-[1.35rem] whitespace-pre text-gris-2 select-none; }
+  .editeur textarea { @apply h-full w-full resize-none overflow-auto bg-transparent px-4 py-3 font-mono text-[0.78rem] leading-[1.35rem] whitespace-pre text-texte outline-none; tab-size: 4; }
+}
+
 /* Ordinateur seulement : iPad déguisé en Mac (repéré par app.js) */
 html.tablette .seulement-ordinateur { display: flex !important; }
 html.tablette .contenu-ordinateur { display: none !important; }

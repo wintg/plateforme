@@ -6,6 +6,7 @@
     $liens = [
         ['route' => 'tableau', 'motif' => 'tableau', 'icone' => 'squares-2x2', 'nom' => "Vue d'ensemble"],
         ['route' => 'admins', 'motif' => 'admins*', 'icone' => 'users', 'nom' => 'Administrateurs'],
+        ['route' => 'httpd', 'motif' => 'httpd*', 'icone' => 'globe-alt', 'nom' => 'Configuration httpd'],
     ];
     $pageReglages = request()->routeIs('reglages') ? (request()->route('page') ?? 'general') : null;
 @endphp

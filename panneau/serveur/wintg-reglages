@@ -696,6 +696,239 @@ def appliquer(valeurs):
     return not erreurs, erreurs or messages, recharger
 
 
+# ---------------------------------------------------------------- configuration httpd (Caddy, un fichier par site)
+
+SITES = '/etc/caddy/sites'
+HTTPD_ETAT = DONNEES + '/httpd.json'
+VERSIONS = '/var/lib/wintg/httpd-versions'
+CERTIFICATS = '/var/lib/caddy/.local/share/caddy/certificates'
+SITE_NOM = re.compile(r'[a-z0-9][a-z0-9.-]{0,200}')
+TAILLE_MAX = 49152
+# Services internes : jamais derrière un site (Caddy admin, Claude, MariaDB, Redis, CrowdSec, Monarx)
+INTERNES = re.compile(r'(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)?:(?:2019|7801|3306|6379|8080|6060|65529)\b')
+
+
+def fichier_site(site):
+    return f'{SITES}/{site}.caddy'
+
+
+def sites_presents():
+    try:
+        return sorted(n[:-6] for n in os.listdir(SITES) if n.endswith('.caddy') and SITE_NOM.fullmatch(n[:-6]))
+    except FileNotFoundError:
+        return []
+
+
+def adresses_de(contenu):
+    """Les adresses des blocs de site (« wintg.org { », « a.com, b.com { »), sans les blocs communs « (nom) »."""
+    adresses = []
+    for l in contenu.splitlines():
+        m = re.match(r'^([^\s#{(][^{]*?)\s*\{\s*$', l)
+        if m:
+            adresses += [a for a in re.split(r'[\s,]+', m.group(1).strip()) if a]
+    return adresses
+
+
+def domaines_de(contenu):
+    out = []
+    for a in adresses_de(contenu):
+        d = re.sub(r'^https?://', '', a).split('/')[0].split(':')[0].lower()
+        if d and re.fullmatch(r'[a-z0-9*][a-z0-9.*-]*\.[a-z]{2,}', d) and '*' not in d and d not in out:
+            out.append(d)
+    return out
+
+
+def analyser_site(contenu):
+    racine = re.search(r'^\s*root\s+(?:\S+\s+)?(/\S+)\s*$', contenu, re.M)
+    laravel = re.search(r'^\s*import\s+laravel\s+(\S+)\s+(\d\.\d)', contenu, re.M)
+    php = re.search(r'php(\d\.\d)-fpm\.sock', contenu)
+    if laravel:
+        genre = 'Laravel'
+    elif 'php_fastcgi' in contenu:
+        genre = 'Laravel' if racine and racine.group(1).rstrip('/').endswith('/public') else 'PHP'
+    elif re.search(r'^\s*reverse_proxy\b', contenu, re.M):
+        genre = 'Proxy'
+    elif re.search(r'^\s*file_server\b', contenu, re.M):
+        genre = 'Statique'
+    elif re.search(r'^\s*redir\b', contenu, re.M):
+        genre = 'Redirection'
+    else:
+        genre = 'Autre'
+    return {
+        'adresses': adresses_de(contenu),
+        'type': genre,
+        'php': laravel.group(2) if laravel else php.group(1) if php else '8.4' if 'panneau.sock' in contenu else None,
+        'racine': laravel.group(1) if laravel else racine.group(1) if racine else None,
+    }
+
+
+def fin_certificat(domaine):
+    for chemin in sorted(__import__('glob').glob(f'{CERTIFICATS}/*/{domaine}/{domaine}.crt')):
+        m = re.search(r'notAfter=(.+)$', sortie(['openssl', 'x509', '-enddate', '-noout', '-in', chemin]))
+        if m:
+            try:
+                return datetime.strptime(m.group(1).strip(), '%b %d %H:%M:%S %Y %Z').replace(tzinfo=timezone.utc).isoformat()
+            except ValueError:
+                pass
+    return None
+
+
+def versions_de(site):
+    try:
+        return json.loads(lire(f'{VERSIONS}/{site}/index.json') or '[]')
+    except ValueError:
+        return []
+
+
+def garder_version(site, contenu, par):
+    """L'ancienne configuration est gardée (10 dernières), pour pouvoir la remettre depuis le panneau."""
+    dossier = f'{VERSIONS}/{site}'
+    os.makedirs(dossier, mode=0o700, exist_ok=True)
+    vid = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
+    ecrire(f'{dossier}/{vid}.caddy', contenu, 0o600)
+    index = [v for v in versions_de(site) if v.get('id') != vid]
+    index.insert(0, {'id': vid, 'date': maintenant(), 'par': str(par or '')[:60], 'taille': len(contenu)})
+    for v in index[10:]:
+        try:
+            os.unlink(f'{dossier}/{v["id"]}.caddy')
+        except OSError:
+            pass
+    ecrire(f'{dossier}/index.json', json.dumps(index[:10], ensure_ascii=False), 0o600)
+
+
+def gardes(contenu):
+    """Règles en plus de la vérification de Caddy (les mêmes que le panneau)."""
+    refus = []
+    for n, l in enumerate(contenu.splitlines(), 1):
+        s = l.strip()
+        if not s or s.startswith('#'):
+            continue
+        if re.match(r'root(\s|$)', s):
+            chemin = s.split()[-1]
+            if not chemin.startswith('/srv/sites/') or '..' in chemin or '{' in chemin:
+                refus.append(f'ligne {n} : le dossier d\'un site doit être dans /srv/sites/')
+        m = re.match(r'import\s+(\S+)', s)
+        if m and not re.fullmatch(r'[a-z0-9_-]+', m.group(1)):
+            refus.append(f'ligne {n} : seulement les blocs communs (import commun, import laravel…)')
+        if INTERNES.search(s):
+            refus.append(f'ligne {n} : un service interne du serveur ne peut pas être ouvert sur un site')
+    if not adresses_de(contenu):
+        refus.append('aucun bloc de site (« domaine.com { … } »)')
+    return refus[:5]
+
+
+def valider_caddy(site, contenu):
+    """Teste toute la configuration de Caddy avec le nouveau fichier, dans une copie (rien n'est touché)."""
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix='wintg-httpd-') as tmp:
+        os.makedirs(f'{tmp}/sites')
+        for s in sites_presents():
+            shutil.copy2(fichier_site(s), f'{tmp}/sites/{s}.caddy')
+        with open(f'{tmp}/sites/{site}.caddy', 'w', encoding='utf-8') as f:
+            f.write(contenu)
+        with open(f'{tmp}/Caddyfile', 'w', encoding='utf-8') as f:
+            f.write((lire(CADDYFILE) or '').replace(f'{SITES}/', f'{tmp}/sites/'))
+        r = subprocess.run(['caddy', 'validate', '--config', f'{tmp}/Caddyfile', '--adapter', 'caddyfile'],
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode == 0:
+            return None
+        lignes = [l for l in (r.stderr or r.stdout).replace(f'{tmp}/sites/', f'{SITES}/').replace(f'{tmp}/', '/etc/caddy/').splitlines()
+                  if l.strip() and not l.lstrip().startswith('{"level":"info"')]
+        dernier = lignes[-1] if lignes else 'configuration refusée'
+        try:
+            dernier = json.loads(dernier).get('msg', dernier)  # Caddy écrit ses erreurs en JSON
+        except (ValueError, AttributeError):
+            m = re.search(r'Error: (.*)$', dernier)
+            dernier = m.group(1) if m else dernier
+        dernier = re.sub(r'^adapting config using caddyfile: ', '', dernier)
+        # « /etc/caddy/sites/x.caddy:30: unrecognized directive » -> « ligne 30 : unrecognized directive »
+        dernier = re.sub(rf'^{re.escape(SITES)}/{re.escape(site)}\.caddy:(\d+):?\s*', r'ligne \1 : ', dernier)
+        return dernier[:300]
+
+
+def code_http(domaine):
+    v = sortie(['curl', '-sk', '--resolve', f'{domaine}:443:127.0.0.1', '--max-time', '6', '-o', '/dev/null',
+                '-w', '%{http_code}', f'https://{domaine}/'])
+    return int(v) if v.isdigit() else 0
+
+
+def repond(code):
+    return 100 <= code < 500
+
+
+def appliquer_httpd(d, par):
+    """Vérifie (et applique si ce n'est pas un essai) la configuration d'un site. Renvoie (ok, messages)."""
+    if not isinstance(d, dict) or set(d) - {'site', 'contenu', 'essai', 'version'}:
+        return False, ['Demande mal formée.']
+    site = d.get('site')
+    if not isinstance(site, str) or not SITE_NOM.fullmatch(site) or site not in sites_presents():
+        return False, ['Site inconnu.']
+    if 'version' in d:
+        vid = d['version']
+        if not isinstance(vid, str) or not re.fullmatch(r'\d{8}-\d{6}', vid) or vid not in [v.get('id') for v in versions_de(site)]:
+            return False, ['Version inconnue.']
+        contenu = lire(f'{VERSIONS}/{site}/{vid}.caddy') or ''
+    else:
+        contenu = d.get('contenu')
+        if not isinstance(contenu, str):
+            return False, ['Configuration vide.']
+    contenu = contenu.replace('\r\n', '\n').replace('\r', '\n')
+    if '\x00' in contenu or len(contenu.encode('utf-8')) > TAILLE_MAX:
+        return False, ['Configuration trop longue (48 Ko au plus).']
+    contenu = contenu.rstrip('\n') + '\n'
+    refus = gardes(contenu)
+    if refus:
+        return False, refus
+    erreur = valider_caddy(site, contenu)
+    if erreur:
+        return False, [f'Caddy refuse : {erreur}']
+    if d.get('essai') is True:
+        return True, ['Configuration valide : Caddy l\'accepte.']
+
+    ancien = lire(fichier_site(site)) or ''
+    if ancien == contenu:
+        return True, ['Rien n\'a changé.']
+    # Les domaines qui répondent avant le changement doivent encore répondre après (le panneau aussi)
+    a_verifier = [x for x in dict.fromkeys(domaines_de(ancien) + ['wintg.org']) if repond(code_http(x))][:8]
+    ecrire(fichier_site(site), contenu)
+    try:
+        lancer(['systemctl', 'reload', 'caddy'], 'Caddy')
+        time.sleep(1)
+        muets = [x for x in a_verifier if not repond(code_http(x))]
+        if muets:
+            raise Erreur('ne répond plus : ' + ', '.join(muets[:3]))
+    except Erreur as e:
+        ecrire(fichier_site(site), ancien)
+        subprocess.run(['systemctl', 'reload', 'caddy'], capture_output=True, timeout=120, check=False)
+        return False, [f'{e} - l\'ancienne configuration est remise.']
+    garder_version(site, ancien, par)
+    nouveaux = [x for x in domaines_de(contenu) if x not in domaines_de(ancien)]
+    messages = [('Version remise' if 'version' in d else 'Configuration appliquée') + f' : {site} (Caddy rechargé, sites vérifiés)']
+    if nouveaux:
+        messages.append('Nouveau domaine : son certificat arrive dans quelques minutes (' + ', '.join(nouveaux[:3]) + ')')
+    return True, messages
+
+
+def ecrire_httpd():
+    sites = []
+    for s in sites_presents():
+        contenu = lire(fichier_site(s)) or ''
+        try:
+            modifie = datetime.fromtimestamp(os.stat(fichier_site(s)).st_mtime, timezone.utc).isoformat(timespec='seconds')
+        except OSError:
+            modifie = None
+        sites.append({'site': s, 'contenu': contenu, 'modifie': modifie, **analyser_site(contenu),
+                      'certificats': {d: fin_certificat(d) for d in domaines_de(contenu)[:10]},
+                      'versions': versions_de(s)})
+    etat = {'date': maintenant(), 'caddy': (sortie(['caddy', 'version']).split() or [''])[0] or None,
+            'commun': lire(CADDYFILE) or '', 'sites': sites}
+    ecrire(HTTPD_ETAT, json.dumps(etat, ensure_ascii=False, indent=1), 0o640)
+    try:
+        os.chown(HTTPD_ETAT, 0, __import__('grp').getgrnam('panneau').gr_gid)
+    except (KeyError, OSError):
+        pass
+
+
 def lire_demande(chemin):
     fd = os.open(chemin, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
@@ -739,8 +972,15 @@ def traiter():
         if not isinstance(demande, dict):
             resultats.append({'id': m.group(1), 'ok': False, 'messages': ['Demande illisible.'], 'date': maintenant()})
             continue
-        ok, messages, r = appliquer(demande.get('valeurs'))
-        recharger += r
+        if 'httpd' in demande:
+            try:
+                ok, messages = appliquer_httpd(demande.get('httpd'), demande.get('par'))
+            except Exception as e:  # noqa: BLE001
+                traceback.print_exc()
+                ok, messages = False, [f'Erreur inattendue ({type(e).__name__})']
+        else:
+            ok, messages, r = appliquer(demande.get('valeurs'))
+            recharger += r
         resultats.append({'id': m.group(1), 'ok': ok, 'messages': messages, 'date': maintenant()})
     return resultats, recharger
 
@@ -792,8 +1032,10 @@ def main():
         fcntl.flock(v, fcntl.LOCK_EX)
         if '--etat' in sys.argv:
             ecrire_etat([])
+            ecrire_httpd()
             return
         resultats, recharger = traiter()
+        ecrire_httpd()
         ecrire_etat(resultats)
         if recharger:
             rates = recharger_services(recharger)

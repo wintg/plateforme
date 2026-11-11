@@ -234,6 +234,53 @@ Alpine.data('bulle', () => ({
     fermer() { this.ouvert = false; },
 }));
 
+// Éditeur de la configuration httpd : numéros de ligne, Tab = tabulation, Ctrl+S = enregistrer, « modifiée »
+Alpine.data('editeur', () => ({
+    modifie: false,
+    enCours: '',
+    original: '',
+    get occupe() { return this.enCours !== ''; },
+    get verif() { return this.enCours === 'verif'; },
+    get pasVerif() { return this.enCours !== 'verif'; },
+    get enreg() { return this.enCours === 'enreg'; },
+    get pasEnreg() { return this.enCours !== 'enreg'; },
+    init() {
+        this.original = this.$refs.texte.defaultValue;
+        this.numeroter();
+        this.modifie = this.$refs.texte.value !== this.original;
+    },
+    numeroter() {
+        const n = this.$refs.texte.value.split('\n').length;
+        let t = '';
+        for (let i = 1; i <= n; i++) t += i + '\n';
+        this.$refs.numeros.textContent = t;
+        this.defiler();
+    },
+    saisir() {
+        this.numeroter();
+        this.modifie = this.$refs.texte.value !== this.original;
+    },
+    defiler() { this.$refs.numeros.scrollTop = this.$refs.texte.scrollTop; },
+    touche(e) {
+        if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            const t = this.$refs.texte;
+            t.setRangeText('\t', t.selectionStart, t.selectionEnd, 'end');
+            this.saisir();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            if (!this.occupe) this.$el.closest('form').requestSubmit(this.$refs.enregistrer);
+        }
+    },
+    envoyer(e) {
+        if (this.occupe) { e.preventDefault(); return; }
+        // Sans bouton précis, c'est une simple vérification (jamais un enregistrement par erreur)
+        const enregistrer = !!(e.submitter && e.submitter.dataset.essai === '0');
+        this.$refs.essai.value = enregistrer ? '0' : '1';
+        this.enCours = enregistrer ? 'enreg' : 'verif';
+    },
+}));
+
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente
 Alpine.data('envoi', () => ({
     envoi: false,

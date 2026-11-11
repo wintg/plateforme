@@ -66,6 +66,15 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   (php-fpm -t, caddy validate, apt-config, fail2ban-client -t, crowdsec -t, postfix check), remet l'ancien fichier en cas d'échec, recharge, et écrit `donnees/reglages.json`
   (valeurs, infos, 20 derniers résultats) ; le panneau attend la réponse 25 s au plus. Fichiers : `/etc/wintg/sante.conf`,
   `/etc/wintg/sauvegarde.conf` (lus par wintg-sante et wintg-sauvegarde), ajouts `*.timer.d/reglages.conf`.
+- **Configuration httpd** (`/httpd`, `/httpd/{site}`, bouton globe dans la barre, `HttpdController`, `App\Support\Httpd`) : l'équivalent de
+  « Configuration HTTPD personnalisée » de DirectAdmin pour Caddy (un fichier par site dans `/etc/caddy/sites/*.caddy`). Le panneau ne
+  lit pas /etc : `wintg-reglages` écrit `donnees/httpd.json` (sites, contenu, type, PHP, dossier, certificats, versions, Caddyfile commun
+  en lecture seule). Éditeur (composant `editeur` : numéros de ligne, Tab, Ctrl+S, « Modifiée ») ; « Vérifier » = essai (copie de toute
+  la config + `caddy validate`, rien n'est touché), « Enregistrer » = demande `{"httpd": {...}}` : règles (`gardes`, mêmes en PHP et
+  Python : `root` dans /srv/sites, `import` de blocs communs seulement, jamais 2019/7801/3306/6379/8080/6060/65529), validation, écriture,
+  `systemctl reload caddy`, contrôle que les domaines qui répondaient avant (et wintg.org) répondent encore, sinon ancienne version
+  remise. Les 10 versions précédentes : `/var/lib/wintg/httpd-versions/<site>/` (bouton « Remettre », mêmes contrôles). Sans bouton
+  précis, c'est une vérification (`essai` = 1) ; `trimStrings` exclut `contenu`. Le panneau attend 45 s au plus.
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
   base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

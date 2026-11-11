@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['session.limitee' => \App\Http\Middleware\SessionLimitee::class]);
         $middleware->web(append: [\App\Http\Middleware\OrdinateurSeulement::class]);
+        // La configuration httpd garde ses espaces et ses tabulations (début et fin compris)
+        $middleware->trimStrings(except: ['contenu']);
         $middleware->redirectGuestsTo(fn () => route('connexion'));
         $middleware->redirectUsersTo(fn () => route('tableau'));
     })

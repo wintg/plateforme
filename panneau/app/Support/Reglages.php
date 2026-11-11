@@ -309,13 +309,19 @@ class Reglages
      */
     public static function demander(array $valeurs, User $par): ?string
     {
+        return self::deposer(['valeurs' => $valeurs], $par);
+    }
+
+    /** Dépose une demande pour wintg-reglages (réglages ou configuration httpd). Renvoie son identifiant, ou null. */
+    public static function deposer(array $demande, User $par): ?string
+    {
         $dossier = (string) config('panneau.reglages.demandes');
         if (! is_dir($dossier) || ! is_writable($dossier)) {
             return null;
         }
         $id = (string) Str::uuid();
         $brouillon = storage_path('app/reglages-'.$id.'.tmp');
-        $json = json_encode(['valeurs' => $valeurs, 'par' => $par->username, 'date' => now()->toIso8601String()], JSON_UNESCAPED_UNICODE);
+        $json = json_encode($demande + ['par' => $par->username, 'date' => now()->toIso8601String()], JSON_UNESCAPED_UNICODE);
         if (@file_put_contents($brouillon, $json, LOCK_EX) === false || ! @rename($brouillon, $dossier.'/'.$id.'.json')) {
             @unlink($brouillon);
 
@@ -338,9 +344,9 @@ class Reglages
     }
 
     /** Attend la réponse du serveur (quelques secondes d'habitude). */
-    public static function attendre(string $id): ?array
+    public static function attendre(string $id, ?float $secondes = null): ?array
     {
-        $fin = microtime(true) + (float) config('panneau.reglages.attente', 25);
+        $fin = microtime(true) + ($secondes ?? (float) config('panneau.reglages.attente', 25));
         do {
             clearstatcache();
             if ($r = self::resultat($id)) {

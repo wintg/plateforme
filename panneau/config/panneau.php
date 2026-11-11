@@ -10,4 +10,11 @@ return [
         'etat' => env('PANNEAU_REGLAGES_ETAT', '/srv/sites/wintg.org/donnees/reglages.json'),
         'attente' => (float) env('PANNEAU_REGLAGES_ATTENTE', 25),
     ],
+
+    // Page « Configuration httpd » : les sites de Caddy, écrits par wintg-reglages (mêmes demandes que les réglages)
+    'httpd' => [
+        'etat' => env('PANNEAU_HTTPD_ETAT', '/srv/sites/wintg.org/donnees/httpd.json'),
+        // Vérifier, recharger Caddy puis contrôler que les sites répondent : un peu plus long qu'un réglage
+        'attente' => (float) env('PANNEAU_HTTPD_ATTENTE', 45),
+    ],
 ];

@@ -4,6 +4,7 @@ use App\Http\Controllers\AdministrateurController;
 use App\Http\Controllers\ClaudeController;
 use App\Http\Controllers\CompteController;
 use App\Http\Controllers\ConnexionController;
+use App\Http\Controllers\HttpdController;
 use App\Http\Controllers\ReglagesController;
 use App\Http\Controllers\TableauController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,12 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
     Route::post('/administrateurs/{user}/basculer', [AdministrateurController::class, 'basculer'])->name('admins.basculer');
     Route::delete('/administrateurs/{user}', [AdministrateurController::class, 'supprimer'])->name('admins.supprimer');
 
+    Route::get('/httpd', [HttpdController::class, 'index'])->name('httpd');
+    Route::get('/httpd/{site}', [HttpdController::class, 'afficher'])->where('site', '[a-z0-9][a-z0-9.-]*')->name('httpd.site');
+    Route::post('/httpd/{site}', [HttpdController::class, 'enregistrer'])->where('site', '[a-z0-9][a-z0-9.-]*')
+        ->middleware('throttle:20,1,httpd')->name('httpd.enregistrer');
+    Route::post('/httpd/{site}/versions/{version}', [HttpdController::class, 'restaurer'])
+        ->where(['site' => '[a-z0-9][a-z0-9.-]*', 'version' => '\d{8}-\d{6}'])->middleware('throttle:20,1,httpd')->name('httpd.restaurer');
     Route::get('/reglages/{page?}', [ReglagesController::class, 'afficher'])->where('page', '[a-z]+')->name('reglages');
     Route::post('/reglages/{groupe}', [ReglagesController::class, 'enregistrer'])->where('groupe', '[a-z-]+')
         ->middleware('throttle:20,1,reglages')->name('reglages.enregistrer');
