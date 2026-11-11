@@ -281,6 +281,23 @@ Alpine.data('editeur', () => ({
     },
 }));
 
+// Fenêtre « Jetons disponibles » (Configuration httpd) : un clic ajoute le jeton dans l'éditeur, à l'endroit du curseur
+Alpine.data('jetons', () => ({
+    init() {
+        this.$el.addEventListener('click', (e) => { if (e.target === this.$el) this.$el.close(); });
+    },
+    fermer() { this.$el.closest('dialog').close(); },
+    inserer(e) {
+        const jeton = e.currentTarget.dataset.jeton;
+        const t = document.getElementById('editeur-texte');
+        this.$el.closest('dialog').close();
+        if (!t || !jeton) return;
+        t.focus();
+        t.setRangeText(jeton, t.selectionStart, t.selectionEnd, 'end');
+        t.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+}));
+
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente
 Alpine.data('envoi', () => ({
     envoi: false,

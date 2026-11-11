@@ -59,11 +59,14 @@
                     <p class="mt-0.5 truncate font-mono text-[0.74rem] text-gris">/etc/caddy/sites/{{ $s['site'] }}.caddy</p>
                 </div>
                 <span x-show="modifie" x-cloak class="shrink-0 rounded-full border border-[#d97757]/40 px-2.5 py-1 text-[0.72rem] text-[#e9a58c]">Modifiée, pas encore enregistrée</span>
+                <button type="button" x-on:click="ouvrir" data-cible="jetons" class="bouton bouton-petit shrink-0">
+                    <x-heroicon-o-variable class="size-4" /> Jetons disponibles
+                </button>
             </div>
 
             <div class="editeur {{ $errors->has('contenu') ? 'faux' : '' }}">
                 <div x-ref="numeros" class="editeur-numeros" aria-hidden="true"></div>
-                <textarea x-ref="texte" name="contenu" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"
+                <textarea x-ref="texte" id="editeur-texte" name="contenu" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"
                           x-on:input="saisir" x-on:scroll="defiler" x-on:keydown="touche" aria-label="Configuration du site">{{ old('contenu', $s['contenu'] ?? '') }}</textarea>
             </div>
 
@@ -148,4 +151,32 @@
         </section>
     </div>
 </div>
+
+{{-- Les jetons qu'on peut écrire dans la configuration : un clic l'ajoute à l'endroit du curseur --}}
+<dialog id="jetons" x-data="jetons" class="fenetre fenetre-large">
+    <div class="flex items-start gap-3">
+        <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-bord bg-carte text-gris">
+            <x-heroicon-o-variable class="size-[1.1rem]" />
+        </span>
+        <div class="min-w-0 flex-1">
+            <h2 class="text-[1.1rem] font-semibold tracking-tight">Jetons disponibles</h2>
+            <p class="mt-0.5 text-[0.82rem] text-gris">Cliquez sur un jeton pour l’ajouter dans l’éditeur, à l’endroit du curseur.</p>
+        </div>
+        <button type="button" x-on:click="fermer" class="bouton bouton-petit shrink-0">Fermer</button>
+    </div>
+    <div class="mt-5 flex max-h-[30rem] flex-col gap-5 overflow-y-auto pr-1">
+        @foreach ($jetons as $groupe => $liste)
+            <div class="flex flex-col gap-1">
+                <p class="mb-1 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase">{{ $groupe }}</p>
+                @foreach ($liste as [$jeton, $description])
+                    <button type="button" class="jeton" x-on:click="inserer" data-jeton="{{ $jeton }}">
+                        <code class="jeton-code">{{ $jeton }}</code>
+                        <span class="min-w-0 truncate text-[0.78rem] text-gris">{{ $description }}</span>
+                        <x-heroicon-o-plus class="ml-auto size-4 shrink-0 text-gris-2" />
+                    </button>
+                @endforeach
+            </div>
+        @endforeach
+    </div>
+</dialog>
 @endsection

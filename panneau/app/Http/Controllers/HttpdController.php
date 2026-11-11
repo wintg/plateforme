@@ -32,7 +32,10 @@ class HttpdController extends Controller
         $s = Httpd::site($site, $etat);
         abort_unless($s, 404);
 
-        return view('httpd.site', ['s' => $s, 'etat' => $etat, 'lu' => Carbon::parse($etat['date'])]);
+        return view('httpd.site', [
+            's' => $s, 'etat' => $etat, 'lu' => Carbon::parse($etat['date']),
+            'jetons' => Httpd::jetons($s, (array) (Reglages::etat()['infos']['php'] ?? [])),
+        ]);
     }
 
     /** « Vérifier » (essai, rien n'est changé) ou « Enregistrer ». */

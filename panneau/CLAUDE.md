@@ -75,6 +75,8 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   `systemctl reload caddy`, contrôle que les domaines qui répondaient avant (et wintg.org) répondent encore, sinon ancienne version
   remise. Les 10 versions précédentes : `/var/lib/wintg/httpd-versions/<site>/` (bouton « Remettre », mêmes contrôles). Sans bouton
   précis, c'est une vérification (`essai` = 1) ; `trimStrings` exclut `contenu`. Le panneau attend 45 s au plus.
+  Bouton « Jetons disponibles » : fenêtre (`Httpd::jetons`, composant `jetons`) avec les valeurs du site, les blocs communs,
+  des lignes prêtes et les variables de Caddy ; un clic ajoute le jeton dans l'éditeur, à l'endroit du curseur.
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
   base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

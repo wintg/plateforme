@@ -88,6 +88,55 @@ class Httpd
         return array_slice($refus, 0, 5);
     }
 
+    /**
+     * Les jetons qu'on peut écrire dans la configuration d'un site (fenêtre « Jetons disponibles ») :
+     * [groupe => [[jeton, description], …]]. Les valeurs de ce site sont remplies.
+     */
+    public static function jetons(array $site, array $php = []): array
+    {
+        $domaine = collect($site['adresses'] ?? [])->first(fn ($a) => ! str_starts_with($a, 'www.')) ?? ($site['site'] ?? 'domaine.com');
+        $racine = $site['racine'] ?? '/srv/sites/'.$domaine.'/public';
+        $php = $php ?: ['8.4', '8.3'];
+        $version = $site['php'] ?? $php[0];
+
+        $ceSite = [];
+        foreach ($site['adresses'] ?? [] as $a) {
+            $ceSite[] = [$a, 'Adresse de ce site'];
+        }
+        $ceSite[] = [$racine, 'Dossier public du site'];
+        foreach ($php as $v) {
+            $ceSite[] = ["unix//run/php/php{$v}-fpm.sock", "PHP $v (réserve des sites)"];
+        }
+
+        return [
+            'Ce site' => $ceSite,
+            'Blocs communs' => [
+                ['import commun', 'Compression, en-têtes de sécurité (HSTS, nosniff…), journal des visites'],
+                ["import laravel $racine $version", 'Site Laravel complet (PHP '.$version.')'],
+            ],
+            'Lignes prêtes' => [
+                ["redir https://$domaine{uri} permanent", 'Envoyer les visiteurs vers un autre domaine'],
+                ["root * $racine", 'Dossier des fichiers du site'],
+                ["php_fastcgi unix//run/php/php{$version}-fpm.sock", 'Faire tourner le PHP'],
+                ['file_server', 'Servir les fichiers (images, CSS…)'],
+                ['reverse_proxy 127.0.0.1:3000', 'Passer à une application (Node, Docker) sur ce port'],
+                ['header X-Frame-Options "DENY"', 'Ajouter un en-tête de réponse'],
+                ['respond "Bientôt en ligne" 503', 'Page d’attente (maintenance)'],
+            ],
+            'Variables de Caddy (remplies à chaque visite)' => [
+                ['{host}', 'Le domaine demandé, ex. '.$domaine],
+                ['{uri}', 'Le chemin et les paramètres, ex. /page?x=1'],
+                ['{path}', 'Le chemin seul, ex. /page'],
+                ['{query}', 'Les paramètres seuls, ex. x=1'],
+                ['{scheme}', 'http ou https'],
+                ['{method}', 'GET, POST…'],
+                ['{remote_host}', 'L’adresse IP du visiteur'],
+                ['{http.request.header.User-Agent}', 'Un en-tête de la demande (remplacer User-Agent)'],
+                ['{time.now.year}', 'L’année en cours'],
+            ],
+        ];
+    }
+
     /** « 1,4 Ko » */
     public static function taille(int $octets): string
     {

@@ -80,6 +80,10 @@ class HttpdTest extends TestCase
             ->assertSee('Configuration Caddy')->assertSee('/etc/caddy/sites/wintg.org.caddy')
             ->assertSee('php_fastcgi unix//run/php/panneau.sock')->assertSee('Versions précédentes')
             ->assertSee('/httpd/wintg.org/versions/20261111-032259')->assertSee('Remplacée par Wintg');
+        $this->get('/httpd/wintg.org')->assertSee('Jetons disponibles')
+            ->assertSee('data-jeton="import laravel /srv/sites/wintg.org/app/public 8.4"', false)
+            ->assertSee('data-jeton="unix//run/php/php8.3-fpm.sock"', false)
+            ->assertSee('data-jeton="redir https://wintg.org{uri} permanent"', false)->assertSee('{remote_host}');
         $this->get('/httpd/inconnu.com')->assertNotFound();
         $this->post('/httpd/inconnu.com', ['contenu' => self::CONTENU])->assertNotFound();
     }
