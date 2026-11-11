@@ -31,6 +31,17 @@
             </div>
         </div>
         <div class="flex shrink-0 items-center gap-2 text-[0.72rem]">
+            @if ($lignes !== null && $plan)
+                {{-- « Mettre sur ce serveur » : @, www et * pointent ici ; les e-mails ne bougent pas. Le détail est dans la confirmation. --}}
+                @php $etapes = array_map(fn ($e) => Dns::decrirePlan($e), $plan); @endphp
+                <button type="button" class="bouton bouton-blanc mr-1" x-on:click="confirmer" @disabled(! $chezHostinger)
+                        data-action="{{ route('dns.ceServeur', $domaine) }}" data-methode="POST"
+                        data-titre="Mettre {{ Dns::lisible($domaine) }} sur ce serveur ?"
+                        data-texte="{{ $siteCaddy ? '' : 'Attention : aucun site n’existe encore pour ce domaine sur ce serveur, les visiteurs verront une erreur tant qu’il n’est pas créé. ' }}{{ implode(' · ', $etapes) }}. TTL 5 min. Les e-mails ne changent pas, et Hostinger garde une sauvegarde de la zone pour revenir en arrière."
+                        data-bouton="Mettre sur ce serveur" @unless ($siteCaddy) data-danger="1" @endunless>
+                    <x-heroicon-o-arrow-right-end-on-rectangle class="size-4" /> Mettre sur ce serveur
+                </button>
+            @endif
             <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 {{ $chezHostinger ? 'border-[#1d3a29] bg-[#0e1b13] text-[#c9f5da]' : 'border-[#d97757]/40 text-[#e9a58c]' }}">
                 <span class="size-[0.4rem] rounded-full {{ $chezHostinger ? 'bg-vert' : 'bg-[#e9a58c]' }}"></span>
                 {{ $chezHostinger ? 'Zone active chez Hostinger' : 'Serveurs DNS ailleurs' }}
@@ -45,44 +56,6 @@
             @endif
         </div>
     </div>
-
-    {{-- « Mettre sur ce serveur » : le site (@, www, *) pointe ici en un clic ; les e-mails ne bougent pas --}}
-    @if ($lignes !== null && $plan)
-        @php
-            $ici = $ailleurs === [$ip['A']];
-            $etapes = array_map(fn ($e) => Dns::decrirePlan($e), $plan);
-        @endphp
-        <section class="carte flex items-center gap-5">
-            <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-bord bg-carte text-texte">
-                <x-heroicon-o-arrow-right-end-on-rectangle class="size-[1.3rem]" />
-            </span>
-            <div class="min-w-0 flex-1">
-                <h2 class="text-[0.95rem] font-semibold">{{ $ici ? 'Presque sur ce serveur' : 'Ce domaine n’est pas sur ce serveur' }}</h2>
-                <p class="mt-0.5 truncate text-[0.78rem] text-gris">
-                    {{ $ici ? 'Il reste à compléter :' : 'Il pointe vers '.($ailleurs ? implode(', ', $ailleurs) : 'aucune adresse').'. Ce bouton change :' }}
-                    {{ count($plan) }} enregistrement(s), TTL 5 min. Les e-mails ne bougent pas.
-                </p>
-                <div class="mt-2.5 flex flex-wrap gap-1.5">
-                    @foreach ($etapes as $e)
-                        <span class="badge-httpd font-mono">{{ $e }}</span>
-                    @endforeach
-                </div>
-                @unless ($siteCaddy)
-                    <p class="mt-2.5 flex items-center gap-1.5 text-[0.74rem] text-[#e9a58c]">
-                        <x-heroicon-o-exclamation-triangle class="size-4 shrink-0" />
-                        Aucun site n’existe encore pour ce domaine dans Configuration httpd : les visiteurs verront une erreur tant qu’il n’est pas créé.
-                    </p>
-                @endunless
-            </div>
-            <button type="button" class="bouton bouton-blanc shrink-0" x-on:click="confirmer" @disabled(! $chezHostinger)
-                    data-action="{{ route('dns.ceServeur', $domaine) }}" data-methode="POST"
-                    data-titre="Mettre {{ Dns::lisible($domaine) }} sur ce serveur ?"
-                    data-texte="{{ $siteCaddy ? '' : 'Attention : aucun site n’existe encore pour ce domaine sur ce serveur, les visiteurs verront une erreur tant qu’il n’est pas créé. ' }}{{ implode(' · ', $etapes) }}. Les e-mails ne changent pas, et Hostinger garde une sauvegarde de la zone pour revenir en arrière."
-                    data-bouton="Mettre sur ce serveur" @unless ($siteCaddy) data-danger="1" @endunless>
-                <x-heroicon-o-arrow-right-end-on-rectangle class="size-4" /> Mettre sur ce serveur
-            </button>
-        </section>
-    @endif
 
     @unless ($chezHostinger)
         <div class="flex items-center gap-3 rounded-xl border border-[#d97757]/30 bg-[#1b130e] px-4 py-3 text-[0.82rem] text-[#f1c3b0]">

@@ -85,7 +85,7 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   Chez Hostinger un groupe = nom + type : on renvoie toujours le groupe entier (`overwrite: true`, après `/validate`) ou DELETE
   `{"filters":[{name,type}]}` s'il devient vide. TXT stockés entre guillemets (affichés sans), noms d'hôtes avec point final.
   Règles en plus (Hostinger ne les vérifie pas) : un CNAME seul sur son nom, jamais à la racine (ALIAS), pas de NS sur @, pas de SOA.
-  « Mettre sur ce serveur » / « Mettre ici » (`ceServeur`, `Dns::plan`) : A et AAAA de @, www (CNAME vers le domaine, ou A/AAAA
+  « Mettre sur ce serveur » (bouton seul dans l'en-tête, sans cadre ; détail dans la confirmation) / « Mettre ici » (`ceServeur`, `Dns::plan`) : A et AAAA de @, www (CNAME vers le domaine, ou A/AAAA
   s'il en avait) et * s'il existe pointent ici, TTL 5 min ; un ALIAS sur @ est retiré ; JAMAIS les e-mails (MX, mail…). Tout est
   validé par Hostinger avant la 1re écriture. Colonne « Site hébergé » = adresses vues par tout le monde (`dns_get_record`, 5 min).
   Si aucun site Caddy n'a ce domaine, la confirmation prévient (bouton rouge) : les visiteurs verraient une erreur.

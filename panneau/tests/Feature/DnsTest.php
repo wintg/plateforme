@@ -198,7 +198,7 @@ class DnsTest extends TestCase
             ['name' => 'mail', 'records' => [['content' => $vieux, 'is_disabled' => false]], 'ttl' => 14400, 'type' => 'A'],
             ['name' => '@', 'records' => [['content' => '10 mail.wintg.org.', 'is_disabled' => false]], 'ttl' => 14400, 'type' => 'MX'],
         ];
-        $this->get('/dns/wintg.org')->assertOk()->assertSee('n’est pas sur ce serveur')->assertSee('Mettre sur ce serveur')
+        $this->get('/dns/wintg.org')->assertOk()->assertDontSee('n’est pas sur ce serveur')->assertSee('Mettre sur ce serveur')
             ->assertSee('A @ : 72.61.231.11 → 2.24.63.55')->assertSee('CNAME www : rien → wintg.org.')->assertSee('A * : 72.61.231.11 → 2.24.63.55');
 
         $this->post('/dns/wintg.org/ce-serveur')->assertRedirect('/dns/wintg.org')->assertSessionHas('toast');
