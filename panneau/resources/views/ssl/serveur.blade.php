@@ -93,11 +93,14 @@
                 <p class="mt-0.5 text-[0.78rem] text-gris">Sites : TLS 1.2 et 1.3. E-mails :</p>
             </div>
         </div>
+        <p class="flex items-center gap-2 rounded-lg border border-[#1d3a29] bg-[#0e1b13] px-3 py-2.5 text-[0.82rem] text-[#c9f5da]">
+            <x-heroicon-o-check-circle class="size-4 shrink-0" /> Réglage actuel : {{ $minimum === '1.3' ? 'TLS 1.3 seulement' : ($minimum === '1.2' ? 'TLS 1.2 au moins' : 'par défaut') }}
+        </p>
         <div class="reglage-choix">
-            <label><input type="radio" name="minimum" value="1.2" @checked($minimum !== '1.3')><span>1.2 au moins</span></label>
+            <label><input type="radio" name="minimum" value="1.2" @checked($minimum !== '1.3')><span>1.2 au moins (conseillé)</span></label>
             <label><input type="radio" name="minimum" value="1.3" @checked($minimum === '1.3')><span>1.3 seulement</span></label>
         </div>
-        <p class="text-[0.72rem] text-gris-2">1.2 au moins est le bon réglage. 1.3 seulement peut bloquer de vieux serveurs de messagerie.</p>
+        <p class="text-[0.72rem] text-gris-2">1.2 au moins accepte les connexions sûres d’aujourd’hui. 1.3 seulement peut bloquer de vieux serveurs de messagerie.</p>
         <button type="submit" x-bind:disabled="envoi" class="bouton mt-auto self-start"><span x-show="pasEnvoi">Enregistrer</span><span x-show="envoi" x-cloak>Vérification…</span></button>
     </form>
 </div>

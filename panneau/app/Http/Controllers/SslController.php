@@ -50,11 +50,33 @@ class SslController extends Controller
             'www' => ['required', 'in:0,1'],
         ], ['domaine.regex' => 'Un nom de domaine, comme exemple.com.', 'domaine.not_regex' => 'Sans www : cochez « avec www » à la place.']);
         $ici = (string) config('serveurs.nouveau.ip');
+        $nos = collect(Dns::domaines() ?? [])->pluck('domaine');
+        $principal = $nos->contains($d['domaine']);
+        $parent = $principal ? null : $nos->first(fn ($p) => str_ends_with($d['domaine'], '.'.$p));
         if (! in_array($ici, Dns::adresses($d['domaine']), true)) {
-            return back()->withInput()->withErrors(['domaine' => $d['domaine'].' ne pointe pas vers ce serveur : faites-le d’abord dans Administration DNS (bouton « Mettre sur ce serveur »).'], 'demande');
+            if (! $parent) {
+                return back()->withInput()->withErrors(['domaine' => $d['domaine'].' ne pointe pas vers ce serveur : faites-le d’abord dans Administration DNS (bouton « Mettre sur ce serveur »).'], 'demande');
+            }
+            // Sous-domaine d'un de nos domaines : créé tout seul dans le DNS (A et AAAA), s'il n'existe pas déjà ailleurs
+            $sous = substr($d['domaine'], 0, -strlen('.'.$parent));
+            $zone = Dns::zone($parent);
+            if ($zone === null) {
+                return back()->withInput()->withErrors(['domaine' => 'Zone de '.$parent.' illisible chez Hostinger : réessayez.'], 'demande');
+            }
+            if (collect($zone)->contains(fn ($l) => $l['nom'] === $sous && in_array($l['type'], ['A', 'AAAA', 'CNAME', 'ALIAS'], true))) {
+                return back()->withInput()->withErrors(['domaine' => $d['domaine'].' pointe déjà ailleurs : changez-le dans Administration DNS.'], 'demande');
+            }
+            foreach (['A' => $ici, 'AAAA' => config('serveurs.nouveau.ipv6')] as $type => $ip) {
+                if ($ip && ($e = Dns::ecrireGroupe($parent, $sous, $type, 300, [$ip]))) {
+                    return back()->withInput()->withErrors(['domaine' => 'DNS : '.$e], 'demande');
+                }
+            }
+            \Illuminate\Support\Facades\Cache::forget('dns-a-'.$d['domaine']);
+            sleep((int) config('panneau.ssl.pause_dns', 3)); // le temps que Hostinger publie le nom
         }
 
-        return $this->resultat($request, ['action' => 'demander', 'domaine' => $d['domaine'], 'www' => $d['www'] === '1'],
+        // Pas de www pour un sous-domaine de nos domaines (www.boutique.exemple.com n'a pas de sens)
+        return $this->resultat($request, ['action' => 'demander', 'domaine' => $d['domaine'], 'www' => ! $parent && $d['www'] === '1'],
             'a demandé un certificat pour '.$d['domaine'], 'ssl', 90, 'demande');
     }
 

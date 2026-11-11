@@ -13,7 +13,6 @@
     $expire = $champs['expire'] ?? null;
     $jours = $expire ? (int) floor(now()->diffInDays(Carbon::parse($expire), false)) : null;
     $erreurs = $errors->securite;
-    $presents = collect($rapport)->where('present', true)->count();
 @endphp
 
 <div x-data="actions" class="flex flex-col gap-4">
@@ -23,7 +22,7 @@
         <span class="grid size-11 shrink-0 place-items-center rounded-xl border border-bord bg-carte text-texte"><x-heroicon-o-document-check class="size-[1.3rem]" /></span>
         <div class="min-w-0">
             <h1 class="text-[1.5rem] leading-tight font-semibold tracking-tight">security.txt</h1>
-            <p class="mt-0.5 truncate font-mono text-[0.78rem] text-gris">RFC 9116 · /.well-known/security.txt sur chaque site · {{ $presents }}/{{ count($rapport) }} domaine(s) le servent</p>
+            <p class="mt-0.5 truncate text-[0.78rem] text-gris">La fiche qui dit qui prévenir si quelqu’un trouve une faille de sécurité sur un de nos sites.</p>
         </div>
     </div>
     @if ($actif)
@@ -48,7 +47,7 @@
             <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-bord bg-carte text-gris"><x-heroicon-o-pencil-square class="size-[1.1rem]" /></span>
             <div class="min-w-0 flex-1">
                 <h2 class="text-[0.95rem] font-semibold">Le fichier</h2>
-                <p class="mt-0.5 text-[0.78rem] text-gris">Qui prévenir quand quelqu’un trouve une faille sur nos sites. Le même fichier pour tous les domaines de ce serveur.</p>
+                <p class="mt-0.5 text-[0.78rem] text-gris">Une petite fiche publique, la même sur tous les sites de ce serveur (adresse /.well-known/security.txt, une norme que lisent les chercheurs en sécurité). Les nouveaux sites l’ont tout seuls.</p>
             </div>
         </div>
         <div class="flex flex-col gap-1.5">
@@ -75,7 +74,7 @@
             </label>
         </div>
         <div class="grid grid-cols-2 gap-4">
-            @foreach (['politique' => 'Politique (page https://)', 'remerciements' => 'Remerciements', 'chiffrement' => 'Clé de chiffrement (PGP)', 'recrutement' => 'Recrutement'] as $c => $l)
+            @foreach (['politique' => 'Page de règles de sécurité', 'remerciements' => 'Page de remerciements', 'chiffrement' => 'Clé PGP pour écrire chiffré', 'recrutement' => 'Page d’offres d’emploi'] as $c => $l)
                 <label class="flex min-w-0 flex-col gap-1.5">
                     <span class="text-[0.78rem] text-gris">{{ $l }} <span class="text-gris-2">(facultatif)</span></span>
                     <span class="champ-boite {{ $erreurs->has($c) ? 'faux' : '' }}">
@@ -126,24 +125,23 @@
     <div class="flex items-center gap-3 border-b border-bord px-5 py-4">
         <span class="grid size-9 shrink-0 place-items-center rounded-lg border border-bord bg-carte text-gris"><x-heroicon-o-clipboard-document-list class="size-[1.1rem]" /></span>
         <div class="min-w-0 flex-1">
-            <h2 class="text-[0.95rem] font-semibold">Rapport</h2>
-            <p class="mt-0.5 truncate text-[0.78rem] text-gris">Chaque domaine du compte, lu comme un visiteur (toutes les 10 min au plus). Le fichier est servi par les sites de ce serveur.</p>
+            <h2 class="text-[0.95rem] font-semibold">Vérification sur les sites de ce serveur</h2>
+            <p class="mt-0.5 truncate text-[0.78rem] text-gris">Chaque site est ouvert comme le ferait un visiteur, pour voir si la fiche s’affiche bien (toutes les 10 min au plus).</p>
         </div>
     </div>
-    <div class="liste-secu tete"><span>Domaine</span><span>Serveur</span><span>État</span><span>Contact</span><span>Expire</span></div>
+    <div class="liste-secu tete"><span>Site</span><span>Fiche</span><span>Contact</span><span>Valable jusqu’au</span></div>
     @forelse ($rapport as $r)
         @php
-            $etatR = $r['present'] ? ($r['jours'] !== null && $r['jours'] < 0 ? ['Expiré', 'bg-rouge', 'text-red-200'] : ($r['jours'] !== null && $r['jours'] < 30 ? ['Expire bientôt', 'bg-[#e9a58c]', 'text-[#e9a58c]'] : ['Présent', 'bg-vert', 'text-texte'])) : ['Absent'.($r['code'] ? ' ('.$r['code'].')' : ''), 'bg-gris-2', 'text-gris'];
+            $etatR = $r['present'] ? ($r['jours'] !== null && $r['jours'] < 0 ? ['Expirée', 'bg-rouge', 'text-red-200'] : ($r['jours'] !== null && $r['jours'] < 30 ? ['Bientôt expirée', 'bg-[#e9a58c]', 'text-[#e9a58c]'] : ['Visible', 'bg-vert', 'text-texte'])) : ['Pas visible', 'bg-gris-2', 'text-gris'];
         @endphp
         <div class="liste-secu ligne">
             <span class="truncate font-mono text-[0.84rem] font-medium">{{ Dns::lisible($r['domaine']) }}</span>
-            <span class="text-[0.8rem] {{ $r['ici'] ? '' : 'text-gris-2' }}">{{ $r['ici'] ? 'Celui-ci' : 'Ailleurs' }}</span>
             <span class="flex items-center gap-1.5 text-[0.78rem] {{ $etatR[2] }}"><span class="size-[0.45rem] rounded-full {{ $etatR[1] }}"></span>{{ $etatR[0] }}</span>
             <span class="truncate font-mono text-[0.74rem] text-gris">{{ $r['contact'] ?? '-' }}</span>
             <span class="text-[0.8rem] text-gris">{{ $r['expire'] ? Carbon::parse($r['expire'])->locale('fr')->isoFormat('D MMM YYYY') : '-' }}</span>
         </div>
     @empty
-        <p class="px-5 py-4 text-[0.82rem] text-gris">Rapport en préparation : rechargez la page dans un instant.</p>
+        <p class="px-5 py-4 text-[0.82rem] text-gris">Vérification en cours : rechargez la page dans un instant.</p>
     @endforelse
 </section>
 

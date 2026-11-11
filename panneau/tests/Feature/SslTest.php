@@ -17,6 +17,9 @@ class SslTest extends TestCase
 
     private string $dossier;
 
+    /** La zone de wintg.org chez Hostinger (faux). */
+    private array $zoneWintg = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -35,13 +38,17 @@ class SslTest extends TestCase
         Reglage::poserSecret('jeton_hostinger', str_repeat('h', 40));
         Cache::put('dns-domaines', [['domaine' => 'wintg.org', 'statut' => 'active', 'expire' => null, 'gratuit' => false]], 600);
         Cache::put('securite-txt-rapport', ['le' => time(), 'v' => [
-            ['domaine' => 'wintg.org', 'ici' => true, 'code' => 404, 'present' => false, 'contact' => null, 'expire' => null, 'jours' => null],
-            ['domaine' => 'tchin.tech', 'ici' => false, 'code' => 200, 'present' => true, 'contact' => 'mailto:x@tchin.tech', 'expire' => now()->addDays(10)->toIso8601String(), 'jours' => 10],
+            ['domaine' => 'wintg.org', 'code' => 404, 'present' => false, 'contact' => null, 'expire' => null, 'jours' => null],
+            ['domaine' => 'www.wintg.org', 'code' => 200, 'present' => true, 'contact' => 'mailto:contact@wintg.group', 'expire' => now()->addDays(10)->toIso8601String(), 'jours' => 10],
         ]], 3600);
         Http::fake(function (RequeteHttp $r) {
             $u = $r->url();
             if (str_contains($u, 'cloudflare-dns.com')) {
                 return Http::response(['Answer' => []]);
+            }
+
+            if (str_ends_with($u, '/api/dns/v1/zones/wintg.org') && $r->method() === 'GET') {
+                return Http::response($this->zoneWintg);
             }
 
             return Http::response([], str_contains($u, '/api/dns/v1/zones/wintg.org') || str_contains($u, '/ptr/') ? 200 : 404);
@@ -90,7 +97,9 @@ class SslTest extends TestCase
             ->assertDontSee('Let’s Encrypt :');
         $this->get('/tls')->assertOk()->assertSee('Certificat TLS du serveur')->assertSee('auto-signé')->assertSee('wintg-fr1')
             ->assertSee('TLSv1.3')->assertSee('Tout mettre au nom wintg.org')->assertDontSee('wintg.wintg.org')->assertDontSee('Tchin');
-        $this->get('/security-txt')->assertOk()->assertSee('Pas publié')->assertSee('tchin.tech')->assertSee('Expire bientôt')->assertSee('Absent (404)');
+        $this->get('/security-txt')->assertOk()->assertSee('Pas publié')->assertSee('www.wintg.org')->assertSee('Bientôt expirée')->assertSee('Pas visible')
+            ->assertSee('qui prévenir')->assertDontSee('tchin');
+        $this->get('/tls')->assertSee('Réglage actuel');
         $this->assertSame([], $this->demandes(), 'état récent : pas de relecture');
         $this->get('/tableau')->assertSee('/ssl')->assertSee('/tls')->assertSee('/security-txt');
     }
@@ -129,6 +138,23 @@ class SslTest extends TestCase
         $this->post('/tls/protocoles', ['minimum' => '1.1'])->assertSessionHasErrors('minimum');
         $this->post('/tls/protocoles', ['minimum' => '1.3'])->assertRedirect('/tls');
         $this->assertEqualsCanonicalizing([['action' => 'unifier', 'nom' => 'wintg.org'], ['action' => 'protocoles', 'minimum' => '1.3']], $this->demandes());
+    }
+
+    public function test_un_sous_domaine_est_cree_dans_le_dns(): void
+    {
+        Cache::put('dns-a-boutique.wintg.org', [], 300);
+        Cache::put('dns-a-autre.wintg.org', [], 300);
+        Cache::put('dns-a-pasanous.com', [], 300);
+        // La zone de wintg.org : « autre » pointe déjà ailleurs
+        $this->zoneWintg = [['name' => 'autre', 'type' => 'A', 'ttl' => 300, 'records' => [['content' => '9.9.9.9', 'is_disabled' => false]]]];
+        $this->post('/ssl/demander', ['domaine' => 'pasanous.com', 'www' => '1'])->assertSessionHasErrors(['domaine'], errorBag: 'demande');
+        $this->post('/ssl/demander', ['domaine' => 'autre.wintg.org', 'www' => '1'])->assertSessionHasErrors(['domaine'], errorBag: 'demande');
+        $this->post('/ssl/demander', ['domaine' => 'boutique.wintg.org', 'www' => '1'])->assertRedirect('/ssl');
+        $ecrits = collect(Http::recorded())->map(fn ($p) => $p[0])->filter(fn ($r) => $r->method() === 'PUT')
+            ->map(fn ($r) => [$r['zone'][0]['name'], $r['zone'][0]['type'], $r['zone'][0]['records'][0]['content']])->values()->all();
+        $this->assertSame([['boutique', 'A', '2.24.63.55'], ['boutique', 'AAAA', '2a02:4780:83:3c2b::1']], $ecrits);
+        // Pas de www pour un sous-domaine
+        $this->assertSame([['action' => 'demander', 'domaine' => 'boutique.wintg.org', 'www' => false]], $this->demandes());
     }
 
     public function test_veille_des_certificats(): void

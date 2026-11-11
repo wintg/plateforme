@@ -2087,7 +2087,7 @@ def securite_txt(d, par):
         return False, ['Date d’expiration illisible.']
     if not datetime.now(timezone.utc) < expire <= datetime.now(timezone.utc).replace(microsecond=0) + __import__('datetime').timedelta(days=366):
         return False, ['La date d’expiration doit être dans moins d’un an (RFC 9116).']
-    lignes = [f'# security.txt de Wintg (RFC 9116), géré par le panneau wintg.org - {datetime.now(timezone.utc).date().isoformat()}']
+    lignes = ['# Wintg - security.txt (RFC 9116)']  # rien d'interne : la fiche est publique
     lignes += [f'Contact: {c.strip()}' for c in contacts]
     lignes.append(f'Expires: {expire.strftime("%Y-%m-%dT%H:%M:%S.000Z")}')
     for cle, nom in (('chiffrement', 'Encryption'), ('remerciements', 'Acknowledgments'), ('politique', 'Policy'), ('recrutement', 'Hiring')):
@@ -2101,8 +2101,6 @@ def securite_txt(d, par):
         if not re.fullmatch(r'[a-z]{2,3}(-[A-Za-z]{2,4})?(\s*,\s*[a-z]{2,3}(-[A-Za-z]{2,4})?){0,5}', langues):
             return False, ['Langues : des codes comme fr, en.']
         lignes.append(f'Preferred-Languages: {", ".join(x.strip() for x in langues.split(","))}')
-    domaines = sorted({x for s in sites_presents() for x in domaines_de(lire(fichier_site(s)) or '') if not re.fullmatch(r'[\d.:]+', x)})
-    lignes += [f'Canonical: https://{x}/.well-known/security.txt' for x in domaines]
     os.makedirs(SECU_DOSSIER, mode=0o755, exist_ok=True)
     ecrire(SECU_FICHIER, '\n'.join(lignes) + '\n', 0o644)
     ecrire(SECU_CONF, json.dumps({'actif': True, 'auto': bool(ch.get('auto')), 'champs': {**ch, 'contact': contacts}, 'par': par,
@@ -2116,7 +2114,7 @@ def securite_txt(d, par):
         if nouveau == caddy:
             return False, ['Bloc (commun) introuvable dans le Caddyfile.']
         appliquer_caddyfile(nouveau, 'security.txt')
-    return True, [f'security.txt publié sur {len(domaines)} domaine(s), valable jusqu’au {expire.date().isoformat()}.']
+    return True, [f'security.txt publié sur tous les sites de ce serveur, valable jusqu’au {expire.date().isoformat()}.']
 
 
 def appliquer_ssl(d, par):

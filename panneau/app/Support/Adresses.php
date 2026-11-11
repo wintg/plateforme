@@ -89,7 +89,15 @@ class Adresses
             return 'Jeton Hostinger absent (volet Claude > Connecteurs).';
         }
 
-        return $r->successful() ? null : Dns::message($r->json(), $r->status());
+        if ($r->successful()) {
+            return null;
+        }
+        // Hostinger ne change par son API que le nom inverse de l'IPv4 (VPS:2004 pour l'IPv6)
+        if (str_contains((string) $r->body(), 'VPS:2004')) {
+            return 'Hostinger ne permet de changer ce nom inverse que dans hPanel (pas par son API).';
+        }
+
+        return Dns::message($r->json(), $r->status());
     }
 
     /** Les adresses (A ou AAAA) d'un nom, gardées 5 min. */

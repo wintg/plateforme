@@ -134,26 +134,26 @@
         <div class="flex items-start gap-3">
             <div class="min-w-0 flex-1">
                 <h2 class="text-[1.1rem] font-semibold tracking-tight">Demander un certificat</h2>
-                <p class="mt-0.5 text-[0.82rem] text-gris">Pour un nouveau site. Le domaine doit déjà pointer vers ce serveur. Un site « en préparation » est créé, à régler ensuite dans Configuration httpd.</p>
+                <p class="mt-0.5 text-[0.82rem] text-gris">Pour un nouveau site : un domaine (exemple.com) ou un sous-domaine (boutique.exemple.com). Un site « en préparation » est créé, à régler ensuite dans Configuration httpd.</p>
             </div>
             <button type="button" x-on:click="fermer" class="bouton bouton-petit shrink-0">Fermer</button>
         </div>
         <label class="flex flex-col gap-1.5">
-            <span class="text-[0.78rem] text-gris">Domaine</span>
+            <span class="text-[0.78rem] text-gris">Domaine ou sous-domaine</span>
             <span class="champ-boite {{ $errors->demande->has('domaine') ? 'faux' : '' }}">
                 <x-heroicon-o-globe-alt class="size-[1.1rem] shrink-0 text-gris-2" />
-                <input type="text" name="domaine" value="{{ old('domaine') }}" maxlength="253" autocomplete="off" spellcheck="false" class="font-mono" placeholder="exemple.com">
+                <input type="text" name="domaine" value="{{ old('domaine') }}" maxlength="253" autocomplete="off" spellcheck="false" class="font-mono" placeholder="exemple.com ou boutique.exemple.com">
             </span>
         </label>
         <div class="flex flex-col gap-1.5">
-            <span class="text-[0.78rem] text-gris">Aussi www (www.exemple.com mène au site)</span>
+            <span class="text-[0.78rem] text-gris">Aussi www (www.exemple.com mène au site ; ignoré pour un sous-domaine)</span>
             <div class="reglage-choix">
                 <label><input type="radio" name="www" value="1" @checked(old('www', '1') === '1')><span>Oui</span></label>
                 <label><input type="radio" name="www" value="0" @checked(old('www') === '0')><span>Non</span></label>
             </div>
         </div>
         <p class="flex items-start gap-2 rounded-lg border border-bord bg-carte px-3 py-2.5 text-[0.78rem] text-gris">
-            <x-heroicon-o-arrow-path class="mt-0.5 size-4 shrink-0" /> Gratuit (Let’s Encrypt) et renouvelé tout seul : rien à faire ensuite.
+            <x-heroicon-o-arrow-path class="mt-0.5 size-4 shrink-0" /> <span>Gratuit et renouvelé tout seul. Un sous-domaine de nos domaines est ajouté tout seul dans le DNS ; un domaine principal doit déjà pointer ici (Administration DNS › « Mettre sur ce serveur »).</span>
         </p>
         @if ($errors->demande->any())
             <p class="flex items-start gap-2 text-[0.82rem] text-red-200"><x-heroicon-o-exclamation-circle class="mt-0.5 size-4 shrink-0 text-rouge" /> {{ $errors->demande->first() }}</p>

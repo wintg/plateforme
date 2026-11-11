@@ -75,8 +75,8 @@ class Ssl
     // ------------------------------------------------------------------ security.txt
 
     /**
-     * Le rapport security.txt : pour chaque domaine du compte, https://<domaine>/.well-known/security.txt est lu
-     * (toutes les questions en même temps) : servi ? contact ? date d'expiration ? Affiché sans attendre (Memoire, 10 min).
+     * Le rapport security.txt : pour chaque site de CE serveur, https://<domaine>/.well-known/security.txt est lu comme
+     * un visiteur (toutes les questions en même temps) : visible ? contact ? fin ? Affiché sans attendre (Memoire, 10 min).
      */
     public static function rapport(): array
     {
@@ -85,17 +85,16 @@ class Ssl
 
     public static function lireRapport(): ?array
     {
-        $domaines = collect(Dns::domaines() ?? [])->pluck('domaine')->all();
+        $domaines = collect(self::etat()['sites'] ?? [])->flatMap(fn ($s) => $s['domaines'])->unique()->sort()->values()->all();
         if (! $domaines) {
             return null;
         }
         try {
-            $reponses = Http::pool(fn ($p) => array_map(fn ($d) => $p->as($d)->timeout(6)->withoutRedirecting()
+            $reponses = Http::pool(fn ($p) => array_map(fn ($d) => $p->as($d)->timeout(6)
                 ->get('https://'.$d.'/.well-known/security.txt'), $domaines));
         } catch (\Throwable) {
             return null;
         }
-        $ici = [config('serveurs.nouveau.ip')];
         $lignes = [];
         foreach ($domaines as $d) {
             $r = $reponses[$d] ?? null;
@@ -103,7 +102,6 @@ class Ssl
             $expire = $ok && preg_match('/^Expires:\s*(\S+)/mi', $r->body(), $m) ? Carbon::parse($m[1]) : null;
             $lignes[] = [
                 'domaine' => $d,
-                'ici' => in_array($ici[0], Dns::adresses($d), true),
                 'code' => $r instanceof \Illuminate\Http\Client\Response ? $r->status() : null,
                 'present' => $ok,
                 'contact' => $ok && preg_match('/^Contact:\s*(\S+)/mi', $r->body(), $m2) ? $m2[1] : null,
