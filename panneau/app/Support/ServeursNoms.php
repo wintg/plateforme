@@ -101,7 +101,13 @@ class ServeursNoms
             return null;
         }
 
-        return Cache::remember('ns-serveurs', 300, function () {
+        // Affichés sans attendre : recalculés après l'affichage s'ils ont plus de 5 min (et par panneau:prechauffer)
+        return Memoire::lire('ns-serveurs', 300, fn () => self::calculerServeurs());
+    }
+
+    public static function calculerServeurs(): array
+    {
+        return (function () {
             $par = [];
             foreach (self::liste() as $d) {
                 foreach ($d['serveurs'] as $s) {
@@ -126,7 +132,7 @@ class ServeursNoms
             }
 
             return collect($lignes)->sortBy(fn ($l) => [$l['notre'] ? 0 : 1, -count($l['domaines']), $l['nom']])->values()->all();
-        });
+        })();
     }
 
     /** La paire de serveurs Hostinger de ce domaine, vue la dernière fois qu'il était chez Hostinger ([] si jamais vue). */

@@ -26,13 +26,21 @@ class Adresses
         return is_array($d) && isset($d['serveur']) ? $d : null;
     }
 
-    /** Relit l'état sur le serveur s'il a plus d'une minute (la liste des blocages bouge vite). */
+    /**
+     * Relit l'état sur le serveur s'il a plus d'une minute (la liste des blocages bouge vite). La page n'attend la
+     * relecture que s'il n'y a pas d'état ou s'il a plus de 10 min ; sinon elle s'affiche tout de suite et l'état frais
+     * sera là à la prochaine page.
+     */
     public static function rafraichir(?array $etat, \App\Models\User $par): ?array
     {
-        if ($etat && abs(now()->diffInSeconds(\Illuminate\Support\Carbon::parse($etat['date']))) < 60) {
+        $age = $etat ? abs(now()->diffInSeconds(\Illuminate\Support\Carbon::parse($etat['date']))) : null;
+        if ($age !== null && $age < 60) {
             return $etat;
         }
         if (! Reglages::deposer(['ip' => ['action' => 'lire']], $par)) {
+            return $etat;
+        }
+        if ($age !== null && $age < 600) {
             return $etat;
         }
         $avant = $etat['date'] ?? null;
@@ -52,13 +60,15 @@ class Adresses
     /** Les adresses du serveur chez Hostinger : [adresse => [id, nom inverse]] (gardées 5 min). */
     public static function hostinger(): array
     {
-        if (is_array($c = Cache::get('ip-hostinger'))) {
-            return $c;
-        }
+        return Memoire::lire('ip-hostinger', 300, fn () => self::lireHostinger()) ?? [];
+    }
+
+    public static function lireHostinger(): ?array
+    {
         $id = (int) config('serveurs.nouveau.id');
         $r = Hostinger::client()?->get("/api/vps/v1/virtual-machines/$id");
         if (! $r || ! $r->successful()) {
-            return [];
+            return null;
         }
         $out = [];
         foreach (array_merge((array) $r->json('ipv4'), (array) $r->json('ipv6')) as $ip) {
@@ -66,8 +76,6 @@ class Adresses
                 $out[strtolower($ip['address'])] = ['id' => (int) ($ip['id'] ?? 0), 'ptr' => $ip['ptr'] ?? null];
             }
         }
-        Cache::put('ip-hostinger', $out, 300);
-
         return $out;
     }
 
@@ -137,6 +145,10 @@ class Adresses
     /** Les domaines du compte Hostinger qui pointent vers cette adresse. */
     public static function domainesSur(string $adresse, int $version): array
     {
+        if ($version === 6) {
+            self::resoutTous(collect(Dns::domaines() ?? [])->pluck('domaine')->all()); // toutes les questions en même temps
+        }
+
         return collect(Dns::domaines() ?? [])->pluck('domaine')
             ->filter(fn ($d) => in_array(strtolower($adresse), $version === 6 ? self::resout($d, 6) : Dns::adresses($d), true))->values()->all();
     }

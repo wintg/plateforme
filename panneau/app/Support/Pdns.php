@@ -157,13 +157,13 @@ class Pdns
      * Copie la zone du domaine depuis Hostinger. Rien n'est envoyé si elle n'a pas changé depuis la dernière copie
      * (sauf $forcer). Renvoie null si tout va bien, sinon le message d'erreur.
      */
-    public static function copier(string $domaine, bool $forcer = false): ?string
+    public static function copier(string $domaine, bool $forcer = false, ?array $lignes = null): ?string
     {
         $c = self::client();
         if (! $c) {
             return 'Nos serveurs de noms ne sont pas installés ici.';
         }
-        $lignes = Dns::zone($domaine);
+        $lignes ??= Dns::zone($domaine);
         if ($lignes === null) {
             return Dns::$erreur ?: 'Zone illisible chez Hostinger.';
         }
@@ -226,8 +226,10 @@ class Pdns
         }
         $erreurs = [];
         $noms = array_column($domaines, 'domaine');
+        // Toutes les zones lues EN MÊME TEMPS chez Hostinger (une à une, c'était 10 s)
+        $zones = Hostinger::ensemble(array_combine($noms, array_map(fn ($d) => '/api/dns/v1/zones/'.$d, $noms)) ?: []);
         foreach ($noms as $d) {
-            if ($e = self::copier($d, $forcer)) {
+            if ($e = self::copier($d, $forcer, is_array($zones[$d] ?? null) ? Dns::lignes($zones[$d]) : null)) {
                 $erreurs[$d] = $e;
             }
         }

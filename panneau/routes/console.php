@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('panneau:sonder')->everyMinute()->withoutOverlapping(5);
 Schedule::command('panneau:claude-battement')->everyMinute()->withoutOverlapping(2);
 Schedule::command('panneau:hostinger')->everyThirtyMinutes()->withoutOverlapping(10);
+// Les données lentes (Hostinger, résolveurs, serveurs DNS) préparées d'avance : les pages ne les attendent plus
+Schedule::command('panneau:prechauffer')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
+Schedule::command('panneau:prechauffer --domaines')->everyThirtyMinutes()->withoutOverlapping(10)->runInBackground();
 // Nos serveurs de noms : copie des zones de Hostinger (seules celles qui ont changé), tout renvoyé une fois par nuit
 Schedule::command('panneau:dns-copie')->everyFifteenMinutes()->withoutOverlapping(10);
 Schedule::command('panneau:dns-copie --forcer')->dailyAt('04:40')->withoutOverlapping(10);

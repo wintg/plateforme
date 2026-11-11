@@ -125,6 +125,14 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   le nom en commentaire, et `ignoreip` de /etc/fail2ban/jail.local, les mêmes). wintg-reglages : demandes `{"ip": {action}}` (lire,
   bloquer, debloquer, confiance_ajouter, confiance_retirer), état `donnees/ip.json` (relu si plus d'une minute). Jamais retirées :
   2.24.63.55, l'IPv6 du serveur, 127.0.0.1, ::1 ; jamais bloquées : adresses privées, de confiance, plages plus larges que /16 (/32 IPv6).
+- **Vitesse des pages** (11 nov. 2026 : Serveurs de noms 4 à 12 s, page d'un domaine 1 à 6 s, Adresses IP 2,5 s) : jamais d'appel
+  lent (API Hostinger, résolveur public, serveurs DNS interrogés) pendant l'affichage. `App\Support\Memoire::lire($cle, $age, $calcul)` :
+  la page montre la dernière valeur sans attendre et, si elle a plus de $age s, la recalcule APRÈS l'envoi (`app()->terminating`,
+  fastcgi_finish_request) ; seule la 1re fois attend. `panneau:prechauffer` (toutes les 5 min, `--domaines` toutes les 30 min, en
+  arrière-plan) prépare domaines, adresses Hostinger, serveurs de noms et pages des domaines. Plusieurs lectures Hostinger = toujours
+  `Hostinger::ensemble` (en même temps). Les écritures relisent toujours la zone fraîche (`Dns::zone`) et oublient la page
+  (`Dns::oublierPage`). Adresses IP : la relecture des blocages n'est attendue que si l'état a plus de 10 min. Mesure : journal
+  Caddy `/var/log/caddy/acces.log` (champ duration) et `/var/log/php8.4-fpm-panneau-lent.log` (requêtes de plus de 5 s).
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
   base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

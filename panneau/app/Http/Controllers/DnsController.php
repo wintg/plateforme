@@ -35,18 +35,21 @@ class DnsController extends Controller
     {
         abort_unless(Dns::connu($domaine), 404);
         $serveurs = Dns::serveurs($domaine);
+        // Zone, sauvegardes et fiche lues en même temps et affichées sans attendre (Dns::page)
+        $page = Dns::page($domaine);
+        $lignes = $page['lignes'] ?? Dns::zone($domaine);
 
         return view('dns.domaine', [
             'domaine' => $domaine,
             'fiche' => collect(Dns::domaines())->firstWhere('domaine', $domaine),
-            'lignes' => $lignes = Dns::zone($domaine),
+            'lignes' => $lignes,
             'erreurZone' => Dns::$erreur,
-            'sauvegardes' => Dns::sauvegardes($domaine),
+            'sauvegardes' => $page['sauvegardes'] ?? [],
             'serveurs' => $serveurs,
             'chezHostinger' => Dns::zoneActive($serveurs),
             'nosServeurs' => $serveurs !== [] && collect($serveurs)->every(fn ($s) => ServeursNoms::estNotre($s)),
             // Fenêtre « Serveurs de noms » : ceux déclarés chez Hostinger, la paire Hostinger du domaine, les nôtres
-            'nsDeclares' => ServeursNoms::declares($domaine),
+            'nsDeclares' => ServeursNoms::declares($domaine, $page['fiche'] ?? null),
             'nsHostinger' => ServeursNoms::paireHostinger($domaine),
             'nsNotres' => ServeursNoms::notres(),
             'ip' => ['A' => config('serveurs.nouveau.ip'), 'AAAA' => config('serveurs.nouveau.ipv6')],
@@ -230,6 +233,7 @@ class DnsController extends Controller
     /** Après chaque modification : alerte Telegram, et la copie de la zone sur nos serveurs de noms suit tout de suite. */
     private function alerter(Request $request, string $domaine, string $texte): void
     {
+        Dns::oublierPage($domaine);
         Pdns::suivre($domaine);
         Alerte::envoyer('🌍 <b>'.Alerte::e($request->user()->affiche()).'</b> '.Alerte::e(explode(' : ', $texte, 2)[0])
             .' sur le DNS de <b>'.Alerte::e($domaine).'</b>'.(str_contains($texte, ' : ') ? ' : '.Alerte::e(explode(' : ', $texte, 2)[1]) : '').'.');

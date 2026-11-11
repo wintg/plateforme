@@ -33,9 +33,9 @@ class Dns
     // ------------------------------------------------------------------ lecture
 
     /** Les domaines du compte Hostinger (un par nom, les plus récents d'abord retirés des doublons), gardés 10 min. */
-    public static function domaines(): ?array
+    public static function domaines(bool $frais = false): ?array
     {
-        if (is_array($c = Cache::get('dns-domaines'))) {
+        if (! $frais && is_array($c = Cache::get('dns-domaines'))) {
             return $c;
         }
         $r = Hostinger::client()?->get('/api/domains/v1/portfolio');
@@ -52,7 +52,8 @@ class Dns
         }
         ksort($liste);
         $liste = array_values($liste);
-        Cache::put('dns-domaines', $liste, 600);
+        // Rafraîchie toutes les 5 min en arrière-plan (panneau:prechauffer) : la page ne l'attend presque jamais
+        Cache::put('dns-domaines', $liste, 1200);
 
         return $liste;
     }
@@ -96,8 +97,15 @@ class Dns
 
             return null;
         }
+
+        return self::lignes((array) $r->json());
+    }
+
+    /** Les groupes d'une zone telle que Hostinger la renvoie, une ligne par valeur, triées. */
+    public static function lignes(array $groupes): array
+    {
         $lignes = [];
-        foreach ((array) $r->json() as $g) {
+        foreach ($groupes as $g) {
             foreach ((array) ($g['records'] ?? []) as $e) {
                 $lignes[] = ['nom' => (string) ($g['name'] ?? '@'), 'type' => (string) ($g['type'] ?? ''), 'valeur' => (string) ($e['content'] ?? ''),
                     'ttl' => (int) ($g['ttl'] ?? 14400), 'desactive' => (bool) ($e['is_disabled'] ?? false)];
@@ -110,6 +118,33 @@ class Dns
         return $lignes;
     }
 
+    /**
+     * Ce que montre la page d'un domaine : zone, sauvegardes et fiche Hostinger, lues EN MÊME TEMPS et affichées sans
+     * attendre (Memoire : rafraîchies après l'affichage si elles ont plus d'une minute, oubliées à chaque modification).
+     * null si la zone est illisible (le contrôleur relit alors pour avoir le message d'erreur).
+     */
+    public static function page(string $domaine, bool $frais = false): ?array
+    {
+        $calcul = function () use ($domaine) {
+            $r = Hostinger::ensemble(['zone' => '/api/dns/v1/zones/'.$domaine, 'sauvegardes' => '/api/dns/v1/snapshots/'.$domaine,
+                'fiche' => '/api/domains/v1/portfolio/'.$domaine]);
+            if (! is_array($r['zone'] ?? null)) {
+                return null;
+            }
+
+            return ['lignes' => self::lignes($r['zone']), 'sauvegardes' => self::listeSauvegardes((array) ($r['sauvegardes'] ?? [])),
+                'fiche' => is_array($r['fiche'] ?? null) ? $r['fiche'] : null];
+        };
+
+        // $frais (préchauffage) : relu maintenant ; l'ancienne valeur reste si Hostinger ne répond pas
+        return $frais ? Memoire::calculer('dns-page-'.$domaine, $calcul) : Memoire::lire('dns-page-'.$domaine, 60, $calcul);
+    }
+
+    public static function oublierPage(string $domaine): void
+    {
+        Memoire::oublier('dns-page-'.$domaine);
+    }
+
     /** Les sauvegardes automatiques de la zone chez Hostinger (10 dernières). */
     public static function sauvegardes(string $domaine): array
     {
@@ -118,7 +153,12 @@ class Dns
             return [];
         }
 
-        return collect((array) $r->json())->take(10)->map(fn ($s) => [
+        return self::listeSauvegardes((array) $r->json());
+    }
+
+    public static function listeSauvegardes(array $json): array
+    {
+        return collect($json)->take(10)->map(fn ($s) => [
             'id' => (int) ($s['id'] ?? 0), 'date' => $s['created_at'] ?? null,
             'raison' => self::RAISONS[$s['reason'] ?? ''] ?? (string) ($s['reason'] ?? ''),
         ])->filter(fn ($s) => $s['id'] > 0)->values()->all();
@@ -246,6 +286,7 @@ class Dns
      */
     public static function ecrireGroupe(string $domaine, string $nom, string $type, int $ttl, array $valeurs): ?string
     {
+        self::oublierPage($domaine);
         $c = Hostinger::client();
         if (! $c) {
             return 'Jeton Hostinger absent (volet Claude > Connecteurs).';
@@ -281,6 +322,7 @@ class Dns
 
     public static function restaurer(string $domaine, int $id): ?string
     {
+        self::oublierPage($domaine);
         $r = Hostinger::client()?->post('/api/dns/v1/snapshots/'.$domaine.'/'.$id.'/restore');
 
         return $r && $r->successful() ? null : ($r ? self::message($r->json(), $r->status()) : 'Jeton Hostinger absent.');
