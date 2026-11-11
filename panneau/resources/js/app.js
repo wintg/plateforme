@@ -354,6 +354,15 @@ Alpine.data('dns', () => ({
     },
 }));
 
+// Un bouton qui remplit le champ à côté (ex. « Mon adresse » dans Adresses IP)
+Alpine.data('remplir', () => ({
+    remplir(e) {
+        const champ = e.currentTarget.closest('.champ-boite').querySelector('input');
+        champ.value = e.currentTarget.dataset.valeur || '';
+        champ.focus();
+    },
+}));
+
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente
 Alpine.data('envoi', () => ({
     envoi: false,

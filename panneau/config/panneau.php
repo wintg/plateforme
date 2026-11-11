@@ -11,6 +11,12 @@ return [
         'attente' => (float) env('PANNEAU_REGLAGES_ATTENTE', 25),
     ],
 
+    // Page « Adresses IP » : adresses du serveur, blocages, adresses de confiance (écrits par wintg-reglages)
+    'ip' => [
+        'etat' => env('PANNEAU_IP_ETAT', '/srv/sites/wintg.org/donnees/ip.json'),
+        'attente' => (float) env('PANNEAU_IP_ATTENTE', 6),
+    ],
+
     // Page « Configuration httpd » : les sites de Caddy, écrits par wintg-reglages (mêmes demandes que les réglages)
     'httpd' => [
         'etat' => env('PANNEAU_HTTPD_ETAT', '/srv/sites/wintg.org/donnees/httpd.json'),

@@ -89,6 +89,14 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   s'il en avait) et * s'il existe pointent ici, TTL 5 min ; un ALIAS sur @ est retiré ; JAMAIS les e-mails (MX, mail…). Tout est
   validé par Hostinger avant la 1re écriture. Colonne « Site hébergé » = adresses vues par tout le monde (`dns_get_record`, 5 min).
   Si aucun site Caddy n'a ce domaine, la confirmation prévient (bouton rouge) : les visiteurs verraient une erreur.
+- **Adresses IP** (`/ip`, bouton « signal » dans la barre, `IpController`, `App\Support\Adresses`) : l'équivalent du gestionnaire d'IP de
+  DirectAdmin. Adresses du serveur (IPv4, IPv6 : réseau, passerelle, domaines qui pointent ici) et leur **nom inverse** (PTR) changé
+  par l'API Hostinger (`/api/vps/v1/virtual-machines/{id}/ptr/{idAdresse}`), « confirmé » si le nom pointe vers l'adresse (résolveur
+  PUBLIC Cloudflare DoH : le serveur lit son /etc/hosts où srv2142638.hstgr.cloud = 127.0.1.1). Adresses bloquées (CrowdSec + SSH,
+  débloquer, bloquer à la main 1 h à 1 sem.) et adresses de confiance (liste blanche CrowdSec `wintg-liste-blanche.yaml`, réécrite avec
+  le nom en commentaire, et `ignoreip` de /etc/fail2ban/jail.local, les mêmes). wintg-reglages : demandes `{"ip": {action}}` (lire,
+  bloquer, debloquer, confiance_ajouter, confiance_retirer), état `donnees/ip.json` (relu si plus d'une minute). Jamais retirées :
+  2.24.63.55, l'IPv6 du serveur, 127.0.0.1, ::1 ; jamais bloquées : adresses privées, de confiance, plages plus larges que /16 (/32 IPv6).
 - Aperçus des pages connectées : jamais avec le vrai compte sur wintg.org ; rendu sur le serveur avec de faux comptes en
   base `:memory:`, copié dans `public/_apercu/` (exclu de git ET de deploy.sh).
 - Tests : `php artisan test` (sur le serveur, PHP 8.4).

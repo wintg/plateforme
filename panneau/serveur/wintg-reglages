@@ -929,6 +929,171 @@ def ecrire_httpd():
         pass
 
 
+# ---------------------------------------------------------------- adresses IP (blocages et adresses de confiance)
+
+import ipaddress  # noqa: E402
+
+IP_ETAT = DONNEES + '/ip.json'
+LISTE_BLANCHE = '/etc/crowdsec/parsers/s02-enrich/wintg-liste-blanche.yaml'
+F2B_LOCAL = '/etc/fail2ban/jail.local'
+DUREES_BLOCAGE = ('1h', '4h', '24h', '168h')
+NOM_CONFIANCE = re.compile(r"[\w À-ÿ'.,()-]{0,40}")
+# Jamais retirées de la confiance : ce serveur et la machine elle-même
+PROTEGEES = {'127.0.0.1', '::1', '2.24.63.55', '2a02:4780:83:3c2b::1'}
+NOMS_CONNUS = {'127.0.0.1': 'Ce serveur (local)', '::1': 'Ce serveur (local)', '2.24.63.55': 'Ce serveur (IPv4)',
+               '2a02:4780:83:3c2b::1': 'Ce serveur (IPv6)', '72.61.231.11': 'Ancien serveur (IPv4)',
+               '2a02:4780:12:6bed::1': 'Ancien serveur (IPv6)'}
+
+
+def reseau(texte):
+    """Une adresse (1.2.3.4) ou une plage pas trop large (1.2.3.0/24, au plus /16 en IPv4 et /32 en IPv6), sinon None."""
+    try:
+        r = ipaddress.ip_network(str(texte).strip(), strict=False)
+    except ValueError:
+        return None
+    if r.prefixlen < (16 if r.version == 4 else 32):
+        return None
+    return r
+
+
+def texte_reseau(r):
+    return str(r.network_address) if r.num_addresses == 1 else str(r)
+
+
+def confiance_actuelle():
+    """[(adresse ou plage, nom)] lus dans la liste blanche de CrowdSec (le nom est le commentaire de la ligne)."""
+    out = []
+    for m in re.finditer(r'^\s*-\s*"([^"]+)"\s*(?:#\s*(.*))?$', lire(LISTE_BLANCHE) or '', re.M):
+        a = m.group(1).strip()
+        out.append((a, (m.group(2) or '').strip() or NOMS_CONNUS.get(a, '')))
+    return out
+
+
+def ecrire_confiance(entrees):
+    """Réécrit la liste blanche de CrowdSec et les adresses ignorées de fail2ban (mêmes adresses), teste, recharge."""
+    ips = [(a, n) for a, n in entrees if '/' not in a]
+    plages = [(a, n) for a, n in entrees if '/' in a]
+    lignes = ['name: wintg/liste-blanche', 'description: "Serveurs Wintg à ne jamais bloquer"', 'whitelist:',
+              '  reason: "adresse de confiance (panneau wintg.org)"']
+    for cle, liste in (('ip', ips), ('cidr', plages)):
+        if liste:
+            lignes.append(f'  {cle}:')
+            lignes += [f'    - "{a}"' + (f'  # {n}' if n else '') for a, n in liste]
+    copies = Copies()
+    copies.ecrire(LISTE_BLANCHE, '\n'.join(lignes) + '\n')
+    ignore = ' '.join(['127.0.0.1/8', '::1'] + [a for a, _ in entrees if a not in ('127.0.0.1', '::1')])
+    f2b = lire(F2B_LOCAL) or '[DEFAULT]\n'
+    if re.search(r'^\s*ignoreip\s*=', f2b, re.M):
+        f2b = re.sub(r'^\s*ignoreip\s*=.*$', lambda _: f'ignoreip = {ignore}', f2b, count=1, flags=re.M)
+    else:
+        f2b = f2b.replace('[DEFAULT]\n', f'[DEFAULT]\nignoreip = {ignore}\n', 1) if '[DEFAULT]' in f2b else f'[DEFAULT]\nignoreip = {ignore}\n' + f2b
+    copies.ecrire(F2B_LOCAL, f2b)
+    try:
+        lancer(['crowdsec', '-c', '/etc/crowdsec/config.yaml', '-t'], 'CrowdSec')
+        lancer(['fail2ban-client', '-t'], 'Protection SSH')
+    except Erreur:
+        copies.remettre()
+        raise
+    lancer(['systemctl', 'reload', 'crowdsec'], 'CrowdSec')
+    lancer(['systemctl', 'reload', 'fail2ban'], 'Protection SSH')
+
+
+def debloquer(r):
+    a = texte_reseau(r)
+    sortie(['cscli', 'decisions', 'delete', '--range' if '/' in a else '--ip', a])
+    if '/' not in a:
+        sortie(['fail2ban-client', 'unban', a])
+
+
+def appliquer_ip(d, par):
+    """Bloquer, débloquer, ajouter ou retirer une adresse de confiance. Renvoie (ok, messages)."""
+    if not isinstance(d, dict) or d.get('action') not in ('lire', 'bloquer', 'debloquer', 'confiance_ajouter', 'confiance_retirer'):
+        return False, ['Demande mal formée.']
+    action = d['action']
+    if action == 'lire':
+        return True, ['Lu.']
+    r = reseau(d.get('adresse'))
+    if not r:
+        return False, ['Adresse refusée (une adresse IP, ou une plage /16 au plus large en IPv4, /32 en IPv6).']
+    a = texte_reseau(r)
+    confiance = confiance_actuelle()
+
+    def couvre(x):
+        try:
+            return r.overlaps(ipaddress.ip_network(x, strict=False))
+        except ValueError:
+            return False
+
+    if action == 'bloquer':
+        if d.get('duree') not in DUREES_BLOCAGE:
+            return False, ['Durée refusée.']
+        if r.is_private or r.is_loopback or r.is_link_local or r.is_multicast or r.is_reserved:
+            return False, ['Adresse privée ou réservée : rien à bloquer.']
+        if any(couvre(x) for x, _ in confiance):
+            return False, ['Cette adresse est dans les adresses de confiance : retirez-la d\'abord.']
+        lancer(['cscli', 'decisions', 'add', '--range' if '/' in a else '--ip', a, '--duration', d['duree'],
+                '--reason', f'bloquée dans le panneau wintg.org par {str(par or "?")[:40]}'], 'Blocage')
+        return True, [f'{a} bloquée ({d["duree"]}).']
+    if action == 'debloquer':
+        debloquer(r)
+        return True, [f'{a} débloquée.']
+    if action == 'confiance_ajouter':
+        nom = str(d.get('nom') or '').strip()
+        if not NOM_CONFIANCE.fullmatch(nom):
+            return False, ['Nom refusé (lettres, chiffres, espaces, 40 caractères au plus).']
+        if a in [x for x, _ in confiance]:
+            return False, ['Cette adresse est déjà de confiance.']
+        ecrire_confiance(confiance + [(a, nom)])
+        debloquer(r)
+        return True, [f'{a} ajoutée aux adresses de confiance.']
+    # confiance_retirer
+    if a in PROTEGEES:
+        return False, ['Les adresses de ce serveur restent toujours de confiance.']
+    if a not in [x for x, _ in confiance]:
+        return False, ['Cette adresse n\'est pas dans la liste.']
+    ecrire_confiance([(x, n) for x, n in confiance if x != a])
+    return True, [f'{a} retirée des adresses de confiance.']
+
+
+def ecrire_ip():
+    """État pour la page « Adresses IP » : adresses du serveur, adresses bloquées, adresses de confiance."""
+    serveur = []
+    try:
+        routes = json.loads(sortie(['ip', '-j', 'route', 'show', 'default']) or '[]') + json.loads(sortie(['ip', '-j', '-6', 'route', 'show', 'default']) or '[]')
+        for itf in json.loads(sortie(['ip', '-j', 'addr', 'show', 'scope', 'global']) or '[]'):
+            if itf.get('ifname', '').startswith(('docker', 'br-', 'veth')):
+                continue
+            for x in itf.get('addr_info', []):
+                if not x.get('local'):
+                    continue
+                v = 6 if x.get('family') == 'inet6' else 4
+                gw = next((rt.get('gateway') for rt in routes if rt.get('dev') == itf['ifname'] and (':' in (rt.get('gateway') or '')) == (v == 6)), None)
+                serveur.append({'adresse': x.get('local'), 'version': v, 'prefixe': x.get('prefixlen'), 'interface': itf['ifname'], 'passerelle': gw})
+    except ValueError:
+        pass
+    bloquees = []
+    try:
+        for alerte in json.loads(sortie(['cscli', 'decisions', 'list', '-o', 'json']) or 'null') or []:
+            for dec in alerte.get('decisions') or []:
+                bloquees.append({'adresse': dec.get('value'), 'source': 'CrowdSec' if dec.get('origin') == 'crowdsec' else 'Panneau' if dec.get('origin') == 'cscli' else dec.get('origin'),
+                                 'motif': dec.get('scenario') or alerte.get('scenario') or '', 'reste': dec.get('duration'),
+                                 'pays': (alerte.get('source') or {}).get('cn')})
+    except ValueError:
+        pass
+    for a in sortie(['fail2ban-client', 'get', 'sshd', 'banip']).split():
+        if reseau(a):
+            bloquees.append({'adresse': a, 'source': 'SSH', 'motif': 'essais de connexion SSH', 'reste': None, 'pays': None})
+    communautaire = sortie(['sh', '-c', 'cscli decisions list -a --origin CAPI -o raw 2>/dev/null | tail -n +2 | wc -l'])
+    etat = {'date': maintenant(), 'serveur': serveur, 'bloquees': bloquees[:500],
+            'communautaire': int(communautaire) if communautaire.isdigit() else None,
+            'confiance': [{'adresse': a, 'nom': n, 'protegee': a in PROTEGEES} for a, n in confiance_actuelle()]}
+    ecrire(IP_ETAT, json.dumps(etat, ensure_ascii=False, indent=1), 0o640)
+    try:
+        os.chown(IP_ETAT, 0, __import__('grp').getgrnam('panneau').gr_gid)
+    except (KeyError, OSError):
+        pass
+
+
 def lire_demande(chemin):
     fd = os.open(chemin, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
@@ -972,9 +1137,16 @@ def traiter():
         if not isinstance(demande, dict):
             resultats.append({'id': m.group(1), 'ok': False, 'messages': ['Demande illisible.'], 'date': maintenant()})
             continue
-        if 'httpd' in demande:
+        if isinstance(demande.get('ip'), dict) and demande['ip'].get('action') == 'lire':
+            continue  # simple relecture : ip.json est réécrit à la fin, pas de résultat à garder
+        if 'httpd' in demande or 'ip' in demande:
             try:
-                ok, messages = appliquer_httpd(demande.get('httpd'), demande.get('par'))
+                if 'httpd' in demande:
+                    ok, messages = appliquer_httpd(demande.get('httpd'), demande.get('par'))
+                else:
+                    ok, messages = appliquer_ip(demande.get('ip'), demande.get('par'))
+            except Erreur as e:
+                ok, messages = False, [str(e)]
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 ok, messages = False, [f'Erreur inattendue ({type(e).__name__})']
@@ -1033,9 +1205,11 @@ def main():
         if '--etat' in sys.argv:
             ecrire_etat([])
             ecrire_httpd()
+            ecrire_ip()
             return
         resultats, recharger = traiter()
         ecrire_httpd()
+        ecrire_ip()
         ecrire_etat(resultats)
         if recharger:
             rates = recharger_services(recharger)

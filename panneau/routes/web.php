@@ -6,6 +6,7 @@ use App\Http\Controllers\CompteController;
 use App\Http\Controllers\ConnexionController;
 use App\Http\Controllers\DnsController;
 use App\Http\Controllers\HttpdController;
+use App\Http\Controllers\IpController;
 use App\Http\Controllers\ReglagesController;
 use App\Http\Controllers\TableauController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,14 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         Route::post('/dns/{domaine}/ce-serveur', [DnsController::class, 'ceServeur'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.ceServeur');
         Route::post('/dns/{domaine}/supprimer', [DnsController::class, 'supprimer'])->where('domaine', '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+')->name('dns.supprimer');
         Route::post('/dns/{domaine}/sauvegardes/{id}', [DnsController::class, 'restaurer'])->where(['domaine' => '[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+', 'id' => '[0-9]+'])->name('dns.restaurer');
+    });
+    Route::get('/ip', [IpController::class, 'index'])->name('ip');
+    Route::middleware('throttle:30,1,ip')->group(function () {
+        Route::post('/ip/nom-inverse/{version}', [IpController::class, 'nomInverse'])->where('version', '4|6')->name('ip.nomInverse');
+        Route::post('/ip/bloquer', [IpController::class, 'bloquer'])->name('ip.bloquer');
+        Route::post('/ip/debloquer', [IpController::class, 'debloquer'])->name('ip.debloquer');
+        Route::post('/ip/confiance', [IpController::class, 'ajouterConfiance'])->name('ip.confiance');
+        Route::post('/ip/confiance/retirer', [IpController::class, 'retirerConfiance'])->name('ip.confiance.retirer');
     });
     Route::get('/reglages/{page?}', [ReglagesController::class, 'afficher'])->where('page', '[a-z]+')->name('reglages');
     Route::post('/reglages/{groupe}', [ReglagesController::class, 'enregistrer'])->where('groupe', '[a-z-]+')
