@@ -8,6 +8,7 @@
         ['route' => 'admins', 'motif' => 'admins*', 'icone' => 'users', 'nom' => 'Administrateurs'],
         ['route' => 'httpd', 'motif' => 'httpd*', 'icone' => 'globe-alt', 'nom' => 'Configuration httpd'],
         ['route' => 'dns', 'motif' => 'dns*', 'icone' => 'globe-europe-africa', 'nom' => 'Administration DNS'],
+        ['route' => 'ns', 'motif' => 'ns*', 'icone' => 'server', 'nom' => 'Serveurs de noms'],
         ['route' => 'ip', 'motif' => 'ip*', 'icone' => 'signal', 'nom' => 'Adresses IP'],
     ];
     $pageReglages = request()->routeIs('reglages') ? (request()->route('page') ?? 'general') : null;

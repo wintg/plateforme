@@ -16,6 +16,22 @@ class Hostinger
         return $jeton ? Http::withToken($jeton)->acceptJson()->connectTimeout(5)->timeout(30)->baseUrl('https://developers.hostinger.com') : null;
     }
 
+    /**
+     * Plusieurs lectures en même temps (ex. la fiche de chaque domaine) : [clé => réponse JSON ou null].
+     * @param  array<string, string>  $chemins  [clé => chemin de l'API]
+     */
+    public static function ensemble(array $chemins): array
+    {
+        $jeton = Reglage::secret('jeton_hostinger');
+        if (! $jeton || ! $chemins) {
+            return [];
+        }
+        $reponses = Http::pool(fn (\Illuminate\Http\Client\Pool $p) => collect($chemins)->map(fn ($chemin, $cle) => $p->as((string) $cle)
+            ->withToken($jeton)->acceptJson()->connectTimeout(5)->timeout(20)->get('https://developers.hostinger.com'.$chemin))->all());
+
+        return collect($reponses)->map(fn ($r) => $r instanceof \Illuminate\Http\Client\Response && $r->successful() ? $r->json() : null)->all();
+    }
+
     /** La fiche d'un serveur : forfait, cœurs, mémoire (Mo), disque (Mo), trafic inclus (Mo), état. */
     public static function fiche(int $id): ?array
     {

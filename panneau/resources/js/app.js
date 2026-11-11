@@ -363,6 +363,34 @@ Alpine.data('remplir', () => ({
     },
 }));
 
+// Serveurs de noms : une seule fenêtre, remplie par le bouton « Modifier » du domaine
+Alpine.data('serveursNoms', () => ({
+    fenetre() { return document.getElementById('ns-fenetre'); },
+    champ(n) { return this.fenetre().querySelector(`[name=${n}]`); },
+    init() {
+        const d = this.fenetre();
+        d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+        if (d.dataset.ouvrirAuto) this.$nextTick(() => d.showModal());
+    },
+    remplirNs(liste) { ['ns1', 'ns2', 'ns3', 'ns4'].forEach((n, i) => { this.champ(n).value = liste[i] || ''; }); },
+    ouvrir(e) {
+        const b = e.currentTarget.dataset;
+        const d = this.fenetre();
+        d.querySelector('form').action = b.action;
+        d.querySelector('[data-titre-fenetre]').textContent = 'Serveurs de noms de ' + b.domaine;
+        this.remplirNs(JSON.parse(b.serveurs || '[]'));
+        const h = d.querySelector('[data-bouton-hostinger]');
+        const paire = JSON.parse(b.hostinger || '[]');
+        h.dataset.serveurs = JSON.stringify(paire);
+        h.querySelector('[data-paire]').textContent = paire.length ? '(' + paire.join(', ') + ')' : '';
+        h.style.display = paire.length ? '' : 'none';
+        d.showModal();
+        this.champ('ns1').focus();
+    },
+    hostinger(e) { this.remplirNs(JSON.parse(e.currentTarget.dataset.serveurs || '[]')); },
+    fermerFenetre() { this.fenetre().close(); },
+}));
+
 // Formulaire en cours d'envoi : bouton grisé, texte d'attente
 Alpine.data('envoi', () => ({
     envoi: false,

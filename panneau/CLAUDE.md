@@ -89,6 +89,14 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   s'il en avait) et * s'il existe pointent ici, TTL 5 min ; un ALIAS sur @ est retiré ; JAMAIS les e-mails (MX, mail…). Tout est
   validé par Hostinger avant la 1re écriture. Colonne « Site hébergé » = adresses vues par tout le monde (`dns_get_record`, 5 min).
   Si aucun site Caddy n'a ce domaine, la confirmation prévient (bouton rouge) : les visiteurs verraient une erreur.
+- **Serveurs de noms** (`/serveurs-de-noms`, bouton « server » dans la barre, `ServeursNomsController`, `App\Support\ServeursNoms`) :
+  les serveurs de noms de chaque domaine déclarés chez Hostinger (fiches lues EN MÊME TEMPS par `Hostinger::ensemble`, gardées 10 min),
+  qui s'en occupe (Hostinger / Cloudflare / Autre), verrou de transfert, et « Modifier » (PUT `/api/domains/v1/portfolio/{d}/nameservers`).
+  PIÈGE : chez Hostinger chaque domaine n'est connu QUE de sa paire (tchin.tech = atlas/hyperion, kiakou.com = horizon/orbit,
+  esiba.group = ns1/ns2…) : mettre ns1/ns2.dns-parking.com à tchin.tech l'aurait coupé. Donc : la paire vue est retenue (réglage
+  `ns.hostinger.<domaine>`) pour « Remettre ceux de Hostinger », et chaque nouveau serveur est INTERROGÉ avant (`connaitZone` : SOA en
+  UDP, réponse faisant autorité) ; refus s'il ne connaît pas la zone ou s'il est injoignable. Pas de serveurs de noms à nous
+  (ns1.wintg.group) : pas de DNS sur ce serveur, et l'API Hostinger ne crée pas de serveurs « enfants ».
 - **Adresses IP** (`/ip`, bouton « signal » dans la barre, `IpController`, `App\Support\Adresses`) : l'équivalent du gestionnaire d'IP de
   DirectAdmin. Adresses du serveur (IPv4, IPv6 : réseau, passerelle, domaines qui pointent ici) et leur **nom inverse** (PTR) changé
   par l'API Hostinger (`/api/vps/v1/virtual-machines/{id}/ptr/{idAdresse}`), « confirmé » si le nom pointe vers l'adresse (résolveur
