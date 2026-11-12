@@ -26,7 +26,7 @@ const FAMILLES = [
     [/sonnet/, 'Rapide et solide pour le travail de tous les jours.', 'eclair'],
     [/haiku/, 'Le plus rapide et le moins cher, pour les choses simples.', 'feuille'],
 ];
-const FREQUENCES = { semaine: 'Semaine', '2semaines': '2 semaines', mois: 'Mois' };
+const FREQUENCES = { semaine: 'Semaine', '2semaines': '2 semaines', mois: 'Mois', '3mois': '3 mois' };
 const ETATS_TACHE = { lancee: 'En cours', finie: 'Terminée', budget: 'Budget atteint', echec: 'Échec', arretee: 'Arrêtée' };
 const TITRES = {
     ajout: 'Joindre', mode: 'Autorisations', modele: 'Modèle', effort: 'Effort', utilisation: 'Utilisation',

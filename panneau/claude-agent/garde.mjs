@@ -100,12 +100,33 @@ export function juger(outil, entree = {}, contexte = {}) {
     return null;
 }
 
+/**
+ * Tâches planifiées (12 nov. 2026 : « pas besoin de notre permission, on peut être en train de dormir ») : tout ce qui
+ * demandait un accord est fait seul. Restent bloqués : les INTERDITS (ci-dessus), dépenser de l'argent (Hostinger), et, après
+ * avoir lu du contenu web dans le tour, envoyer des données hors du serveur ou toucher aux secrets (un texte piégé lu sur une
+ * page ne doit pas pouvoir les faire sortir). null = permis.
+ */
+export function jugerTache(outil, entree = {}, contexte = {}) {
+    const avis = juger(outil, entree, contexte);
+    if (!avis || avis.deny) return avis;
+    if (String(avis.raison).startsWith('💸')) return { deny: true, raison: 'Une tâche ne dépense pas d’argent : mets-le dans les points à décider du rapport.' };
+    if (contexte.contamine) {
+        const texte = outil === 'Bash' ? String(entree.command || '') : cheminsDe(entree).join(' ');
+        const envoi = DEMANDER.find(([, quoi]) => quoi === 'envoyer des données hors du serveur')[0];
+        if ((outil === 'Bash' && envoi.test(texte)) || SECRETS.test(texte) || /^mcp__hostinger__/.test(outil)) {
+            return { deny: true, raison: 'Après lecture de contenu web, une tâche n’envoie rien hors du serveur et ne touche pas aux secrets (protection contre les pièges).' };
+        }
+    }
+    return null;
+}
+
 /** Les crochets de l'Agent SDK : juger avant chaque outil, marquer le tour quand du contenu web est lu. */
 export function crochets(contexte) {
     return {
         PreToolUse: [{
             hooks: [async (entree) => {
-                const avis = juger(entree.tool_name, entree.tool_input, contexte);
+                // Tâche planifiée : personne pour répondre, elle fait seule (sauf interdits et pièges, jugerTache)
+                const avis = contexte.tache ? jugerTache(entree.tool_name, entree.tool_input, contexte) : juger(entree.tool_name, entree.tool_input, contexte);
                 if (!avis) return {};
                 return {
                     hookSpecificOutput: {

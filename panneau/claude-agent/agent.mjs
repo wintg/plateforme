@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import Anthropic from '@anthropic-ai/sdk';
 import { AGENTS, CONSIGNE_AGENTS } from './agents.mjs';
-import { crochets, juger } from './garde.mjs';
+import { crochets, juger, jugerTache } from './garde.mjs';
 import { consigneTache, FREQUENCES, prochaine, TACHES_DEFAUT } from './taches.mjs';
 
 const BASE = dirname(fileURLToPath(import.meta.url));
@@ -336,6 +336,11 @@ function autoriseur(contexte) {
     return async (outil, entree, options = {}) => {
         const permis = { behavior: 'allow', updatedInput: entree };
         if (LIBRES.has(outil) || /^mcp__(context7|playwright|chrome-devtools|github)__/.test(outil)) return permis;
+        // Tâche planifiée : elle agit seule, sans demander (décision du 12 nov. 2026) ; seuls les interdits et les pièges sont refusés
+        if (contexte.tache) {
+            const avisTache = jugerTache(outil, entree, contexte);
+            return avisTache?.deny ? { behavior: 'deny', message: avisTache.raison } : permis;
+        }
         // Hostinger : lire (DNS, état du VPS) est libre ; toute action demande un accord (garde.mjs bloque le pire)
         if (/^mcp__hostinger__/.test(outil) && !juger(outil, entree, contexte)) return permis; // lecture seulement : le reste est jugé (accord ou interdit)
         const avis = juger(outil, entree, contexte);
@@ -576,7 +581,7 @@ async function lancerTache(t, par) {
         // attend leurs rapports ; s'il manque le RAPPORT final, on le redemande (10 nov. 2026 : la tâche s'était arrêtée
         // sur « J'attends la fin de l'audit web » sans le rapport de l'agent web).
         const entree = fileDEntree();
-        entree.pousser(messageUtilisateur(consigneTache(t, t.id === 'memoire' ? extraitFil() : '')));
+        entree.pousser(messageUtilisateur(consigneTache(t, t.id === 'memoire' ? extraitFil((FREQUENCES[t.frequence] || 30) + 2) : '')));
         tacheEnCours.entree = entree;
         const enFond = new Map(); // agents et commandes encore en arrière-plan
         let relances = 0;
@@ -846,10 +851,10 @@ const routes = {
         if (!t) return [404, { erreur: 'Tâche inconnue.' }];
         if (typeof c.actif === 'boolean') t.actif = c.actif;
         if (c.frequence && FREQUENCES[c.frequence]) t.frequence = c.frequence;
-        if (c.frequence === 'mois' && t.jour > 28) t.jour = 1;
+        if ((c.frequence === 'mois' || c.frequence === '3mois') && t.jour > 28) t.jour = 1;
         t.prochaine = prochaine(t).toISOString();
         sauverTaches();
-        noter({ type: 'reglage', par: nomPar(c), quoi: 'tache', valeur: t.id, libelle: `Tâche « ${t.nom} » : ${t.actif ? { semaine: 'chaque semaine', '2semaines': 'toutes les 2 semaines', mois: 'chaque mois' }[t.frequence] : 'en pause'}` });
+        noter({ type: 'reglage', par: nomPar(c), quoi: 'tache', valeur: t.id, libelle: `Tâche « ${t.nom} » : ${t.actif ? { semaine: 'chaque semaine', '2semaines': 'toutes les 2 semaines', mois: 'chaque mois', '3mois': 'tous les 3 mois' }[t.frequence] : 'en pause'}` });
         return { ok: true };
     },
 

@@ -26,7 +26,7 @@ class ClaudeController extends Controller
 
     public const MODES = ['default', 'acceptEdits', 'plan', 'auto'];
 
-    public const FREQUENCES = ['semaine', '2semaines', 'mois'];
+    public const FREQUENCES = ['semaine', '2semaines', 'mois', '3mois'];
 
     /** Les connecteurs qui ont besoin d'un jeton, et la forme attendue de ce jeton. */
     public const CONNECTEURS = ['github', 'hostinger'];

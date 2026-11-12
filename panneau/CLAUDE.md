@@ -47,8 +47,10 @@ Laravel 13 (PHP 8.4), base **SQLite** (le panneau doit marcher même si MariaDB 
   - Tâches : la consigne passe par une file ; la tâche attend ses agents en arrière-plan (`background_tasks_changed`), redemande le
     RAPPORT final s'il manque (2 fois au plus, filet de 20 min sans activité) ; `SubagentHandback` et `SendMessage` autorisés d'office
     (`allowedTools`), sinon le mode auto refusait la remise du rapport d'un agent (10 nov. 2026).
-  - Tâches (semaine / 2 semaines / mois, jamais chaque jour) : audit de sécurité (mardi 2 h), mises à jour (jeudi), sauvegardes,
-    nettoyage, vitesse, mémoire ; mode Auto, budget par passage, accord attendu 30 min (Telegram), rapport dans le fil + Telegram.
+  - Tâches : TOUTES tous les 3 mois depuis le 12 nov. 2026 (choix semaine / 2 semaines / mois / 3 mois, jamais chaque jour) : audit
+    de sécurité, mises à jour, sauvegardes, nettoyage, vitesse, mémoire ; mode Auto, budget par passage, rapport dans le fil + Telegram.
+    Elles agissent SEULES, sans aucune demande d'accord (« on peut être en train de dormir ») : `jugerTache` (garde.mjs) laisse tout
+    passer sauf les interdits, les achats Hostinger, et après lecture du web l'envoi hors du serveur ou les secrets (pièges).
   - Consommation : `conso.jsonl` (coût et jetons par tour, par modèle, par administrateur), feuille « Utilisation ».
   - Les discussions de l'application Claude (environnement SSH) ne sont PAS dans ce volet.
 - **Réglages du serveur** (`/reglages/{page}`, `ReglagesController`, catalogue `App\Support\Reglages`) : l'équivalent des réglages
