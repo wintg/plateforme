@@ -2,6 +2,8 @@
 import Alpine from '@alpinejs/csp';
 import focus from '@alpinejs/focus';
 import claudeVolet from './claude';
+// Pages à module (docs/MODULES.md) : chaque page peut avoir ses composants dans resources/js/pages/<page>.js
+import.meta.glob('./pages/*.js', { eager: true });
 
 // Un iPad récent se présente comme un Mac : on le repère au tactile, et on affiche « ordinateur seulement ».
 if (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) {
@@ -399,6 +401,19 @@ Alpine.data('tachePhp', () => ({
             if (r.status === 401 || r.redirected) { window.location.href = '/'; return; }
             if (r.ok && !(await r.json()).en_cours) window.location.reload();
         } catch (e) { /* réseau coupé (PHP redémarre) : on réessaie */ }
+    },
+}));
+
+// Pages à module : pendant une action longue, la page demande toutes les 3 s si c'est fini, puis se recharge
+Alpine.data('suivreTache', () => ({
+    init() { this.minuterie = setInterval(() => this.verifier(), 3000); },
+    destroy() { clearInterval(this.minuterie); },
+    async verifier() {
+        try {
+            const r = await fetch(this.$el.dataset.url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (r.status === 401 || r.redirected) { window.location.href = '/'; return; }
+            if (r.ok && !(await r.json()).en_cours) window.location.reload();
+        } catch (e) { /* réseau coupé : on réessaie */ }
     },
 }));
 

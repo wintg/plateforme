@@ -2138,6 +2138,135 @@ def appliquer_ssl(d, par):
     return False, ['Action inconnue.']
 
 
+# ------------------------------------------------------------------ modules : une page du panneau = un fichier
+# Les pages ajoutées depuis le 12 nov. 2026 ont chacune leur module : /usr/local/lib/wintg-reglages/<nom>.py (dépôt :
+# panneau/serveur/modules/, installé par deploy.sh). Contrat complet : panneau/docs/MODULES.md.
+#   CLE = 'processus'        demande {"processus": {...}} ; état écrit dans donnees/processus.json
+#   AGE_MAX = 600            état réécrit quand il est plus vieux (s) ; None = seulement quand le module est demandé
+#   def etat() -> dict       ce que la page affiche (lecture seule, rapide, jamais de secret)
+#   def appliquer(d, par, recharger) -> (ok, [messages])   vérifie, applique, remet l'ancien en cas d'échec
+#   LONGUES = {'installer'}  actions longues (apt…) : suivies dans donnees/taches/<CLE>.json, le panneau n'attend pas
+# Les modules reçoivent les outils de ce script dans W (W.lancer, W.sortie, W.lire, W.ecrire, W.Copies, W.Erreur, W.apt…).
+MODULES_DIR = '/usr/local/lib/wintg-reglages'
+TACHES_DIR = DONNEES + '/taches'
+CLES_RESERVEES = {'httpd', 'ip', 'multi', 'php', 'ssl', 'valeurs', 'par', 'date'}
+MODULES = {}
+MODULES_VUS = set()
+
+
+def ecrire_json_panneau(chemin, donnees):
+    """Un fichier JSON lisible par le panneau (root:panneau 640)."""
+    dossier = os.path.dirname(chemin)
+    os.makedirs(dossier, exist_ok=True)
+    gid = None
+    try:
+        gid = __import__('grp').getgrnam('panneau').gr_gid
+        if dossier != DONNEES:
+            os.chown(dossier, 0, gid)
+            os.chmod(dossier, 0o750)
+    except (KeyError, OSError):
+        pass
+    ecrire(chemin, json.dumps(donnees, ensure_ascii=False, indent=1, default=str), 0o640)
+    if gid is not None:
+        try:
+            os.chown(chemin, 0, gid)
+        except OSError:
+            pass
+
+
+def telegram_alerte(texte):
+    subprocess.run(['/usr/local/bin/wintg-telegram', texte], timeout=30, check=False, capture_output=True)
+
+
+def outils_modules():
+    import types
+    noms = ['lancer', 'sortie', 'lire', 'ecrire', 'Copies', 'poser_ligne', 'valeur_ini', 'en_mo', 'Erreur', 'maintenant', 'DONNEES',
+            'valider_caddy', 'appliquer_httpd', 'appliquer_caddyfile', 'sites_presents', 'fichier_site', 'domaines_de', 'analyser_site',
+            'code_http', 'repond', 'gardes', 'apt', 'pointe_ici', 'certificats_caddy', 'infos_cert', 'SITES', 'CADDYFILE', 'ICI',
+            'paquets_installes', 'versions_php', 'garder_version', 'reseau', 'NOM_HOTE']
+    ns = types.SimpleNamespace(**{n: globals()[n] for n in noms if n in globals()})
+    ns.ecrire_json = ecrire_json_panneau
+    ns.telegram = telegram_alerte
+    return ns
+
+
+def charger_module(fichier, W=None):
+    import importlib.util
+    nom = os.path.basename(fichier)[:-3]
+    spec = importlib.util.spec_from_file_location(f'wintg_module_{nom}', fichier)
+    m = importlib.util.module_from_spec(spec)
+    m.W = W or outils_modules()
+    spec.loader.exec_module(m)
+    if not hasattr(m, 'CLE'):
+        m.CLE = nom
+    return m
+
+
+def charger_modules():
+    import glob
+    if not os.path.isdir(MODULES_DIR):
+        return
+    W = outils_modules()
+    for f in sorted(glob.glob(MODULES_DIR + '/*.py')):
+        if not re.fullmatch(r'[a-z][a-z0-9_]{1,40}', os.path.basename(f)[:-3]):
+            continue
+        try:
+            m = charger_module(f, W)  # un module cassé ne bloque jamais les autres
+        except Exception:
+            traceback.print_exc()
+            continue
+        if m.CLE in CLES_RESERVEES or not re.fullmatch(r'[a-z][a-z0-9_]{1,40}', m.CLE):
+            continue
+        MODULES[m.CLE] = m
+
+
+def ecrire_module(m):
+    try:
+        d = m.etat()
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        d = {'erreur': f'État illisible ({type(e).__name__})'}
+    d = d if isinstance(d, dict) else {'valeur': d}
+    d['date'] = maintenant()
+    try:
+        d['tache'] = json.loads(lire(f'{TACHES_DIR}/{m.CLE}.json') or 'null')
+    except ValueError:
+        d['tache'] = None
+    ecrire_json_panneau(f'{DONNEES}/{m.CLE}.json', d)
+
+
+def appliquer_module(m, d, par, recharger):
+    if not isinstance(d, dict) or not isinstance(d.get('action'), str):
+        return False, ['Demande mal formée.']
+    if d['action'] not in getattr(m, 'LONGUES', set()):
+        return m.appliquer(d, par, recharger)
+    # Action longue : « en cours » visible tout de suite, résultat gardé pour la page
+    chemin = f'{TACHES_DIR}/{m.CLE}.json'
+    tache = {'action': d['action'], 'etat': 'en_cours', 'debut': maintenant(), 'par': par,
+             'detail': {k: v for k, v in d.items() if k != 'action' and isinstance(v, (str, int, bool)) and len(str(v)) < 200}}
+    ecrire_json_panneau(chemin, tache)
+    ecrire_module(m)
+    try:
+        ok, messages = m.appliquer(d, par, recharger)
+    except Erreur as e:
+        ok, messages = False, [str(e)]
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        ok, messages = False, [f'Erreur inattendue ({type(e).__name__})']
+    tache.update(etat='ok' if ok else 'erreur', messages=messages, fin=maintenant())
+    ecrire_json_panneau(chemin, tache)
+    return ok, messages
+
+
+def ecrire_modules(tous=False):
+    for m in MODULES.values():
+        age = getattr(m, 'AGE_MAX', 600)
+        chemin = f'{DONNEES}/{m.CLE}.json'
+        vieux = age is not None and (not os.path.exists(chemin) or os.path.getmtime(chemin) < time.time() - age)
+        if tous or m.CLE in MODULES_VUS or vieux:
+            ecrire_module(m)
+
+
 PHP_VU = []
 SSL_VU = []
 
@@ -2176,6 +2305,21 @@ def traiter():
             continue
         if isinstance(demande.get('ip'), dict) and demande['ip'].get('action') == 'lire':
             continue  # simple relecture : ip.json est réécrit à la fin, pas de résultat à garder
+        module = next((MODULES[k] for k in demande if k in MODULES), None)
+        if module is not None:
+            MODULES_VUS.add(module.CLE)  # son état est réécrit à la fin
+            dm = demande.get(module.CLE)
+            if isinstance(dm, dict) and dm.get('action') == 'lire':
+                continue
+            try:
+                ok, messages = appliquer_module(module, dm, demande.get('par'), recharger)
+            except Erreur as e:
+                ok, messages = False, [str(e)]
+            except Exception as e:  # noqa: BLE001
+                traceback.print_exc()
+                ok, messages = False, [f'Erreur inattendue ({type(e).__name__})']
+            resultats.append({'id': m.group(1), 'ok': ok, 'messages': messages, 'date': maintenant()})
+            continue
         if 'ssl' in demande:
             SSL_VU.append(True)  # ssl.json réécrit à la fin
             if isinstance(demande['ssl'], dict) and demande['ssl'].get('action') == 'lire':
@@ -2251,14 +2395,22 @@ def recharger_services(liste):
 
 def main():
     os.umask(0o022)
+    # Essai d'un module (agents, sans rien écrire) : wintg-reglages --essai-module /chemin/module.py
+    if '--essai-module' in sys.argv:
+        m = charger_module(sys.argv[sys.argv.index('--essai-module') + 1])
+        print(json.dumps({'cle': m.CLE, 'age_max': getattr(m, 'AGE_MAX', 600), 'longues': sorted(getattr(m, 'LONGUES', set())),
+                          'etat': m.etat()}, ensure_ascii=False, indent=1, default=str))
+        return
     with open(VERROU, 'w') as v:
         fcntl.flock(v, fcntl.LOCK_EX)
+        charger_modules()
         if '--etat' in sys.argv:
             ecrire_etat([])
             ecrire_httpd()
             ecrire_ip()
             ecrire_php()
             ecrire_ssl()
+            ecrire_modules(tous=True)
             return
         resultats, recharger = traiter()
         ecrire_httpd()
@@ -2267,6 +2419,7 @@ def main():
             ecrire_php()
         if SSL_VU or not os.path.exists(SSL_ETAT) or os.path.getmtime(SSL_ETAT) < time.time() - 600:
             ecrire_ssl()
+        ecrire_modules()
         ecrire_etat(resultats)
         if recharger:
             rates = recharger_services(recharger)
@@ -2274,6 +2427,8 @@ def main():
             verifier_php_apres()
             if PHP_VU:
                 ecrire_php()  # valeurs vues après le rechargement
+            for cle in MODULES_VUS:
+                ecrire_module(MODULES[cle])
             if rates:
                 subprocess.run(['/usr/local/bin/wintg-telegram', f'🔴 <b>{socket.gethostname()}</b>\n'
                                 '⚙️ Réglages du serveur : rechargement raté (' + html.escape('; '.join(rates)[:300]) + ')'],

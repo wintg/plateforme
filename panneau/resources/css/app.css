@@ -299,6 +299,15 @@
   .bulle-reglages::before, .bulle-reglages::after { content: ""; position: absolute; top: 1.15rem; width: 0.65rem; height: 1.3rem; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
   .bulle-reglages::before { left: -0.65rem; background: var(--color-bord-fort); }
   .bulle-reglages::after { left: -0.5875rem; background: var(--color-carte-2); }
+  .bulle-reglages.bulle-large { @apply w-[34rem]; }
+  /* Pages à module (docs/MODULES.md) : listes et pastilles communes */
+  .liste-tete { @apply border-b border-bord py-2.5 text-[0.7rem] font-medium tracking-wide text-gris-2 uppercase; }
+  .liste-ligne { @apply border-b border-bord py-3 transition last:border-b-0 hover:bg-carte; }
+  .pastille { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.72rem] whitespace-nowrap; }
+  .pastille-ok { @apply border-[#1d3a29] bg-[#0e1b13] text-[#c9f5da]; }
+  .pastille-alerte { @apply border-[#d97757]/40 text-[#e9a58c]; }
+  .pastille-erreur { @apply border-rouge/40 bg-[#1b0e0e] text-red-200; }
+  .pastille-neutre { @apply border-bord text-gris; }
   .tuile-reglages { @apply flex min-w-0 items-center gap-2.5 rounded-xl p-2 text-texte transition hover:bg-[#252525]; }
   .tuile-icone { @apply grid size-9 shrink-0 place-items-center rounded-lg border border-bord bg-carte text-gris transition; }
   .tuile-resume { @apply text-gris-2; }

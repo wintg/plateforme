@@ -7,6 +7,7 @@ use App\Http\Controllers\ConnexionController;
 use App\Http\Controllers\DnsController;
 use App\Http\Controllers\HttpdController;
 use App\Http\Controllers\IpController;
+use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\MultiServeurController;
 use App\Http\Controllers\PhpController;
 use App\Http\Controllers\SslController;
@@ -82,6 +83,11 @@ Route::middleware(['auth', 'session.limitee'])->group(function () {
         Route::post('/security-txt', [SslController::class, 'enregistrerSecurite'])->name('ssl.securite.enregistrer');
         Route::post('/security-txt/retirer', [SslController::class, 'retirerSecurite'])->name('ssl.securite.retirer');
     });
+    // Pages à module (docs/MODULES.md) : chacune a son fichier de routes dans routes/pages/
+    Route::get('/module/{cle}/tache', [ModuleController::class, 'tache'])->where('cle', '[a-z][a-z0-9_]{1,40}')->name('module.tache');
+    foreach (glob(base_path('routes/pages/*.php')) ?: [] as $fichierPage) {
+        require $fichierPage;
+    }
     Route::get('/ip', [IpController::class, 'index'])->name('ip');
     Route::middleware('throttle:30,1,ip')->group(function () {
         Route::post('/ip/nom-inverse/{version}', [IpController::class, 'nomInverse'])->where('version', '4|6')->name('ip.nomInverse');

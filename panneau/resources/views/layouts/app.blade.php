@@ -3,19 +3,6 @@
 {{-- La coque du panneau : barre d'icônes à gauche, en-tête (recherche + Claude), contenu, tiroir Claude à droite. --}}
 @section('corps')
 @php
-    $liens = [
-        ['route' => 'tableau', 'motif' => 'tableau', 'icone' => 'squares-2x2', 'nom' => "Vue d'ensemble"],
-        ['route' => 'admins', 'motif' => 'admins*', 'icone' => 'users', 'nom' => 'Administrateurs'],
-        ['route' => 'httpd', 'motif' => 'httpd*', 'icone' => 'globe-alt', 'nom' => 'Configuration httpd'],
-        ['route' => 'php', 'motif' => 'php*', 'icone' => 'code-bracket', 'nom' => 'Configuration PHP'],
-        ['route' => 'dns', 'motif' => 'dns*', 'icone' => 'globe-europe-africa', 'nom' => 'Administration DNS'],
-        ['route' => 'ns', 'motif' => 'ns*', 'icone' => 'server', 'nom' => 'Serveurs de noms'],
-        ['route' => 'multi', 'motif' => 'multi*', 'icone' => 'link', 'nom' => 'Configuration multi-serveur'],
-        ['route' => 'ip', 'motif' => 'ip*', 'icone' => 'signal', 'nom' => 'Adresses IP'],
-        ['route' => 'ssl', 'motif' => 'ssl', 'icone' => 'lock-closed', 'nom' => 'Certificats SSL'],
-        ['route' => 'ssl.serveur', 'motif' => 'ssl.serveur*', 'icone' => 'shield-check', 'nom' => 'Certificat TLS du serveur'],
-        ['route' => 'ssl.securite', 'motif' => 'ssl.securite*', 'icone' => 'document-check', 'nom' => 'security.txt'],
-    ];
     $pageReglages = request()->routeIs('reglages') ? (request()->route('page') ?? 'general') : null;
 @endphp
 <div x-data="coque" class="flex min-h-screen">
@@ -23,13 +10,41 @@
         <a href="{{ route('tableau') }}" class="mb-4 grid size-9 place-items-center rounded-lg bg-white" aria-label="Wintg">
             <img src="/img/wintg-symbole.svg" alt="" class="w-5 invert">
         </a>
-        @foreach ($liens as $l)
-            @php $actif = request()->routeIs($l['motif']); @endphp
-            <a href="{{ route($l['route']) }}" aria-label="{{ $l['nom'] }}"
-               class="group relative grid size-10 place-items-center rounded-lg transition {{ $actif ? 'bg-carte-2 text-white ring-1 ring-bord' : 'text-gris hover:bg-carte hover:text-texte' }}">
-                <x-dynamic-component :component="'heroicon-o-'.$l['icone']" class="size-5" />
-                <span class="pointer-events-none absolute left-full ml-3 rounded-md bg-white px-2 py-1 text-[0.74rem] font-medium whitespace-nowrap text-black opacity-0 transition group-hover:opacity-100">{{ $l['nom'] }}</span>
-            </a>
+        <a href="{{ route('tableau') }}" aria-label="Vue d'ensemble"
+           class="group relative grid size-10 place-items-center rounded-lg transition {{ request()->routeIs('tableau') ? 'bg-carte-2 text-white ring-1 ring-bord' : 'text-gris hover:bg-carte hover:text-texte' }}">
+            <x-heroicon-o-squares-2x2 class="size-5" />
+            <span class="pointer-events-none absolute left-full ml-3 rounded-md bg-white px-2 py-1 text-[0.74rem] font-medium whitespace-nowrap text-black opacity-0 transition group-hover:opacity-100">Vue d'ensemble</span>
+        </a>
+
+        {{-- Une icône par groupe (config/pages.php) : elle ouvre la liste de ses pages ; une page sans route n'apparaît pas --}}
+        @foreach (config('pages') as $gid => $g)
+            @php
+                $pagesG = collect($g['pages'])->filter(fn ($p) => Route::has($p['route']))->values();
+                $actifG = $pagesG->contains(fn ($p) => request()->routeIs($p['motif']));
+            @endphp
+            @continue($pagesG->isEmpty())
+            <div x-data="bulle" x-on:click.outside="fermer" x-on:keydown.escape.window="fermer" class="relative">
+                <button type="button" x-on:click="basculer" x-bind:aria-expanded="ouvert" aria-controls="bulle-{{ $gid }}" aria-label="{{ $g['nom'] }}"
+                        class="group relative grid size-10 place-items-center rounded-lg transition {{ $actifG ? 'bg-carte-2 text-white ring-1 ring-bord' : 'text-gris hover:bg-carte hover:text-texte' }}">
+                    <x-dynamic-component :component="'heroicon-o-'.$g['icone']" class="size-5" />
+                    <span x-show="ferme" class="pointer-events-none absolute left-full ml-3 rounded-md bg-white px-2 py-1 text-[0.74rem] font-medium whitespace-nowrap text-black opacity-0 transition group-hover:opacity-100">{{ $g['nom'] }}</span>
+                </button>
+                <div id="bulle-{{ $gid }}" x-show="ouvert" x-cloak x-transition.opacity.duration.150ms class="bulle-reglages {{ $pagesG->count() > 6 ? 'bulle-large' : '' }}" role="menu">
+                    <p class="px-1.5 pb-2.5 text-[0.72rem] font-medium tracking-wide text-gris uppercase">{{ $g['nom'] }}</p>
+                    <div class="{{ $pagesG->count() > 6 ? 'grid grid-cols-2 gap-0.5' : 'flex flex-col gap-0.5' }}">
+                        @foreach ($pagesG as $p)
+                            @php $ici = request()->routeIs($p['motif']); @endphp
+                            <a href="{{ route($p['route']) }}" role="menuitem" class="tuile-reglages {{ $ici ? 'actif' : '' }}" @if ($ici) aria-current="page" @endif>
+                                <span class="tuile-icone"><x-dynamic-component :component="'heroicon-o-'.$p['icone']" class="size-[1.1rem]" /></span>
+                                <span class="min-w-0">
+                                    <span class="block truncate text-[0.84rem] font-medium">{{ $p['nom'] }}</span>
+                                    <span class="tuile-resume block truncate text-[0.7rem]">{{ $p['resume'] }}</span>
+                                </span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
         @endforeach
 
         {{-- Réglages du serveur : une seule icône ; elle ouvre une bulle sur le côté avec les pages à choisir --}}
